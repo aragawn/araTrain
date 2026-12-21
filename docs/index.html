@@ -320,7 +320,7 @@ label.ck2 input{width:20px;height:20px;accent-color:var(--blue)}
         <h3>Board build</h3>
         <p class="hint" style="margin-top:0">Tick what's fitted on your main board. Lamp drivers 1 and 2 (front and rear) are always fitted. Outputs that aren't ticked are hidden from the Drive screen.</p>
         <label class="ck"><input type="checkbox" data-b="ldd3"> Lamp driver 3 <small>LDD-350L, Aux 1 output (J12)</small></label>
-        <label class="ck"><input type="checkbox" data-b="ldd4"> Lamp driver 4 <small>LDD-350L, Aux 2 output on the sound board (J2); needs the sound board</small></label>
+        <label class="ck"><input type="checkbox" data-b="ldd4"> Lamp driver 4 <small>LDD-350L, Aux 2 output on the sound board (J3); needs the sound board</small></label>
         <label class="ck"><input type="checkbox" data-b="relay"> Relay <small>G5V-2, relay output (J15)</small></label>
         <label class="ck"><input type="checkbox" data-b="sound"> Sound board <small>second Nano ESP32, DAC and amplifier</small></label>
         <label class="ck"><input type="checkbox" data-b="temp1"> Temperature probe 1 <small>optional · DS18B20 on TEMP 1 (J7)</small></label>
@@ -359,7 +359,7 @@ label.ck2 input{width:20px;height:20px;accent-color:var(--blue)}
         <p class="hint" id="wakeMsg">Stops the phone going to sleep mid-run. Closing or leaving the app still stops the train: the controller needs the app's keep-alive every half second.</p>
         <button id="installBtn" hidden>Install araTrain on this phone</button>
         <p class="hint" id="installMsg"></p>
-        <p class="hint">araTrain app v1.4.3 · works offline once installed · open source (MIT)</p>
+        <p class="hint">araTrain app v1.4.4 · works offline once installed · open source (MIT)</p>
       </div>
   </div>
 </section>
@@ -646,7 +646,7 @@ if(!navigator.bluetooth)setStatus('Demo mode. Bluetooth needs Chrome on Android;
 /* ---------- board build and configurable output buttons ---------- */
 /* outputs on the main board: L0-L3 are the four lamp drivers, R0 is the relay */
 const OUTS=[{o:'L0',n:'Lamp driver 1 · front lamps (J14)'},{o:'L1',n:'Lamp driver 2 · rear lamps (J13)'},{o:'L2',n:'Lamp driver 3 · Aux 1 (J12)',need:'ldd3'},
-            {o:'L3',n:'Lamp driver 4 · Aux 2 (sound board J2)',need:['ldd4','sound']},{o:'R0',n:'Relay on / off (J15)',need:'relay'}];
+            {o:'L3',n:'Lamp driver 4 · Aux 2 (sound board J3)',need:['ldd4','sound']},{o:'R0',n:'Relay on / off (J15)',need:'relay'}];
 const DEF_BTNS=[{n:'Front',o:'L0',m:'t'},{n:'Rear',o:'L1',m:'t'},{n:'Aux 1',o:'L2',m:'t'},{n:'Aux 2',o:'L3',m:'t'},{n:'Relay',o:'R0',m:'t'}];
 let build=Object.assign({ldd3:true,ldd4:true,relay:true,sound:true,temp1:false,temp2:false},store.get('build',{}));
 let btns=store.get('buttons',null);if(!Array.isArray(btns))btns=DEF_BTNS.map(b=>({...b}));

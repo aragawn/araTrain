@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.4.3"
+APP_VERSION = "1.4.4"
 SRC = "template.html"
 OUT = "app"
 
@@ -230,7 +230,7 @@ page = f"""<!DOCTYPE html>
         <h3>Board build</h3>
         <p class="hint" style="margin-top:0">Tick what's fitted on your main board. Lamp drivers 1 and 2 (front and rear) are always fitted. Outputs that aren't ticked are hidden from the Drive screen.</p>
         <label class="ck"><input type="checkbox" data-b="ldd3"> Lamp driver 3 <small>LDD-350L, Aux 1 output (J12)</small></label>
-        <label class="ck"><input type="checkbox" data-b="ldd4"> Lamp driver 4 <small>LDD-350L, Aux 2 output on the sound board (J2); needs the sound board</small></label>
+        <label class="ck"><input type="checkbox" data-b="ldd4"> Lamp driver 4 <small>LDD-350L, Aux 2 output on the sound board (J3); needs the sound board</small></label>
         <label class="ck"><input type="checkbox" data-b="relay"> Relay <small>G5V-2, relay output (J15)</small></label>
         <label class="ck"><input type="checkbox" data-b="sound"> Sound board <small>second Nano ESP32, DAC and amplifier</small></label>
         <label class="ck"><input type="checkbox" data-b="temp1"> Temperature probe 1 <small>optional · DS18B20 on TEMP 1 (J7)</small></label>

@@ -52,7 +52,7 @@ if(!navigator.bluetooth)setStatus('Demo mode. Bluetooth needs Chrome on Android;
 /* ---------- board build and configurable output buttons ---------- */
 /* outputs on the main board: L0-L3 are the four lamp drivers, R0 is the relay */
 const OUTS=[{o:'L0',n:'Lamp driver 1 · front lamps (J14)'},{o:'L1',n:'Lamp driver 2 · rear lamps (J13)'},{o:'L2',n:'Lamp driver 3 · Aux 1 (J12)',need:'ldd3'},
-            {o:'L3',n:'Lamp driver 4 · Aux 2 (sound board J2)',need:['ldd4','sound']},{o:'R0',n:'Relay on / off (J15)',need:'relay'}];
+            {o:'L3',n:'Lamp driver 4 · Aux 2 (sound board J3)',need:['ldd4','sound']},{o:'R0',n:'Relay on / off (J15)',need:'relay'}];
 const DEF_BTNS=[{n:'Front',o:'L0',m:'t'},{n:'Rear',o:'L1',m:'t'},{n:'Aux 1',o:'L2',m:'t'},{n:'Aux 2',o:'L3',m:'t'},{n:'Relay',o:'R0',m:'t'}];
 let build=Object.assign({ldd3:true,ldd4:true,relay:true,sound:true,temp1:false,temp2:false},store.get('build',{}));
 let btns=store.get('buttons',null);if(!Array.isArray(btns))btns=DEF_BTNS.map(b=>({...b}));

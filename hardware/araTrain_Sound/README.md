@@ -14,18 +14,25 @@ or DRC yet. Route the board in KiCad, then run both checks.
 
 ## Layout
 
-- **Left edge:** J1, the right-angle socket that takes the main board's J5. Its number is centred above it.
-- **Top:** the sound Nano (A1) and the microSD breakout (M2), card slot facing the right-hand edge.
-- **Middle:** the PCM5102A DAC (M1), header on the right (pin 1, SCK, at the bottom) and its 3.5 mm jack at the
+- **Left edge:** J2, the right-angle socket that takes the main board's J5. Above it, right by its 12 V pins, the
+  12 V input filter: C1 by the edge, standing with its pads one above the other, and L1 beside it (labels inside its
+  ring). Below it, the supply capacitors C2 (470 µF) and C3.
+- **Top:** the sound Nano (A1) and the microSD breakout (M1), card slot facing the right-hand edge.
+- **Middle:** the PCM5102A DAC (M2), header on the right (pin 1, SCK, at the bottom) and its 3.5 mm jack at the
   top-left end, with a cable-tie slot just above and just below it. The board title and a drawing of the app's loco
   sit to its right.
-- **Bottom right:** the MAX9744 amplifier (M3) on its 14-way socket.
-- **Bottom left:** the 12 V filter and the amp's I²C pull-ups down the left side (L1, C3, C1, C2, R1, R2), and the
-  aux 2 lamp circuit in an outline beside the amplifier: F1, U1, Q1, R3 and R4, with J2 AUX 2 LEDS on the bottom
-  edge, facing down.
+- **Bottom right:** the MAX9744 amplifier (M3) on its 14-way socket, with the licence line under it along the bottom
+  edge.
+- **Bottom left:** the amp's I²C pull-ups (R3, R4) by the edge, and the aux 2 lamp circuit in an outline beside the
+  amplifier. The fuse (F1) and LDD (U1) sit on the left of the outline, with J3 AUX 2 LEDS under them on the bottom
+  edge, facing down; the transistor (Q1) and its resistors (R1, R2) sit on the right. That keeps the tall LDD away
+  from the amplifier's audio input, so the DAC's cable and plug have room.
+
+References are numbered by position, left to right and top to bottom, separately for each letter, as on the main
+board.
 
 Silkscreen: terminal names outside each block and pin labels inside; resistor and capacitor numbers inside the part
-with the value centred above (R3 and R4 stand along the board and read up inside the body); the transistor's number
+with the value centred above (R1 and R2 stand along the board and read up inside the body); the transistor's number
 top left with its type reading up on the right; all text at least 0.8 mm.
 
 ## What's on the board
@@ -33,18 +40,18 @@ top left with its type reading up on the right; all text at least 0.8 mm.
 | Ref | Part | Notes |
 |---|---|---|
 | A1 | Arduino Nano ESP32 on 2 × 15 female headers | Runs araTrain_Sound.ino (v0.7): DAC on D5 / D6 / D7, microSD on D10–D13, main I²C on A4 / A5, amp I²C on A0 / A1, amp SHDN on D2, aux 2 lamp on D3 |
-| J1 | Right-angle 8-way receptacle | Takes the main board's J5: GND, GND, 12V, 12V, SDA, GND, SCL, GND |
-| J4 | I²C header (for cable use): GND, n/c, SDA, SCL | Same order as the main board's J8. Pin 2 is left unconnected so the two boards' 3.3 V regulators never meet |
-| L1, C3 | Würth 7447462010 (1 µH, 8.5 A), 100 nF | 12 V input filter from J1 (C3 on the connector side) |
-| C1, C2 | 470 µF 25 V electrolytic, 100 nF | Supply filtering for the amplifier and the Nano |
-| M1 | PCM5102A DAC module, header soldered straight to the board | Header order SCK, BCK, DIN, LCK, GND, VIN. SCK is tied to GND; VIN from the sound Nano's 3.3 V. Its GND pin has its own AGND trace to the amp's AGND pin |
-| M2 | Adafruit 254 microSD breakout, on an 8-way female header | Header order 5V, 3V, GND, CLK, DO, DI, CS, CD. Its regulator accepts 3.3–6 V, so the 5V pin is fed 3.3 V. Four 2.2 mm holes for M2 standoffs |
-| M3 | Adafruit MAX9744 amplifier (1752), 54 × 41 mm | Plugs into a 14-way socket (RIN LIN AGND SDA SCL Vi2c SHDN MUTE SYNCO SYNC AD1 AD2 GND VDD), held by M2.5 standoffs. Leave its AD1, AD2 and Analog jumpers open (I²C mode, address 0x4B). Audio in from M1's jack |
-| R1, R2 | 4.7 k | Pull-ups on the amplifier's I²C bus (A0 / A1) |
-| F1 | TR5 fuse, T500mA, in a Littelfuse 560-series socket | Aux 2 driver fuse, fed straight from J1's 12 V (the connector side of L1, net +12V_RAW) |
+| J1 | I²C header (for cable use): GND, n/c, SDA, SCL | Same order as the main board's J8. Pin 2 is left unconnected so the two boards' 3.3 V regulators never meet |
+| J2 | Right-angle 8-way receptacle | Takes the main board's J5: GND, GND, 12V, 12V, SDA, GND, SCL, GND |
+| L1, C1 | Würth 7447462010 (1 µH, 8.5 A), 100 nF | 12 V input filter from J2 (C1 on the connector side) |
+| C2, C3 | 470 µF 25 V electrolytic, 100 nF | Supply filtering for the amplifier and the Nano |
+| M1 | Adafruit 254 microSD breakout, on an 8-way female header | Header order 5V, 3V, GND, CLK, DO, DI, CS, CD. Its regulator accepts 3.3–6 V, so the 5V pin is fed 3.3 V. Four 2.2 mm holes for M2 standoffs |
+| M2 | PCM5102A DAC module, header soldered straight to the board | Header order SCK, BCK, DIN, LCK, GND, VIN. SCK is tied to GND; VIN from the sound Nano's 3.3 V. Its GND pin has its own AGND trace to the amp's AGND pin |
+| M3 | Adafruit MAX9744 amplifier (1752), 54 × 41 mm | Plugs into a 14-way socket (RIN LIN AGND SDA SCL Vi2c SHDN MUTE SYNCO SYNC AD1 AD2 GND VDD), held by M2.5 standoffs. Leave its AD1, AD2 and Analog jumpers open (I²C mode, address 0x4B). Audio in from M2's jack |
+| R3, R4 | 4.7 k | Pull-ups on the amplifier's I²C bus (A0 / A1) |
+| F1 | TR5 fuse, T500mA, in a Littelfuse 560-series socket | Aux 2 driver fuse, fed straight from J2's 12 V (the connector side of L1, net +12V_RAW) |
 | U1 | Mean Well LDD-350L (pin style) | Aux 2 lamp driver; DIM switched by Q1 |
-| Q1, R3, R4 | 2N3904, 4.7 k, 100 k | DIM switch on D3: base resistor and base pull-down |
-| J2 | AUX 2 LEDS | A2+, A2−: two 1 W LEDs in series. **Floating loop: never join it to GND** |
+| Q1, R1, R2 | 2N3904, 4.7 k, 100 k | DIM switch on D3: base resistor and base pull-down |
+| J3 | AUX 2 LEDS | A2+, A2−: two 1 W LEDs in series. **Floating loop: never join it to GND** |
 
 **Aux 2 lamp.** The driver runs from 12 V, taken before L1 so its switching stays out of the amplifier's filtered
 supply. 12 V drives up to about 9 V of LEDs: two 1 W white LEDs in series (about 6.5 V) are fine; three or more need
@@ -59,7 +66,7 @@ short lead, and tie the lead down so it can't pull on the jack.
 
 ## Check before you order
 
-- **The edge connector.** J5 (main board) and J1 (this board) use KiCad's standard right-angle geometry: header
+- **The edge connector.** J5 (main board) and J2 (this board) use KiCad's standard right-angle geometry: header
   body 1.5–4.04 mm and pins to 10.16 mm from the pad row; socket body 1.26–9.76 mm. The intended parts are Molex
   C-Grid III (header 90121-0128). Once you've picked the exact receptacle, compare both footprints with the Molex
   drawings (pad row to body face, and pin height above the board) so the two boards come out level and flush.
@@ -67,7 +74,7 @@ short lead, and tie the lead down so it can't pull on the jack.
   the amp over a 1:1 print once before soldering the socket.
 - **12 V reaches the amp's VDD pin through the socket**, which bypasses its polarity protection. That's fine because
   the board's wiring is fixed, but don't also power the amp through its DC jack or terminal.
-- **Module pin orders.** Check M1 and M2 against the modules you actually have.
+- **Module pin orders.** Check M2 and M1 against the modules you actually have.
 - **LDD-350L footprint.** The same as the main board's: print at 1:1 and press a real LDD into the paper first.
 - Mount both boards to one base plate using the corner holes, so the connector never takes strain.
 
@@ -79,10 +86,10 @@ short lead, and tie the lead down so it can't pull on the jack.
 | +12V_A2, LED_A2+, LED_A2− (aux 2 lamp), GND | 1.0 mm (net class Power); GND pours on both layers |
 | I²S, microSD, I²C, +3V3_S | 0.3–0.5 mm |
 
-- Route AGND as a short, direct trace from M1's GND pin to the amp's AGND pin, not through the ground pour.
+- Route AGND as a short, direct trace from M2's GND pin to the amp's AGND pin, not through the ground pour.
 - Keep the I²S lines (BCK, LCK, DIN) short and away from the 12 V amplifier path.
-- Run F1's feed from J1's 12 V pins on its own track, not from the filtered side near C1.
-- Keep the LED pair from U1 to J2 short and together, and off the GND pour.
+- Run F1's feed from J2's 12 V pins on its own track, not from the filtered side near C2.
+- Keep the LED pair from U1 to J3 short and together, and off the GND pour.
 
 ## Files
 

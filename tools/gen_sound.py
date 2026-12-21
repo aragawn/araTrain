@@ -23,6 +23,11 @@ def fp_c_disc():
     return dict(name="C_Disc_P5.08mm", pads=[("1", 0, 0, "rect", (1.6, 1.6), 0.8), ("2", 5.08, 0, "circle", (1.6, 1.6), 0.8)],
                 silk=[(-0.6, -1.6, 5.68, -1.6), (-0.6, 1.6, 5.68, 1.6)], crt=(-1.1, -1.9, 6.18, 1.9))
 
+def fp_c_disc_y():
+    # the same disc capacitor standing the other way: pads one above the other (for tight spots)
+    return dict(name="C_Disc_P5.08mm_AlongY", pads=[("1", 0, 0, "rect", (1.6, 1.6), 0.8), ("2", 0, 5.08, "circle", (1.6, 1.6), 0.8)],
+                silk=[(-1.6, -0.6, -1.6, 5.68), (1.6, -0.6, 1.6, 5.68)], crt=(-1.9, -1.1, 1.9, 6.18))
+
 def fp_to92():
     # pad 1 = emitter/source, 2 = base/gate, 3 = collector/drain (2N3904 EBC or 2N7000 SGD, flat face to the front)
     return dict(name="TO-92_Inline_Wide", pads=[("1", 0, 0, "rect", (1.5, 1.5), 0.8), ("2", 2.54, 0, "circle", (1.5, 1.5), 0.8),
@@ -219,7 +224,7 @@ def fp_hole():
 FP = {f["name"]: f for f in [fp_r_axial(), fp_c_disc(), fp_to92(), fp_dip14(), fp_nano(), fp_ldd(),
                               fp_tb(2, "down"), fp_tb(3, "down"), fp_tb(3, "up"), fp_tb(2, "up"), fp_tb(2, "right"), fp_tb(2, "left"), fp_ra_male(8), fp_ra_female(8),
                               fp_header4(), fp_hole(), fp_fuse_tr5(), fp_fuse_atm(), fp_fuse_atm_h(), fp_jst_xh4(),
-                              fp_module_header_col180("Module_PCM5102A_Purple", 6, 22.0, 33.0), fp_amp_module(), fp_wirepads4(), fp_tb(4, "down"), fp_microsd254(), fp_cp_radial(), fp_l_radial(), fp_r_flat_y()]}
+                              fp_module_header_col180("Module_PCM5102A_Purple", 6, 22.0, 33.0), fp_amp_module(), fp_wirepads4(), fp_tb(4, "down"), fp_microsd254(), fp_cp_radial(), fp_l_radial(), fp_r_flat_y(), fp_c_disc_y()]}
 
 # ---------------------------------------------------------------- symbols
 # pins: (number, name, x, y, angle)  angle = direction the pin points from its connection end toward the body
@@ -278,17 +283,17 @@ part("A1", "Arduino_Nano_ESP32", "Arduino Nano ESP32", "Arduino_Nano_ESP32_Socke
 part("J1", "Conn_01x08", "FROM MAIN BOARD", "PinSocket_1x08_P2.54mm_Horizontal", (9.76, 20), (30.48, 203.2),
      {"1": "GND", "2": "GND", "3": "+12V_RAW", "4": "+12V_RAW", "5": "SDA", "6": "GND", "7": "SCL", "8": "GND"},
      "Right-angle socket; takes the main board's J5")
-part("L1", "L", "1uH 8.5A", "L_Radial_WE-TI_5075_P2.50mm", (5.0, 48.0), (40.64, 147.32), {"1": "+12V_RAW", "2": "+12V"},
+part("L1", "L", "1uH 8.5A", "L_Radial_WE-TI_5075_P2.50mm", (7.3, 12.4), (40.64, 147.32), {"1": "+12V_RAW", "2": "+12V"},
      "12 V input filter: Wurth WE-TI 7447462010, 1 uH, 8.5 A, DCR 15 mOhm max. With C1 it blocks switching noise")
-part("C3", "C", "100nF", "C_Disc_P5.08mm", (2.6, 57.5), (55.88, 147.32), {"1": "+12V_RAW", "2": "GND"}, "12 V input filter, connector side of L1")
+part("C3", "C", "100nF", "C_Disc_P5.08mm_AlongY", (2.4, 11.3), (55.88, 147.32), {"1": "+12V_RAW", "2": "GND"}, "12 V input filter, connector side of L1")
 part("M1", "Conn_01x06", "PCM5102A module", "Module_PCM5102A_Purple", (69.0, 46.75), (152.4, 76.2),
      {"1": "GND", "2": "I2S_BCK", "3": "I2S_DIN", "4": "I2S_LCK", "5": "AGND", "6": "+3V3_S"},
      "Purple PCM5102A DAC module on a 6-way female header: SCK BCK DIN LCK GND VIN (SCK tied to GND)")
 part("M2", "Conn_01x08", "microSD breakout", "Module_Adafruit_microSD_254", (61.2, 6.31), (203.2, 76.2),
      {"1": "+3V3_S", "3": "GND", "4": "SD_SCK", "5": "SD_MISO", "6": "SD_MOSI", "7": "SD_CS"},
      "Adafruit 254 microSD breakout on an 8-way female header: 5V 3V GND CLK DO DI CS CD (its regulator takes 3.3-6 V on the 5V pin)")
-part("C1", "C", "470uF 25V", "CP_Radial_D10.0mm_P5.00mm", (5.0, 66.5), (254, 147.32), {"1": "+12V", "2": "GND"}, "Bulk capacitor for the amplifier supply")
-part("C2", "C", "100nF", "C_Disc_P5.08mm", (2.6, 76.0), (279.4, 147.32), {"1": "+12V", "2": "GND"}, "12 V decoupling")
+part("C1", "C", "470uF 25V", "CP_Radial_D10.0mm_P5.00mm", (5.0, 48.0), (254, 147.32), {"1": "+12V", "2": "GND"}, "Bulk capacitor for the amplifier supply")
+part("C2", "C", "100nF", "C_Disc_P5.08mm", (2.6, 57.5), (279.4, 147.32), {"1": "+12V", "2": "GND"}, "12 V decoupling")
 part("M3", "Conn_01x14", "Adafruit MAX9744 amplifier", "Module_Adafruit_MAX9744_Header", (37.5, 54.6), (91.44, 228.6),
      {"3": "AGND", "4": "SDA2", "5": "SCL2", "6": "+3V3_S", "7": "AMP_SHDN", "13": "GND", "14": "+12V"},
      "Adafruit 1752 MAX9744 20 W amplifier: plugs into a 14-way 0.1in socket (RIN LIN AGND SDA SCL Vi2c SHDN MUTE SYNCO SYNC AD1 AD2 GND VDD), "
@@ -297,14 +302,14 @@ part("R1", "R", "4.7k", "R_Axial_P10.16mm", (2.1, 81.5), (106.68, 228.6), {"1": 
 part("R2", "R", "4.7k", "R_Axial_P10.16mm", (2.1, 86.5), (121.92, 228.6), {"1": "+3V3_S", "2": "SCL2"}, "Pull-up for the amplifier I2C bus")
 part("J4", "Conn_01x04", "I2C (cable use)", "PinHeader_1x04_P2.54mm", (38.5, 13.0), (121.92, 203.2), {"1": "GND", "3": "SDA", "4": "SCL"},
      "Same pin order as the main board's J8; pin 2 (3V3) is not connected here")
-part("F1", "Fuse", "T500mA TR5", "Fuse_TR5_Socket_P5.08mm", (30.41, 55.6), (297.18, 63.5), {"1": "+12V_RAW", "2": "+12V_A2"},
+part("F1", "Fuse", "T500mA TR5", "Fuse_TR5_Socket_P5.08mm", (19.49, 55.6), (297.18, 63.5), {"1": "+12V_RAW", "2": "+12V_A2"},
      "Aux 2 driver fuse, 500 mA time-lag TR5 (fed from the connector side of L1, so the driver's switching stays off the amp supply)")
-part("U1", "LDD-L", "LDD-350L", "MeanWell_LDD-L_Pin", (26.6, 64.5), (330.2, 63.5),
+part("U1", "LDD-L", "LDD-350L", "MeanWell_LDD-L_Pin", (15.68, 64.5), (330.2, 63.5),
      {"1": "+12V_A2", "3": "DIM_A2", "4": "GND", "6": "LED_A2+", "5": "LED_A2-"}, "Aux 2 lamp driver (12 V in: up to about 9 V of LEDs, e.g. two 1 W white in series)")
-part("Q1", "Q_NPN_EBC", "2N3904", "TO-92_Inline_Wide", (15.6, 57.6), (215.9, 147.32), {"1": "GND", "2": "BASE_A2", "3": "DIM_A2"}, "Aux 2 DIM switch")
-part("R3", "R", "4.7k", "R_Axial_P10.16mm_AlongY", (15.8, 63.0), (190.5, 147.32), {"1": "LAMP_A2_PWM", "2": "BASE_A2"}, "Aux 2 base resistor (D3)")
-part("R4", "R", "100k", "R_Axial_P10.16mm_AlongY", (19.6, 63.0), (203.2, 147.32), {"1": "BASE_A2", "2": "GND"}, "Aux 2 base pull-down: lamp off while the Nano boots")
-part("J2", "Conn_01x02", "AUX 2 LEDS", "TerminalBlock_1x02_P5.00mm_Down", (27.91, 91.8), (355.6, 63.5), {"1": "LED_A2+", "2": "LED_A2-"},
+part("Q1", "Q_NPN_EBC", "2N3904", "TO-92_Inline_Wide", (27.6, 57.6), (215.9, 147.32), {"1": "GND", "2": "BASE_A2", "3": "DIM_A2"}, "Aux 2 DIM switch")
+part("R3", "R", "4.7k", "R_Axial_P10.16mm_AlongY", (30.3, 63.0), (190.5, 147.32), {"1": "LAMP_A2_PWM", "2": "BASE_A2"}, "Aux 2 base resistor (D3)")
+part("R4", "R", "100k", "R_Axial_P10.16mm_AlongY", (34.1, 63.0), (203.2, 147.32), {"1": "BASE_A2", "2": "GND"}, "Aux 2 base pull-down: lamp off while the Nano boots")
+part("J2", "Conn_01x02", "AUX 2 LEDS", "TerminalBlock_1x02_P5.00mm_Down", (16.99, 91.8), (355.6, 63.5), {"1": "LED_A2+", "2": "LED_A2-"},
      "Aux 2 lamp: two 1 W LEDs in series. Floating loop: never join it to GND")
 for i, (x, y) in enumerate([(4, 4), (96, 4), (4, 96), (96, 96)]):
     part(f"H{i + 1}", None, "M3", "MountingHole_3.2mm_M3", (x, y), None, {}, "Mounting hole")
@@ -360,6 +365,30 @@ for name, fpd in FP.items():
     open(f"{OUT}/araTrain.pretty/{name}.kicad_mod", "w").write("\n".join(lines) + "\n")
 
 # ---------------------------------------------------------------- PCB
+# Printed references are numbered by position, left to right, top to bottom, separately for each letter (the same
+# rule as the main board). The design keeps its working names (p["ref"]) inside this script; NEWREF maps them.
+import re as _re
+def _ctr(p):
+    c = FP[p["fp"]]["crt"]; x, y = p["pcb"]
+    return x + (c[0] + c[2]) / 2, y + (c[1] + c[3]) / 2
+NEWREF = {}
+for _pre in sorted({_re.match(r"[A-Z]+", p["ref"]).group(0) for p in P}):
+    grp = sorted((p for p in P if _re.match(r"[A-Z]+", p["ref"]).group(0) == _pre), key=lambda p: _ctr(p)[1])
+    rows, cur, y0 = [], [], None
+    for p in grp:                                   # rows: parts whose centres are within 3 mm of the row's first part
+        cy = _ctr(p)[1]
+        if cur and cy - y0 > 3.0:
+            rows.append(cur); cur = []
+        if not cur:
+            y0 = cy
+        cur.append(p)
+    rows.append(cur)
+    n = 0
+    for row in rows:
+        for p in sorted(row, key=lambda p: _ctr(p)[0]):
+            n += 1; NEWREF[p["ref"]] = f"{_pre}{n}"
+json.dump(NEWREF, open("/home/claude/pcb/newref_sound.json", "w"))
+
 pcb = ['(kicad_pcb', '  (version 20240108)', '  (generator "aratrain_gen")', '  (generator_version "1.0")',
        '  (general (thickness 1.6) (legacy_teardrops no))', '  (paper "A4")', '  (layers']
 for num, nm, typ, alias in [(0, "F.Cu", "signal", None), (31, "B.Cu", "signal", None), (32, "B.Adhes", "user", "B.Adhesive"),
@@ -385,8 +414,10 @@ for p in P:
         rx, ry = fpd["crt"][0] + 2.1, -4.0       # inside the block outline, above the screws
     elif nm == "Module_Adafruit_microSD_254":   # turned module: middle of its outline
         rx, ry = 16.5, 5.6
-    elif nm.startswith("L_Radial"):             # above the inductor
-        rx, ry, rj = fpd["crt"][2] + 0.3, 0, "left"
+    elif nm.startswith("L_Radial"):             # inside the ring, above the pads (value below them)
+        rx, ry, rj = 1.25, -2.0, ""
+    elif nm == "C_Disc_P5.08mm_AlongY":        # inside the outline between the pads, reading up (value above)
+        rx, ry, rj = 0, 2.54, ""
     elif nm == "Module_PCM5102A_Purple":        # turned 180: body to the left of the header
         rx, ry = -16.5, -9.1
     elif nm == "Module_Adafruit_MAX9744_Header":
@@ -423,11 +454,13 @@ for p in P:
         rx, ry = 3.75, fpd["crt"][3] + 0.9
     elif nm.startswith("PinHeader"):            # to the right of the connector (left edge is the board edge)
         rx, ry, rj = fpd["crt"][2] + 0.2, 0, "left"
+    elif nm.startswith("MountingHole") and p["ref"] == "H1":   # right of the hole (C3's value sits under it)
+        rx, ry, rj = 3.4, 0, "left"
     elif nm.startswith("MountingHole"):
         rx, ry = 0, (4.4 if p["pcb"][1] < BOARD_H / 2 else -4.4)
     jst = f' (justify {rj})' if rj else ''
-    _ra, _rs = (90, 0.8) if nm == "R_Axial_P10.16mm_AlongY" else ((0, 0.8) if nm in ("R_Axial_P10.16mm", "C_Disc_P5.08mm") else (0, 0.9))
-    pcb.append(f'    (property "Reference" {q(p["ref"])} (at {f(rx)} {f(ry)} {_ra}) (layer "F.SilkS") (uuid {q(U())}) (effects (font (size {_rs} {_rs}) (thickness {_rs * 0.155:.3f})){jst}))')
+    _ra, _rs = (90, 0.8) if nm in ("R_Axial_P10.16mm_AlongY", "C_Disc_P5.08mm_AlongY") else ((0, 0.8) if nm in ("R_Axial_P10.16mm", "C_Disc_P5.08mm") else (0, 0.9))
+    pcb.append(f'    (property "Reference" {q(NEWREF[p["ref"]])} (at {f(rx)} {f(ry)} {_ra}) (layer "F.SilkS") (uuid {q(U())}) (effects (font (size {_rs} {_rs}) (thickness {_rs * 0.155:.3f})){jst}))')
     pcb.append(f'    (property "Value" {q(p["val"])} (at 0 {f(fpd["crt"][3] + 1)} 0) (layer "F.Fab") (uuid {q(U())}) (effects (font (size 1 1) (thickness 0.15))))')
     # what the part is (inside its outline) and capacitor values (beside it)
     LAB = {"Arduino_Nano_ESP32_Socket": [("ARDUINO", 7.62, 16.4, 1.0, ""), ("NANO ESP32", 7.62, 18.0, 1.0, ""), ("SOUND CONTROLLER", 7.62, 19.6, 0.8, "")],
@@ -440,7 +473,8 @@ for p in P:
                                                  ["RIN", "LIN", "AGND", "SDA", "SCL", "Vi2c", "SHDN", "MUTE", "SYNCO", "SYNC", "AD1", "AD2", "GND", "VDD"])],
            "R_Axial_P10.16mm": [(p["val"], 5.08, -1.85, 0.8, "")],
            "R_Axial_P10.16mm_AlongY": [(p["val"], 0, 6.6, 0.8, "", 90)],
-           "L_Radial_WE-TI_5075_P2.50mm": [("12V FILTER 1uH", 1.25, 4.6, 0.8, "")],
+           "L_Radial_WE-TI_5075_P2.50mm": [("1uH", 1.25, 2.0, 0.8, "")],
+           "C_Disc_P5.08mm_AlongY": [(p["val"], 0, -2.0, 0.8, "")],
            "TO-92_Inline_Wide": [(p["val"], 7.6, -0.1, 0.8, "", 90)],
            "MeanWell_LDD-L_Pin": [("LED DRIVER", 3.81, 11.0, 0.8, ""), ("LDD-350L", 3.81, 12.4, 0.8, "")],
            "Module_Adafruit_microSD_254": [("microSD", 16.5, 7.6, 0.8, ""), ("ADAFRUIT 254", 16.5, 9.1, 0.8, ""), ("CARD >", 25.6, 12.6, 0.8, "")],
@@ -517,10 +551,12 @@ def loco_silk(x0, y0, width):
     poly([(178, 42)] + [(190 - 12 * _m.cos(a / 8 * _m.pi), 36 - 12 * _m.sin(a / 8 * _m.pi)) for a in range(9)] + [(202, 42)], True)
     rect(228, 12, 239, 42, True); rect(226, 11, 241, 15, True)      # exhaust stack and cap
     circ(263, 60, 5, False)                                         # headlamp
-loco_silk(85.8 - 6.25, 30.8, 12.5)
-silk("araTrain", 85.8, 40.3, 2.2, "", mirror=False)
-silk("sound v1.4", 85.8, 43.3, 1.15, "", mirror=False)
-silk("open source - MIT / CERN-OHL-P", 85.8, 45.9, 0.8, "", mirror=False)
+# loco and name centred in the gap between the microSD (above), the amplifier (below), the DAC (left) and the board edge
+loco_silk(85.75 - 6.25, 34.78, 12.5)
+silk("araTrain", 85.75, 44.28, 2.2, "", mirror=False)
+silk("sound v1.4", 85.75, 47.28, 1.15, "", mirror=False)
+# licence along the bottom edge, centred under the amplifier
+silk("open source - MIT / CERN-OHL-P", 64.17, 97.7, 0.8, "", mirror=False)
 # function labels outside the parts
 def box(ref):
     p = next(p for p in P if p["ref"] == ref); c = FP[p["fp"]]["crt"]; x, y = p["pcb"]
@@ -611,14 +647,14 @@ for p in P:
     s = SYM[p["sym"]]
     X, Y = p["sch"]
     sch.append(f'  (symbol (lib_id {q("araTrain:" + s["name"])}) (at {f(X)} {f(Y)} 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid {q(p["uuid"])})')
-    sch.append(f'    (property "Reference" {q(p["ref"])} (at {f(X)} {f(Y - s["box"][3] - 2.54)} 0) (effects (font (size 1.27 1.27))))')
+    sch.append(f'    (property "Reference" {q(NEWREF[p["ref"]])} (at {f(X)} {f(Y - s["box"][3] - 2.54)} 0) (effects (font (size 1.27 1.27))))')
     sch.append(f'    (property "Value" {q(p["val"])} (at {f(X)} {f(Y - s["box"][1] + 2.54)} 0) (effects (font (size 1.27 1.27))))')
     sch.append(f'    (property "Footprint" {q("araTrain:" + p["fp"])} (at {f(X)} {f(Y)} 0) (effects (font (size 1.27 1.27)) (hide yes)))')
     sch.append(f'    (property "Datasheet" "" (at {f(X)} {f(Y)} 0) (effects (font (size 1.27 1.27)) (hide yes)))')
     sch.append(f'    (property "Description" {q(p["descr"])} (at {f(X)} {f(Y)} 0) (effects (font (size 1.27 1.27)) (hide yes)))')
     for (num, _, _, _, _) in s["pins"]:
         sch.append(f'    (pin {q(num)} (uuid {q(U())}))')
-    sch.append(f'    (instances (project {q(PROJ)} (path {q("/" + ROOT)} (reference {q(p["ref"])}) (unit 1))))')
+    sch.append(f'    (instances (project {q(PROJ)} (path {q("/" + ROOT)} (reference {q(NEWREF[p["ref"]])}) (unit 1))))')
     sch.append('  )')
     for (num, pname, x, y, ang) in s["pins"]:
         px, py = X + x, Y - y                   # library Y is up, schematic Y is down
@@ -630,11 +666,12 @@ for p in P:
         rot, just = {0: (180, "right"), 180: (0, "left"), 270: (90, "left"), 90: (270, "left")}[ang]
         sch.append(f'  (label {q(net)} (at {f(px)} {f(py)} {rot}) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify {just} bottom)) (uuid {q(U())}))')
 
-notes = ["araTrain sound board - plugs into the main board's right edge (J1 <- main J5), or runs on a cable.",
+notes = [  # printed references (see NEWREF)
+         "araTrain sound board - plugs into the main board's right edge (J2 <- main J5), or runs on a cable.",
          "Every connection is made by matching net labels on the pins.",
-         "M1: purple PCM5102A module (SCK BCK DIN LCK GND VIN); SCK is tied to GND, VIN from the sound Nano's 3.3 V.",
-         "M2: Adafruit 254 microSD breakout (5V 3V GND CLK DO DI CS CD); its regulator takes 3.3-6 V on the 5V pin.",
-         "J4 is only for cable use (I2C). On a cable, bring 12 V in on J1 pins 3/4. The MAX9744 amplifier (M3) plugs into a 14-way socket (12 V, GND, its own I2C bus from the sound Nano: A0 SDA, A1 SCL, D2 SHDN), positioned from Adafruit's board file. Speakers connect straight to its own Left / Right terminals."]
+         "M2: purple PCM5102A module (SCK BCK DIN LCK GND VIN); SCK is tied to GND, VIN from the sound Nano's 3.3 V.",
+         "M1: Adafruit 254 microSD breakout (5V 3V GND CLK DO DI CS CD); its regulator takes 3.3-6 V on the 5V pin.",
+         "J1 is only for cable use (I2C). On a cable, bring 12 V in on J2 pins 3/4. The MAX9744 amplifier (M3) plugs into a 14-way socket (12 V, GND, its own I2C bus from the sound Nano: A0 SDA, A1 SCL, D2 SHDN), positioned from Adafruit's board file. Speakers connect straight to its own Left / Right terminals."]
 for i, t in enumerate(notes):
     sch.append(f'  (text {q(t)} (exclude_from_sim no) (at 20.32 {f(20.32 + i * 5.08)} 0) (effects (font (size 2 2)) (justify left bottom)) (uuid {q(U())}))')
 sch.append('  (sheet_instances (path "/" (page "1")))')
@@ -665,14 +702,14 @@ open(f"{OUT}/fp-lib-table", "w").write('(fp_lib_table\n  (version 7)\n  (lib (na
 bom = {}
 for p in P:
     key = (p["val"], p["fp"])
-    bom.setdefault(key, []).append(p["ref"])
+    bom.setdefault(key, []).append(NEWREF[p["ref"]])
 with open(f"{OUT}/BOM.csv", "w") as fh:
     fh.write("Qty,References,Value,Footprint,Notes\n")
     notes_for = {"Arduino_Nano_ESP32_Socket": "Plus 2 x 15-way 2.54 mm female headers",
                  "DIP-14_W7.62mm_Socket": "SN74AHCT125N, plus a 14-pin DIP socket",
                  "MeanWell_LDD-L_Pin": "Mean Well LDD-350L (pin style); LDD-300L for 300 mA LEDs",
                  "TO-92_Inline_Wide": "2N3904 NPN (or 2N7000 with 100 R base/gate resistors)",
-                 "R_Axial_P10.16mm": "1/4 W metal film", "R_Axial_P10.16mm_AlongY": "1/4 W metal film, 10.16 mm lead spacing", "C_Disc_P5.08mm": "Ceramic, 50 V",
+                 "R_Axial_P10.16mm": "1/4 W metal film", "R_Axial_P10.16mm_AlongY": "1/4 W metal film, 10.16 mm lead spacing", "C_Disc_P5.08mm": "Ceramic, 50 V", "C_Disc_P5.08mm_AlongY": "Ceramic, 50 V",
                  "PinHeader_1x04_P2.54mm": "Male header", "PinSocket_1x08_P2.54mm_Horizontal": "Molex C-Grid III right-angle board-to-board receptacle, single row, 8 circuits (mates with the main board J5)", "CP_Radial_D10.0mm_P5.00mm": "Electrolytic, 25 V or more, 10 mm diameter, 5 mm lead spacing", "Module_PCM5102A_Purple": "Purple PCM5102A I2S DAC module, plus a 6-way 2.54 mm female header", "Module_Adafruit_microSD_254": "Adafruit 254 microSD breakout, plus an 8-way 2.54 mm female header",  "JST_XH_B4B-XH-A_1x04_P2.50mm": "JST B4B-XH-A (optional, fit instead of or as well as the pin header)", "Fuse_TR5_Socket_P5.08mm": "TR5 fuse, 500 mA time-lag (e.g. Littelfuse 372 series), in a Littelfuse 560-series socket (5.08 mm pitch)", "Fuseholder_Mini_Blade_Keystone_3568": "Mini blade (ATM) fuse, rating as in Value, in a Keystone 3568 holder", "Fuseholder_Mini_Blade_Keystone_3568_Horizontal": "Mini blade (ATM) fuse, rating as in Value, in a Keystone 3568 holder (same part, placed lying along the board)", "MountingHole_3.2mm_M3": "M3 standoffs"}
     for (val, fp), refs in sorted(bom.items(), key=lambda kv: kv[1][0]):
         nt = notes_for.get(fp, "5.0 mm pitch screw terminal" if fp.startswith("Terminal") else "")
