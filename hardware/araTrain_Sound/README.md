@@ -14,12 +14,11 @@ or DRC yet. Route the board in KiCad, then run both checks.
 
 ## Layout
 
-- **Left edge:** J2, the right-angle socket that takes the main board's J5. Above it, right by its 12 V pins, the
-  12 V input filter: C1 by the edge, standing with its pads one above the other, and L1 beside it (labels inside its
-  ring).
+- **Left edge:** J2, the right-angle socket that takes the main board's J5.
 - **Top:** J1 (the I²C header, lying along the top edge left of the Nano), the sound Nano (A1) and the microSD
-  breakout (M1), card slot facing the right-hand edge. Left of the Nano, C2 (470 µF, + lead on the right) and C3
-  (100 nF) stand in a column above F1.
+  breakout (M1), card slot facing the right-hand edge.
+- **Between J2 and the Nano**, top to bottom: the 12 V input filter L1 (labels inside its ring) and C1 (+12V_RAW
+  lead on the left), then C2 (470 µF, + lead on the right) and C3 (100 nF) above F1.
 - **Middle:** the PCM5102A DAC (M2), header on the right (pin 1, SCK, at the bottom) and its 3.5 mm jack at the
   top-left end, with a cable-tie slot just above and just below it. The 4.4 mm gap between the Nano and the DAC is
   left clear for the DAC-to-amp audio cable. The board title and a drawing of the app's loco
@@ -43,7 +42,7 @@ top left with its type reading up on the right; all text at least 0.8 mm.
 | Ref | Part | Notes |
 |---|---|---|
 | A1 | Arduino Nano ESP32 on 2 × 15 female headers | Runs araTrain_Sound.ino (v0.7): DAC on D5 / D6 / D7, microSD on D10–D13, main I²C on A4 / A5, amp I²C on A0 / A1, amp SHDN on D2, aux 2 lamp on D3 |
-| J1 | I²C header (for cable use): GND, n/c, SDA, SCL | Same order as the main board's J8. Pin 2 is left unconnected so the two boards' 3.3 V regulators never meet |
+| J1 | I²C header (for cable use): GND, 3V3, SDA, SCL | Same order as the main board's J8. Pin 2 is the sound Nano's 3V3, so it can power a 3.3 V device. If you cable J1 to the main board's J8, leave the 3V3 wire out so the two boards' 3.3 V regulators never meet |
 | J2 | Right-angle 8-way receptacle | Takes the main board's J5: GND, GND, 12V, 12V, SDA, GND, SCL, GND |
 | L1, C1 | Würth 7447462010 (1 µH, 8.5 A), 100 nF | 12 V input filter from J2 (C1 on the connector side) |
 | C2, C3 | 470 µF 25 V electrolytic, 100 nF | Supply filtering for the amplifier and the Nano |

@@ -23,6 +23,12 @@ def fp_c_disc():
     return dict(name="C_Disc_P5.08mm", pads=[("1", 0, 0, "rect", (1.6, 1.6), 0.8), ("2", 5.08, 0, "circle", (1.6, 1.6), 0.8)],
                 silk=[(-0.6, -1.6, 5.68, -1.6), (-0.6, 1.6, 5.68, 1.6)], crt=(-1.1, -1.9, 6.18, 1.9))
 
+def fp_solder_jumper():
+    # open solder jumper: two pads 0.3 mm apart on the top copper; bridge them with a blob of solder to close it
+    return dict(name="SolderJumper_2_P1.3mm_Open", pads=[("1", 0, 0, "smd", (1.0, 1.5), 0), ("2", 1.3, 0, "smd", (1.0, 1.5), 0)],
+                silk=[(-0.9, -1.1, 2.2, -1.1), (-0.9, 1.1, 2.2, 1.1), (-0.9, -1.1, -0.9, 1.1), (2.2, -1.1, 2.2, 1.1)],
+                crt=(-1.2, -1.35, 2.5, 1.35))
+
 def fp_c_disc_y():
     # the same disc capacitor standing the other way: pads one above the other (for tight spots)
     return dict(name="C_Disc_P5.08mm_AlongY", pads=[("1", 0, 0, "rect", (1.6, 1.6), 0.8), ("2", 0, 5.08, "circle", (1.6, 1.6), 0.8)],
@@ -295,9 +301,9 @@ part("A1", "Arduino_Nano_ESP32", "Arduino Nano ESP32", "Arduino_Nano_ESP32_Socke
 part("J1", "Conn_01x08", "FROM MAIN BOARD", "PinSocket_1x08_P2.54mm_Horizontal", (9.76, 20), (30.48, 203.2),
      {"1": "GND", "2": "GND", "3": "+12V_RAW", "4": "+12V_RAW", "5": "SDA", "6": "GND", "7": "SCL", "8": "GND"},
      "Right-angle socket; takes the main board's J5")
-part("L1", "L", "1uH 8.5A", "L_Radial_WE-TI_5075_P2.50mm", (7.3, 12.4), (40.64, 147.32), {"1": "+12V_RAW", "2": "+12V"},
+part("L1", "L", "1uH 8.5A", "L_Radial_WE-TI_5075_P2.50mm", (18.75, 13.6), (40.64, 147.32), {"1": "+12V_RAW", "2": "+12V"},
      "12 V input filter: Wurth WE-TI 7447462010, 1 uH, 8.5 A, DCR 15 mOhm max. With C1 it blocks switching noise")
-part("C3", "C", "100nF", "C_Disc_P5.08mm_AlongY", (2.4, 11.3), (55.88, 147.32), {"1": "+12V_RAW", "2": "GND"}, "12 V input filter, connector side of L1")
+part("C3", "C", "100nF", "C_Disc_P5.08mm", (17.46, 22.4), (55.88, 147.32), {"1": "+12V_RAW", "2": "GND"}, "12 V input filter, connector side of L1")
 part("M1", "Conn_01x06", "PCM5102A module", "Module_PCM5102A_Purple", (79.9, 46.75), (152.4, 76.2),
      {"1": "GND", "2": "I2S_BCK", "3": "I2S_DIN", "4": "I2S_LCK", "5": "AGND", "6": "+3V3_S"},
      "Purple PCM5102A DAC module on a 6-way female header: SCK BCK DIN LCK GND VIN (SCK tied to GND)")
@@ -305,15 +311,15 @@ part("M2", "Conn_01x08", "microSD breakout", "Module_Adafruit_microSD_254", (61.
      {"1": "+3V3_S", "3": "GND", "4": "SD_SCK", "5": "SD_MISO", "6": "SD_MOSI", "7": "SD_CS"},
      "Adafruit 254 microSD breakout on an 8-way female header: 5V 3V GND CLK DO DI CS CD (its regulator takes 3.3-6 V on the 5V pin)")
 part("C1", "C", "470uF 25V", "CP_Radial_D10.0mm_P5.00mm_PlusRight", (16.99, 38.4), (254, 147.32), {"1": "+12V", "2": "GND"}, "Bulk capacitor for the amplifier supply")
-part("C2", "C", "100nF", "C_Disc_P5.08mm", (16.95, 47.4), (279.4, 147.32), {"1": "+12V", "2": "GND"}, "12 V decoupling")
+part("C2", "C", "100nF", "C_Disc_P5.08mm", (16.95, 47.4), (279.4, 147.32), {"1": "GND", "2": "+12V"}, "12 V decoupling")
 part("M3", "Conn_01x14", "Adafruit MAX9744 amplifier", "Module_Adafruit_MAX9744_Header", (37.5, 54.6), (91.44, 228.6),
      {"3": "AGND", "4": "SDA2", "5": "SCL2", "6": "+3V3_S", "7": "AMP_SHDN", "13": "GND", "14": "+12V"},
      "Adafruit 1752 MAX9744 20 W amplifier: plugs into a 14-way 0.1in socket (RIN LIN AGND SDA SCL Vi2c SHDN MUTE SYNCO SYNC AD1 AD2 GND VDD), "
      "held by M2.5 standoffs. Positions from Adafruit's board file. Audio from the DAC's jack to the amp's jack; speakers wire straight to its own terminals")
 part("R1", "R", "4.7k", "R_Axial_P10.16mm", (2.1, 81.5), (106.68, 228.6), {"1": "+3V3_S", "2": "SDA2"}, "Pull-up for the amplifier I2C bus")
 part("R2", "R", "4.7k", "R_Axial_P10.16mm", (2.1, 86.5), (121.92, 228.6), {"1": "+3V3_S", "2": "SCL2"}, "Pull-up for the amplifier I2C bus")
-part("J4", "Conn_01x04", "I2C (cable use)", "PinHeader_1x04_P2.54mm", (14.0, 5.6), (121.92, 203.2), {"1": "GND", "3": "SDA", "4": "SCL"},
-     "Same pin order as the main board's J8; pin 2 (3V3) is not connected here")
+part("J4", "Conn_01x04", "I2C (cable use)", "PinHeader_1x04_P2.54mm", (14.0, 5.6), (121.92, 203.2), {"1": "GND", "2": "+3V3_S", "3": "SDA", "4": "SCL"},
+     "Same pin order as the main board's J8; pin 2 is the sound Nano's 3V3")
 part("F1", "Fuse", "T500mA TR5", "Fuse_TR5_Socket_P5.08mm", (19.49, 55.6), (297.18, 63.5), {"1": "+12V_RAW", "2": "+12V_A2"},
      "Aux 2 driver fuse, 500 mA time-lag TR5 (fed from the connector side of L1, so the driver's switching stays off the amp supply)")
 part("U1", "LDD-L", "LDD-350L", "MeanWell_LDD-L_Pin", (15.68, 64.5), (330.2, 63.5),
@@ -364,6 +370,9 @@ def fp_body(fpd, netmap=None, indent="  "):
         if netmap is not None and num in netmap:
             n = netmap[num]
             net = f' (net {NETNUM[n]} {q(n)})'
+        if shape == "smd":
+            o.append(f'{indent}(pad {q(num)} smd rect (at {f(x)} {f(y)}) (size {f(w)} {f(h)}) (layers "F.Cu" "F.Mask"){net} (uuid {q(U())}))')
+            continue
         o.append(f'{indent}(pad {q(num)} thru_hole {shape} (at {f(x)} {f(y)}) (size {f(w)} {f(h)}) (drill {f(drill)}) (layers "*.Cu" "*.Mask") (remove_unused_layers no){net} (uuid {q(U())}))')
     return o
 
@@ -603,7 +612,7 @@ for p in P:
         bx, by = p["pcb"]
         for i, txt in enumerate(J1LAB):
             silk(txt, bx + 1.5, by + i * 2.54, 0.8, "left", mirror=False)
-for i, t in enumerate(["GND", "n/c", "SDA", "SCL"]):
+for i, t in enumerate(["GND", "3V3", "SDA", "SCL"]):
     silk(t, _bx + 2.54 * i, _by - 2.3, 0.7, "", mirror=False)     # pin labels above each pin
 for i, t in enumerate(["SCK", "BCK", "DIN", "LCK", "GND", "VIN"]):          # DAC header, beside each pin
     silk(t, 79.9 - 1.6, 46.75 - 2.54 * i, 0.8, "right", mirror=False)
