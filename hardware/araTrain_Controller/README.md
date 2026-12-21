@@ -11,9 +11,9 @@ radius, plus 0.3 to 0.5 mm clearance, for the inside corners of an enclosure.
 
 ## Status
 
-**Placed, not routed.** The tracks, vias and zone fills were removed so the board can be routed again. Route it in
-KiCad, refill the zones (**B**), run DRC, and plot the Gerbers into `gerbers/`. The net classes below set the right
-track widths.
+**Routed, DRC clean.** Two-layer board with a GND fill on both sides. The fabrication files (Gerbers and drill
+files) are in `gerbers/`, and the DRC report is in `DRC.rpt`. If you change the board, refill the zones (**B**), run DRC
+again and re-plot the Gerbers. The net classes below set the track widths.
 
 The schematic is written by a script and hasn't been through ERC. Run it if you change the schematic.
 
