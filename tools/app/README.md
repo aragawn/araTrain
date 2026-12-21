@@ -1,0 +1,79 @@
+# araTrain app (Android)
+
+The araTrain driving app as an installable web app (PWA). Once installed it has its own home-screen icon,
+opens full screen like any other app, and works with no phone signal at the track. It talks to the main
+board over Bluetooth, using the same commands as the guide page.
+
+Needs **Chrome on Android** (Android 6 or newer, Chrome 85 or newer). iPhones can't run it yet, because
+Apple's browsers don't support Web Bluetooth.
+
+## What's in it
+
+- **Drive** screen (fits the screen, no scrolling): STOP and brake side by side, direction, throttle, your light and output buttons, and sound.
+  Notices (no sound module, low battery, e-stop) appear in the strip under the rails, so the screen never jumps.
+- **Gauges** screen: speed, trip and total distance, wheel calibration, battery state of charge, volts, amps
+  and watts.
+- **Settings** screen:
+  - **Board build**: tick what's fitted: lamp driver 3 (aux 1), lamp driver 4 (aux 2, on the sound board), the
+    relay, the sound board. Lamp drivers 1 and 2 are always fitted; the Aux 2 button needs both lamp driver 4 and
+    the sound board ticked. Anything not ticked disappears from the Drive screen, and
+    without a sound board the sound buttons, volume and "No sound module" notice are hidden too.
+  - **Drive screen buttons**: up to 8 buttons, each with your own name, linked to one board output
+    (lamp driver 1 to 4, or the relay), as a toggle (tap on, tap off) or hold (on only while pressed).
+    A button on lamp driver 2 shows "auto" while Follow direction is on; tapping it takes manual control.
+  - **Temperature probes (optional)**: tick probe 1 and/or 2 under Board build if fitted (DS18B20 on TEMP 1 / TEMP 2). Each ticked probe gets a label (Motor, Battery by default), an alert level, and a choice to also
+    cap the speed at 50% while it's hot. With the cap on the board enforces it and the alert is red; with it off the
+    app just shows an amber alert. Readings appear on the Gauges screen in °F or °C (following mph / km/h).
+  - Volume, speed limit, lamp brightness, momentum, the command log, and app options.
+- A **STOP** button in the top bar on the Gauges and Settings screens, so the train is always one tap from stopping.
+- **Keeps the screen on** while connected (can be turned off in Settings).
+- **Remembers your settings** and sends them to the train every time it connects.
+- **Reconnects by itself** if the Bluetooth link drops, for about 40 seconds. The throttle goes back to zero
+  first, so the train never sets off again after a reconnect: you drive away from zero.
+- Buzzes when you press STOP and when the connection drops.
+- **Demo mode** with a simulated train, for trying it out without the hardware.
+
+Leaving or closing the app still stops the train: Android pauses the app's keep-alive, and the main board
+stops the motor when it misses it.
+
+## Put it online (free, with GitHub Pages)
+
+Web Bluetooth and installing only work over **https**, so the app needs a web address. GitHub Pages is free:
+
+1. In your araTrain GitHub repository, put the contents of this `app` folder in a folder called `docs`
+   (or in the root of a separate repository).
+2. On GitHub, go to **Settings → Pages**. Under "Build and deployment", choose **Deploy from a branch**,
+   pick your main branch and the `/docs` folder, and save.
+3. After a minute or two, GitHub shows the address, for example `https://yourname.github.io/araTrain/`.
+
+Any other https web host works too: the app is just these files, with no server code.
+
+## Install it on a phone
+
+1. Open the address in **Chrome** on the Android phone.
+2. Go to the **Settings** screen and tap **Install araTrain on this phone**, or use Chrome's menu (⋮) →
+   **Add to Home screen** / **Install app**.
+3. Open araTrain from the new home-screen icon. The first time you tap **Connect**, Chrome asks to use
+   Bluetooth (and on older Android versions, location): allow it, then pick your loco from the list.
+
+## Updates
+
+When you put new files on the website, installed phones pick them up the next time the app opens with a
+signal. Change the version on the `CACHE` line near the top of `sw.js` (`aratrain-1.4.1`) with each release, so the offline copy is replaced too.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `index.html` | The app: screens, controls and the Bluetooth code |
+| `manifest.webmanifest` | App name, icons, colours, portrait mode: what makes it installable |
+| `sw.js` | Service worker: keeps an offline copy |
+| `icon-*.png`, `apple-touch-icon.png`, `favicon-32.png` | App icons (the 512 maskable one is for Android's round and squircle icon shapes) |
+
+`index.html` uses the same driving code as the guide page's controller, with the guide parts left out.
+
+## Later: a Play Store app or an APK file
+
+The same files can be wrapped into a real Android package (a "Trusted Web Activity") without rewriting
+anything, using Google's free **Bubblewrap** tool or the **PWABuilder** website. That gives you an `.apk` to
+share, or a bundle for Google Play (a one-off $25 developer account).

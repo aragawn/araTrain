@@ -1,0 +1,299 @@
+# Builds the installable araTrain app (PWA) from the controller in template.html,
+# so the app and the guide page share one copy of the driving code.
+# Run from /home/claude:  python3 app_src/build_app.py
+import re, os, json, shutil, subprocess
+
+APP_VERSION = "1.4.3"
+SRC = "template.html"
+OUT = "app"
+
+t = open(SRC).read()
+
+def between(s, a, b, start=0):
+    i = s.index(a, start); j = s.index(b, i + len(a)); return s[i:j], i, j
+
+# ---------- CSS ----------
+base_css, _, _ = between(t, "<style>\n:root{", "</style>")
+base_css = base_css[len("<style>\n"):]
+i_drive = t.index('<section id="drive">')
+cssA_start = t.rindex("<style>", 0, i_drive)
+cssA = t[cssA_start + 7:t.index("</style>", cssA_start)]
+i_wrap = t.index('<div class="wrap">', i_drive)
+cssB_start = t.rindex("<style>", 0, i_wrap)
+cssB = t[cssB_start + 7:t.index("</style>", cssB_start)]
+css = base_css + "\n" + cssA + "\n" + cssB
+
+# no web fonts in the app (it must work offline): fall back to Android's own fonts
+css = css.replace('"Barlow Condensed"', "@@BC@@")
+css = re.sub(r"\bBarlow\b", "Barlow,Roboto,system-ui,sans-serif", css)
+css = css.replace("@@BC@@", '"Barlow Condensed","Roboto Condensed",sans-serif-condensed,Roboto,sans-serif')
+
+# ---------- HTML pieces ----------
+scene, _, _ = between(t, '<div class="scene" id="scene">', '<div id="alerts"', i_drive)
+scene = scene.rstrip()
+alerts = '<div id="alerts" class="alerts" role="status" aria-live="polite"></div>'
+# smaller four-wheel loco for the app
+LOCO = """<svg id="loco" viewBox="0 -12 300 162" role="img" aria-label="Locomotive">
+      <defs><radialGradient id="glow"><stop offset="0" stop-color="#ffd65a" stop-opacity=".9"/><stop offset="1" stop-color="#ffd65a" stop-opacity="0"/></radialGradient></defs>
+      <ellipse id="beamF" cx="292" cy="60" rx="46" ry="20" fill="url(#glow)" opacity="0"/>
+      <ellipse id="beamR" cx="8" cy="84" rx="36" ry="16" fill="url(#glow)" opacity="0"/>
+      <!-- wheels, mostly behind the frame -->
+      <g id="wheels" fill="#8f959c"><circle cx="96" cy="131" r="17"/><circle cx="206" cy="131" r="17"/></g>
+      <!-- frame, couplers, fuel tank, axle boxes -->
+      <rect x="26" y="96" width="248" height="40" rx="2" fill="#1b1e24"/>
+      <path d="M60 96v40M240 96v40M26 116h34M240 116h34" stroke="#3a3f47" stroke-width="1.5"/>
+      <rect x="8" y="103" width="18" height="12" rx="2" fill="#1b1e24"/><rect x="4" y="105" width="6" height="8" rx="1" fill="#30353d"/>
+      <rect x="274" y="103" width="18" height="12" rx="2" fill="#1b1e24"/><rect x="290" y="105" width="6" height="8" rx="1" fill="#30353d"/>
+      <rect x="84" y="114" width="24" height="22" rx="2" fill="#30353d"/><circle cx="96" cy="125" r="7" fill="#8f959c"/>
+      <rect x="194" y="114" width="24" height="22" rx="2" fill="#30353d"/><circle cx="206" cy="125" r="7" fill="#8f959c"/>
+      <rect x="104" y="99" width="94" height="11" rx="5.5" fill="#3a3f47"/>
+      <path d="M284 78v58" stroke="#3a3f47" stroke-width="2.5" stroke-linecap="round"/>
+      <!-- cab -->
+      <rect x="28" y="4" width="104" height="92" fill="#d7262e"/>
+      <rect x="23" y="-3" width="114" height="9" rx="2" fill="#a41c22"/>
+      <rect id="aux" x="60" y="-8" width="16" height="6" rx="3" fill="#555"/>
+      <rect x="34" y="11" width="38" height="84" rx="2" fill="none" stroke="#a41c22" stroke-width="1.5"/>
+      <rect x="40" y="17" width="26" height="40" rx="5" fill="#2a3340" stroke="#111317" stroke-width="2.5"/>
+      <rect id="cab" x="78" y="14" width="48" height="46" rx="2" fill="#2a3340"/>
+      <path d="M78 14h48v46h-48zM102 14v46" stroke="#111317" stroke-width="2.5" fill="none"/>
+      <!-- hood, with the sand dome and exhaust stack on top -->
+      <path d="M132 42h126a10 10 0 0 1 10 10v44h-136z" fill="#d7262e"/>
+      <path d="M170 44v52M206 44v52M242 44v52" stroke="#a41c22" stroke-width="1.5"/>
+      <path d="M176 48h4v5h-4zM212 48h4v5h-4zM176 84h4v5h-4zM212 84h4v5h-4zM160 48h4v5h-4zM160 84h4v5h-4z" fill="#1b1e24"/>
+      <path d="M178 42v-6a12 12 0 0 1 24 0v6z" fill="#d7262e"/><rect x="175" y="40" width="30" height="3" rx="1.5" fill="#b81f26"/>
+      <rect x="228" y="12" width="11" height="30" rx="2" fill="#d7262e"/><rect x="226" y="39" width="15" height="4" rx="1.5" fill="#b81f26"/>
+      <rect x="227" y="11" width="13" height="4" rx="1.5" fill="#b81f26"/>
+      <circle cx="263" cy="60" r="6" fill="#a41c22"/><circle id="hlF" cx="263" cy="60" r="3.6" fill="#555"/>
+      <path d="M140 56h106M140 56v36M192 56v36M246 56v36" stroke="#1b1e24" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <circle cx="30" cy="84" r="5" fill="#a41c22"/><circle id="hlR" cx="30" cy="84" r="3" fill="#555"/>
+    </svg>"""
+a = scene.index('<svg id="loco"'); b = scene.index('</svg>', a) + len('</svg>')
+scene = scene[:a] + LOCO + scene[b:]
+# notices go under the rails, inside the scene, so the page never jumps
+k = scene.rindex("</div>"); scene = scene[:k] + "  " + alerts + "\n  " + scene[k:]
+alerts = ""
+
+i_cab = t.index('<div class="cab">', i_drive)
+i_side = t.index('<div class="side">', i_cab)
+cab = t[i_cab:i_side].rstrip()
+def crep(a, b):
+    global cab
+    assert cab.count(a) == 1, a[:60]; cab = cab.replace(a, b)
+crep('<button id="stop">STOP</button>\n          <button id="brake" aria-pressed="false">Brake off</button>',
+     '<div class="sb"><button id="stop">STOP</button><button id="brake" aria-pressed="false">Brake off</button></div>')
+a = cab.index('<div>\n            <h3>Lights</h3>'); b = cab.index('<div>\n            <h3>Sound</h3>')
+cab = cab[:a] + """<div>
+            <h3>Lights and outputs</h3>
+            <div class="grid2" id="outBtns"></div>
+            <div class="grid2" style="margin-top:6px">
+              <button class="tog" id="dimBtn" aria-pressed="false">Dim</button>
+              <button class="tog" id="auto" aria-pressed="true">Follow direction</button>
+            </div>
+          </div>
+          <div id="soundSec">
+            <h3>Sound</h3>""" + cab[b + len('<div>\n            <h3>Sound</h3>'):]
+side_end = t.index('\n      </div>\n    </div>\n  </div>\n</section>', i_side)
+boxes = ['<div class="box">' + p.rstrip() for p in t[i_side + len('<div class="side">'):side_end].split('<div class="box">')[1:]]
+assert len(boxes) == 3, len(boxes)
+speed_box, battery_box, settings_box = boxes
+assert settings_box.count('<label class="sl">Volume') == 1
+settings_box = settings_box.replace('<label class="sl">Volume', '<label class="sl" id="volRow">Volume')
+
+# ---------- script ----------
+js, _, _ = between(t, "<script>\n{\n", "\n}\n</script>")
+js = js[len("<script>\n{\n"):]
+
+def cut(s, a, b_incl):
+    i = s.index(a); j = s.index(b_incl, i) + len(b_incl); return s[:i] + s[j:]
+def rep(s, a, b):
+    assert s.count(a) == 1, a[:80]; return s.replace(a, b)
+
+js = cut(js, "/* ---------- static data ---------- */", "tally();\n")       # guide-only tables
+js = js[:js.index("/* ---------- code tabs and copy")]                         # guide-only code viewer
+pass
+# mode 'lost' = Bluetooth dropped, app is reconnecting
+js = rep(js, "$('bt').textContent=m==='ble'?'Disconnect':'Connect Bluetooth';",
+         "$('bt').textContent=m==='ble'?'Disconnect':m==='lost'?'Stop':'Connect';")
+js = rep(js, "$('sceneNote').textContent=m==='demo'?'Simulated locomotive':'Live from '+(dev&&dev.name||'locomotive');",
+         "$('sceneNote').textContent=m==='demo'?'Simulated locomotive':m==='lost'?'Connection lost: reconnecting…':'Live from '+(dev&&dev.name||'locomotive');")
+js = rep(js, "  demoEngine();\n}", "  demoEngine();afterMode(m);\n}")
+# light and relay buttons are built from the user's button list (app_shell.js)
+js = rep(js, "function syncRear(){const b=$('rearBtn');b.textContent=st.auto?'Rear · auto':'Rear';b.setAttribute('aria-pressed',!st.auto&&st.lights[1])}", "function syncRear(){syncOutputs()}")
+js = rep(js, "function syncRelays(){document.querySelectorAll('.tog[data-r]').forEach(b=>b.setAttribute('aria-pressed',st.relays[+b.dataset.r]))}", "function syncRelays(){syncOutputs()}")
+js = rep(js, "if(st.w&4)w.push(['info','No sound module'])", "if((st.w&4)&&build.sound)w.push(['info','No sound module']);tempAlerts(w)")
+# temperature packets (format 3) from firmware v1.3
+js = rep(js, "if(d.byteLength<13||d.getUint8(0)!==1)return;", "if(d.byteLength>=8&&d.getUint8(0)===3){onTemp(d);return}if(d.byteLength<13||d.getUint8(0)!==1)return;")
+js = rep(js, "if(dev&&dev.gatt.connected)dev.gatt.disconnect();setMode('demo')",
+         "userClosed=true;clearTimeout(retryTimer);if(dev&&dev.gatt.connected)dev.gatt.disconnect();setMode('demo')")
+
+# replace the connect handler with one that can reconnect on its own
+a = js.index("$('bt').addEventListener('click',async()=>{")
+b = js.index("setInterval(()=>{if(st.mode==='ble')send('K',true)},500);")
+old = js[a:b]
+body, _, _ = between(old, "sc.addEventListener('characteristicvaluechanged',e=>{", "});\n    await sc.startNotifications();")
+body = body[len("sc.addEventListener('characteristicvaluechanged',e=>{"):]
+resend, _, _ = between(old, "['Y'+st.ymax", ".forEach(c=>send(c));")
+new = """/* status packets from the main board */
+function onStatus(e){""" + body + """}
+let userClosed=false,retry=0,retryTimer=null;
+async function attach(){
+  setStatus('Connecting to '+dev.name+'…');
+  const srv=await dev.gatt.connect(),svc=await srv.getPrimaryService(SVC);
+  cmdCh=await svc.getCharacteristic(CMD);
+  const sc=await svc.getCharacteristic(STAT);
+  sc.addEventListener('characteristicvaluechanged',onStatus);
+  await sc.startNotifications();
+  retry=0;setMode('ble');setStatus('Connected to '+dev.name+'.');
+  send('Z'+Math.floor(Date.now()/1000));
+  """ + resend + """.forEach(c=>send(c));
+}
+/* after a dropout the throttle is put back to zero, so a reconnect can never set the train off again */
+function onDisconnect(){
+  cmdCh=null;drag=null;setThr(0,false);
+  if(userClosed){userClosed=false;setMode('demo');setStatus('Disconnected.');return}
+  buzz([200,100,200]);setMode('lost');tryReconnect();
+}
+function tryReconnect(){
+  const waits=[500,1000,2000,3000,5000,5000,8000,8000];
+  if(retry>=waits.length){retry=0;setMode('demo');setStatus('Lost the locomotive. Tap Connect to try again.');return}
+  const wait=waits[retry++];
+  setStatus('Connection lost: the train stops on its own. Reconnecting, try '+retry+' of '+waits.length+'…');
+  retryTimer=setTimeout(async()=>{if(st.mode!=='lost')return;try{await attach()}catch(e){tryReconnect()}},wait);
+}
+$('bt').addEventListener('click',async()=>{
+  if((st.mode==='ble'||st.mode==='lost')&&dev){userClosed=true;clearTimeout(retryTimer);
+    if(dev.gatt.connected)dev.gatt.disconnect();else{userClosed=false;setMode('demo');setStatus('Disconnected.')}return}
+  if(!navigator.bluetooth){setStatus('Bluetooth needs Chrome on Android (or a computer). Demo mode works everywhere.');return}
+  try{
+    setStatus('Choose your locomotive…');
+    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'araTrain'},{services:[SVC]}],optionalServices:[SVC]});
+    if(dev!==d){dev=d;dev.addEventListener('gattserverdisconnected',onDisconnect)}
+    await attach();
+  }catch(e){setStatus(e.name==='NotFoundError'?'No locomotive chosen.':'Could not connect: '+e.message);if(st.mode!=='ble')setMode('demo')}
+});
+"""
+js = js[:a] + new + js[b:]
+
+app_js = open("app_src/app_shell.js").read()
+js = js + "\n" + app_js
+
+# ---------- page ----------
+page = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>araTrain</title>
+<meta name="description" content="Bluetooth driving app for the araTrain 7.25 inch gauge locomotive controller.">
+<meta name="theme-color" content="#1d4e89">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+{css}
+{open("app_src/app_shell.css").read()}
+</style>
+</head>
+<body>
+<header class="appbar">
+  <h1>araTrain</h1>
+  <button id="stop2" hidden>STOP</button>
+  <button id="demo" class="on">Demo</button>
+  <button id="bt">Connect</button>
+</header>
+<div id="status" role="status">Demo mode: the train is simulated.</div>
+<main id="main">
+<section class="pane on" id="p-drive" aria-label="Drive">
+  {scene}
+  {alerts}
+  <div class="wrap"><div class="drivegrid">
+      {cab}
+  </div></div>
+</section>
+<section class="pane" id="p-gauges" aria-label="Gauges">
+  <div class="wrap side">
+      {speed_box}
+      {battery_box}
+      <div class="box" id="tempBox">
+        <h3>Temperatures</h3>
+        <div class="bstats temps">
+          <div id="tc1"><b id="tv1">--</b><small id="tn1">Motor</small><small class="lim" id="tl1"></small></div>
+          <div id="tc2"><b id="tv2">--</b><small id="tn2">Battery</small><small class="lim" id="tl2"></small></div>
+        </div>
+        <p class="hint" id="tHint">Labels, alert levels and the speed cap are set in Settings › Board build.</p>
+      </div>
+  </div>
+</section>
+<section class="pane" id="p-settings" aria-label="Settings">
+  <div class="wrap side">
+      <div class="box">
+        <h3>Board build</h3>
+        <p class="hint" style="margin-top:0">Tick what's fitted on your main board. Lamp drivers 1 and 2 (front and rear) are always fitted. Outputs that aren't ticked are hidden from the Drive screen.</p>
+        <label class="ck"><input type="checkbox" data-b="ldd3"> Lamp driver 3 <small>LDD-350L, Aux 1 output (J12)</small></label>
+        <label class="ck"><input type="checkbox" data-b="ldd4"> Lamp driver 4 <small>LDD-350L, Aux 2 output on the sound board (J2); needs the sound board</small></label>
+        <label class="ck"><input type="checkbox" data-b="relay"> Relay <small>G5V-2, relay output (J15)</small></label>
+        <label class="ck"><input type="checkbox" data-b="sound"> Sound board <small>second Nano ESP32, DAC and amplifier</small></label>
+        <label class="ck"><input type="checkbox" data-b="temp1"> Temperature probe 1 <small>optional · DS18B20 on TEMP 1 (J7)</small></label>
+        <div class="tset" id="tRow1">
+          <label class="sl">Label<input type="text" id="tName1" maxlength="12" value="Motor"></label>
+          <label class="sl">Alert at <span id="tLimV1">90</span><input id="tLim1" type="range" min="20" max="120" step="5" value="90"></label>
+          <label class="ck2"><input type="checkbox" id="tCap1" checked> Also cap the speed at 50% while it's hot</label>
+        </div>
+        <label class="ck"><input type="checkbox" data-b="temp2"> Temperature probe 2 <small>optional · DS18B20 on TEMP 2 (J9)</small></label>
+        <div class="tset" id="tRow2">
+          <label class="sl">Label<input type="text" id="tName2" maxlength="12" value="Battery"></label>
+          <label class="sl">Alert at <span id="tLimV2">50</span><input id="tLim2" type="range" min="20" max="120" step="5" value="50"></label>
+          <label class="ck2"><input type="checkbox" id="tCap2" checked> Also cap the speed at 50% while it's hot</label>
+        </div>
+      </div>
+      <div class="box">
+        <h3>Drive screen buttons</h3>
+        <p class="hint" style="margin-top:0">Each button switches one output on the board. Toggle buttons stay on until tapped again; hold buttons are on only while you press them.</p>
+        <div id="btnRows"></div>
+        <div class="row2"><button id="addBtn">Add a button</button><button id="defBtn">Reset buttons</button></div>
+      </div>
+      {settings_box}
+      <div class="box">
+        <h3>App</h3>
+        <button class="tog wide" id="wakeT" aria-pressed="true">Keep screen on while connected</button>
+        <p class="hint" id="wakeMsg">Stops the phone going to sleep mid-run. Closing or leaving the app still stops the train: the controller needs the app's keep-alive every half second.</p>
+        <button id="installBtn" hidden>Install araTrain on this phone</button>
+        <p class="hint" id="installMsg"></p>
+        <p class="hint">araTrain app v{APP_VERSION} · works offline once installed · open source (MIT)</p>
+      </div>
+  </div>
+</section>
+</main>
+<nav class="tabs" aria-label="Screens">
+  <button data-pane="p-drive" aria-selected="true">Drive</button>
+  <button data-pane="p-gauges" aria-selected="false">Gauges</button>
+  <button data-pane="p-settings" aria-selected="false">Settings</button>
+</nav>
+<script>
+{{
+{js}
+}}
+</script>
+</body>
+</html>
+"""
+
+os.makedirs(OUT, exist_ok=True)
+open(os.path.join(OUT, "index.html"), "w").write(page)
+
+manifest = {
+    "name": "araTrain Controller", "short_name": "araTrain", "id": "./", "start_url": "./", "scope": "./",
+    "display": "standalone", "orientation": "portrait", "background_color": "#0f1216", "theme_color": "#1d4e89",
+    "description": "Drive your araTrain 7.25 inch gauge locomotive over Bluetooth.",
+    "categories": ["utilities"],
+    "icons": [
+        {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+        {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+        {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}
+open(os.path.join(OUT, "manifest.webmanifest"), "w").write(json.dumps(manifest, indent=2) + "\n")
+
+sw = open("app_src/sw.js").read().replace("@@VERSION@@", APP_VERSION)
+open(os.path.join(OUT, "sw.js"), "w").write(sw)
+subprocess.run(["python3", "app_src/make_icons.py", OUT], check=True)
+shutil.copy("app_src/README.md", os.path.join(OUT, "README.md"))
+print("app built", len(page))

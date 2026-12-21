@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>araTrain Controller</title>
+<meta name="claude:search" content="Build guide and Bluetooth controller app for an open-source, modular controller for a 7.25 inch gauge battery-electric ride-on locomotive. A Nano ESP32 main controller drives a SyRen 25 motor driver and lights; an optional second Nano ESP32 sound module on I2C mixes up to eight sounds. You try the throttle, brake, stop, speed limit, lights and sound in a demo or connect over Web Bluetooth, then follow the safety rules, module diagram, parts lists, a colour-coded wiring diagram, build steps and copyable firmware for both boards.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1216);--ink:light-dark(#15171c,#eceef2);--mute:light-dark(#5b6170,#a2a9b6);--line:light-dark(#dfe2e8,#2a3039);--card:light-dark(#f3f4f7,#181c22);--red:#d7262e;--blue:light-dark(#1d4e89,#5b93d6);--sky:light-dark(#1d4e89,#132a47);--lamp:#ffd65a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0 0 .4em}
+h2{font-size:clamp(30px,5vw,42px)}h3{font-size:22px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+section{padding:48px 0;border-top:1px solid var(--line)}
+p{max-width:68ch}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600;color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{background:var(--sky);color:#fff}
+header .wrap{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between;padding-top:22px;padding-bottom:18px}
+header h1{font-size:clamp(34px,6vw,52px);margin:0}
+header p{margin:4px 0 0;color:#d6e2f2}
+.conn{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.conn button{background:#fff;color:#15171c;border:0}
+.conn button.on{background:var(--red);color:#fff}
+#status{font-size:14px;color:#d6e2f2;flex-basis:100%;text-align:right}
+@media(max-width:700px){#status{text-align:left}}
+nav.scroll{display:flex;gap:6px;white-space:nowrap;padding:8px 18px;max-width:1240px;margin:0 auto}
+nav a{color:#fff;text-decoration:none;padding:8px 12px;border-radius:8px;background:rgba(255,255,255,.1);font-weight:500;font-size:15px}
+</style>
+<header>
+  <div class="wrap">
+    <div>
+      <h1>araTrain Controller</h1>
+      <p>Modular Bluetooth controller for a 7.25" gauge battery locomotive: Nano ESP32 main board with SyRen 25 and lights, plus an optional I²C sound module.</p>
+    </div>
+    <div class="conn">
+      <button id="bt">Connect Bluetooth</button>
+      <button id="demo" class="on">Demo mode</button>
+      <div id="status">Demo mode: the train below is simulated.</div>
+    </div>
+  </div>
+  <nav class="scroll" aria-label="Sections">
+    <a href="#drive">Drive</a><a href="#safety">Safety</a><a href="#system">How it works</a><a href="#parts">Parts</a><a href="#wiring">Wiring</a><a href="#build">Build steps</a><a href="#firmware">Firmware</a><a href="#next">Next</a>
+  </nav>
+</header>
+
+<style>
+#drive{border:0;padding:0}
+.scene{position:relative;height:clamp(190px,32vw,300px);background:linear-gradient(var(--sky) 0 62%,#2b2f36 62% 100%);overflow:hidden}
+.scene::before{content:"";position:absolute;left:0;right:0;bottom:22%;height:16px;background:repeating-linear-gradient(90deg,#6b4a2e 0 14px,transparent 14px 40px);background-position-x:var(--tie,0px)}
+.scene::after{content:"";position:absolute;left:0;right:0;bottom:calc(22% + 10px);height:4px;background:#b9c0ca;box-shadow:0 8px 0 #b9c0ca}
+#loco{position:absolute;left:50%;bottom:calc(22% + 12px);width:min(520px,78vw);transform:translateX(-50%)}
+#loco.rev{transform:translateX(-50%) scaleX(-1)}
+.ro{position:absolute;right:14px;top:12px;color:#fff;font-family:"Barlow Condensed";font-size:clamp(40px,8vw,72px);line-height:1;text-align:right}
+.ro small{display:block;font:500 14px Barlow;color:#d6e2f2}
+.sample{position:absolute;left:14px;top:12px;color:#d6e2f2;font-size:13px}
+.bat{position:absolute;left:14px;top:34px;color:#fff;font:600 18px Barlow}.bat b{font:700 clamp(28px,5vw,40px) "Barlow Condensed"}
+.ro,.bat,.sample{z-index:2;text-shadow:0 1px 3px rgba(0,0,0,.55)}
+.alerts{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;background:#1d2128}
+.alerts:empty{display:none}
+.alerts span{padding:7px 14px;border-radius:999px;font:600 16px/1.2 Barlow}
+.alerts .al-red{background:var(--red);color:#fff}
+.alerts .al-amb{background:#f2b632;color:#1b1e24}
+.alerts .al-info{background:#3a414c;color:#e6e9ef}
+</style>
+<section id="drive">
+  <div class="scene" id="scene">
+    <span class="sample" id="sceneNote">Simulated locomotive</span>
+    <div class="ro"><span id="ro">0</span><small id="roUnit">mph · motor 0%</small></div>
+    <div class="bat"><b id="vb">25.4</b> V <b id="socTop"></b></div>
+    <svg id="loco" viewBox="0 0 520 150" role="img" aria-label="Locomotive">
+      <defs><radialGradient id="glow"><stop offset="0" stop-color="#ffd65a" stop-opacity=".9"/><stop offset="1" stop-color="#ffd65a" stop-opacity="0"/></radialGradient></defs>
+      <ellipse id="beamF" cx="512" cy="74" rx="70" ry="30" fill="url(#glow)" opacity="0"/>
+      <ellipse id="beamR" cx="8" cy="74" rx="50" ry="22" fill="url(#glow)" opacity="0"/>
+      <rect x="20" y="40" width="470" height="78" rx="8" fill="#d7262e"/>
+      <rect x="20" y="96" width="470" height="12" fill="#a41c22"/>
+      <rect x="380" y="14" width="110" height="60" rx="6" fill="#d7262e"/>
+      <rect id="cab" x="396" y="24" width="38" height="28" rx="3" fill="#2a3340"/>
+      <rect x="444" y="24" width="34" height="28" rx="3" fill="#2a3340"/>
+      <rect x="60" y="54" width="290" height="10" rx="3" fill="#a41c22"/>
+      <rect x="60" y="72" width="290" height="10" rx="3" fill="#a41c22"/>
+      <circle id="hlF" cx="494" cy="74" r="7" fill="#555"/>
+      <circle id="hlR" cx="16" cy="74" r="6" fill="#555"/>
+      <rect id="aux" x="150" y="32" width="60" height="8" rx="3" fill="#555"/>
+      <g fill="#1b1e24" stroke="#8b939f" stroke-width="3">
+        <rect x="40" y="114" width="170" height="16" rx="4"/><rect x="300" y="114" width="170" height="16" rx="4"/>
+      </g>
+      <g id="wheels" fill="#30353d" stroke="#9aa2ad" stroke-width="3">
+        <circle cx="75" cy="130" r="15"/><circle cx="125" cy="130" r="15"/><circle cx="175" cy="130" r="15"/>
+        <circle cx="335" cy="130" r="15"/><circle cx="385" cy="130" r="15"/><circle cx="435" cy="130" r="15"/>
+      </g>
+    </svg>
+  </div>
+  <div id="alerts" class="alerts" role="status" aria-live="polite"></div>
+
+<style>
+.drivegrid{display:grid;gap:14px;padding:18px 0 40px}
+@media(min-width:1000px){.drivegrid{grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}}
+.cab{display:grid;grid-template-columns:minmax(0,1fr) clamp(108px,28vw,170px);gap:14px;background:var(--card);border-radius:18px;padding:14px}
+.ctl{display:flex;flex-direction:column;gap:12px}
+.ctl h3{font-size:18px;margin:4px 0 6px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.grid2 button,.seg button{padding:0 8px}
+.wide{grid-column:1/-1}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button[aria-pressed=true],.tog[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+#stop{width:100%;min-height:84px;background:var(--red);color:#fff;border:0;font:700 32px "Barlow Condensed",Barlow,sans-serif;letter-spacing:.04em;box-shadow:0 4px 0 #8f161c}
+#stop:active{transform:translateY(3px);box-shadow:0 1px 0 #8f161c}
+#brake{width:100%;min-height:60px;background:var(--ink);color:var(--bg);border:0;font-size:18px}
+#brake.on{background:#f0a400;color:#15171c}
+.thrcol{display:flex;flex-direction:column;align-items:stretch;gap:8px;text-align:center}
+.thrcol .big{font:700 clamp(40px,9vw,60px)/1 "Barlow Condensed",Barlow,sans-serif}
+.thrcol .big small{font-size:22px}
+.thrcol .cap{font-size:14px;color:var(--mute)}
+#thr{--f:0;position:relative;flex:1;min-height:clamp(340px,58vh,520px);border-radius:16px;background:var(--bg);border:1px solid var(--line);touch-action:none;cursor:ns-resize;user-select:none;-webkit-user-select:none}
+#thr .fill{position:absolute;left:50%;width:22px;margin-left:-11px;bottom:28px;height:calc((100% - 56px) * var(--f));border-radius:11px;background:var(--red)}
+#thr .rail{position:absolute;left:50%;width:22px;margin-left:-11px;top:28px;bottom:28px;border-radius:11px;background:var(--line)}
+#thr .knob{position:absolute;left:8px;right:8px;height:52px;bottom:calc(28px + (100% - 56px) * var(--f));transform:translateY(50%);border-radius:12px;background:var(--ink);box-shadow:0 3px 8px rgba(0,0,0,.35)}
+#thr .knob::before,#thr .knob::after{content:"";position:absolute;left:22%;right:22%;height:3px;border-radius:2px;background:var(--bg);top:19px}
+#thr .knob::after{top:29px}
+#thr .tk{position:absolute;left:6px;font-size:12px;color:var(--mute);transform:translateY(50%)}
+#thr .tk::after{content:"";display:inline-block;width:8px;height:2px;background:var(--mute);vertical-align:middle;margin-left:4px}
+#thr:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.box{background:var(--card);border-radius:14px;padding:16px}
+.side{display:flex;flex-direction:column;gap:14px}
+.soc{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.soc b{font:700 clamp(52px,12vw,72px)/1 "Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
+.soc strong{display:block;font-size:15px}.soc small{display:block;font-size:13px;color:var(--mute)}
+#socTop{font:700 clamp(28px,5vw,40px) "Barlow Condensed";margin-left:6px}
+.bstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bstats b{display:block;font:700 clamp(28px,6vw,40px)/1 "Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
+.bstats small{font-size:13px;color:var(--mute)}
+.gauge{position:relative;height:22px;border-radius:11px;background:var(--bg);border:1px solid var(--line);overflow:hidden;margin-top:14px}
+#bFill{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--blue);transition:width .4s}
+#bFill.half{background:#f0a400}#bFill.low{background:var(--red)}
+.gauge i{position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--ink);opacity:.5}
+.gl{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:14px;margin:6px 0 10px}
+#bReset{width:100%}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.row2 button.arm{background:#f0a400;color:#15171c;border-color:#f0a400}
+.cal{margin-top:12px}.cal summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.cal input{width:100%;min-height:44px;font-size:16px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}#bReset.arm{background:#f0a400;color:#15171c;border-color:#f0a400}
+.box h3{margin-bottom:10px}
+label.sl{display:block;font-size:14px;color:var(--mute);margin-top:10px}
+label.sl input{width:100%;accent-color:var(--blue);height:32px}
+#log{font:13px/1.5 ui-monospace,Menlo,monospace;height:120px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:0}
+.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+</style>
+  <div class="wrap">
+    <div class="drivegrid">
+      <div class="cab">
+        <div class="ctl">
+          <button id="stop">STOP</button>
+          <button id="brake" aria-pressed="false">Brake off</button>
+          <div class="seg" role="group" aria-label="Direction">
+            <button id="fwd" aria-pressed="true">Forward</button>
+            <button id="rev" aria-pressed="false">Reverse</button>
+          </div>
+          <div>
+            <h3>Lights</h3>
+            <div class="grid2">
+              <button class="tog" data-l="0" aria-pressed="true">Front</button>
+              <button class="tog" data-l="1" aria-pressed="false" id="rearBtn">Rear · auto</button>
+              <button class="tog" data-l="2" aria-pressed="false">Aux 1</button>
+              <button class="tog" data-l="3" aria-pressed="false">Aux 2</button>
+              <button class="tog wide" id="dimBtn" aria-pressed="false">Dim</button>
+              <button class="tog wide" id="auto" aria-pressed="true">Follow direction</button>
+            </div>
+          </div>
+          <div>
+            <h3>Relay</h3>
+            <div class="grid2">
+              <button class="tog wide" data-r="0" aria-pressed="false">Relay</button>
+            </div>
+          </div>
+          <div>
+            <h3>Sound</h3>
+            <div class="grid2">
+              <button class="tog" id="eng" aria-pressed="false">Engine</button>
+              <button data-s="2">Horn</button>
+              <button class="tog" id="bellBtn" aria-pressed="false">Bell</button>
+              <button data-s="4">Coupler</button>
+            </div>
+          </div>
+        </div>
+        <div class="thrcol">
+          <div class="big"><span id="tv">0</span><small>%</small></div>
+          <div id="thr" role="slider" tabindex="0" aria-label="Throttle" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span class="tk" style="bottom:calc(28px + (100% - 56px) * 1)">100</span>
+            <span class="tk" style="bottom:calc(28px + (100% - 56px) * .75)">75</span>
+            <span class="tk" style="bottom:calc(28px + (100% - 56px) * .5)">50</span>
+            <span class="tk" style="bottom:calc(28px + (100% - 56px) * .25)">25</span>
+            <span class="tk" style="bottom:28px">0</span>
+            <div class="rail"></div><div class="fill"></div><div class="knob"></div>
+          </div>
+          <div class="cap">Throttle</div>
+        </div>
+      </div>
+      <div class="side">
+      <div class="box">
+        <h3>Speed and distance</h3>
+        <div class="soc"><b id="gSpd">0.0</b><span><strong id="gUnit">mph</strong><small>measured at the axle</small></span></div>
+        <div class="bstats">
+          <div><b id="gTrip">0.00</b><small id="gTripL">trip, miles</small></div>
+          <div><b id="gTot">0</b><small id="gTotL">total, miles</small></div>
+          <div><b id="gMotor">0</b><small>motor output %</small></div>
+        </div>
+        <div class="row2">
+          <button id="gUnits">Show km/h</button>
+          <button id="gTripReset">Reset trip</button>
+        </div>
+        <details class="cal">
+          <summary>Calibrate wheel size</summary>
+          <p class="hint">Mark a measured distance along the track, at least 100 ft (30 m). Start, push or drive the loco exactly that far, then Finish. The controller works out the true wheel size from the pulses it counted.</p>
+          <label class="sl">Distance to roll <span id="calUnitL">(feet)</span><input id="calDist" type="number" min="10" max="2000" step="1" value="100" inputmode="decimal"></label>
+          <div class="row2"><button id="calStart">Start</button><button id="calFinish" disabled>Finish</button></div>
+          <p class="hint" id="calMsg">Current wheel calibration: 1.0000</p>
+        </details>
+      </div>
+      <div class="box">
+        <h3>Battery</h3>
+        <div class="soc"><b id="bSoc">--</b><span><strong>state of charge</strong><small id="bSrc"></small></span></div>
+        <div class="bstats">
+          <div><b id="bV">--</b><small>volts</small></div>
+          <div><b id="bA">--</b><small>amps</small></div>
+          <div><b id="bW">--</b><small>watts</small></div>
+        </div>
+        <div class="gauge" role="img" id="gauge" aria-label="Battery remaining"><div id="bFill"></div><i title="Half used"></i></div>
+        <p class="gl"><span id="bAh">-- Ah used of 70 Ah</span><span id="bPct">half-way mark at 50%</span></p>
+        <button id="bReset">Reset after charging</button>
+        <p class="hint">State of charge counts the amp-hours used, adding extra for heavy loads because lead-acid batteries give less capacity when drained fast. If the loco has been off for 8 hours or more, the controller checks the count against the resting voltage when your phone connects. Amps read negative while braking puts energy back. AGM batteries last longest if recharged before 50%, so the app warns there. The demo starts part-used as an example.</p>
+      </div>
+      <div class="box">
+        <h3>Settings</h3>
+        <label class="sl">Volume <span id="vv">20</span>/30<input id="vol" type="range" min="0" max="30" value="20"></label>
+        <label class="sl">Speed limit <span id="yv">60</span>% (start low with passengers)<input id="ymax" type="range" min="10" max="100" step="5" value="60"></label>
+        <label class="sl">Lamp brightness <span id="pv">100</span>%<input id="pbr" type="range" min="5" max="100" step="5" value="100"></label>
+        <label class="sl">Dimmed brightness <span id="uv">25</span>%<input id="udim" type="range" min="5" max="100" step="5" value="25"></label>
+        <label class="sl">Momentum <span id="mv">3</span>/10 (0 is quick, 10 is a heavy train)<input id="mom" type="range" min="0" max="10" value="3"></label>
+        <p class="hint">Drag the throttle handle up or down. Tapping the track doesn't make it jump, so a stray touch can't send the train off at speed. The brake stays on until you tap it again, and the throttle has no effect while it's on. With "Follow direction" on, the headlight switch lights the front lamp going forward and the rear lamp in reverse. Tapping Rear switches to manual control of each lamp. Aux 1 and Aux 2 are two more lamp circuits you can use for anything, such as a cab light or marker lamps. They're always manual. Leave them unwired if you don't need them. Relay switches the carrier board's relay (up to 2 A at 30 V DC), for a horn, a fan, a smoke unit or anything else. It stays as it is if the phone disconnects, and is off at power-up.</p>
+        <h3 style="margin-top:14px">Sent to the train</h3>
+        <pre id="log" aria-live="off"></pre>
+      </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+#safety{background:var(--red);color:#fff;border:0}
+#safety p{color:#ffe3e3}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px;margin-top:18px}
+.rules div{background:rgba(0,0,0,.18);border-radius:12px;padding:14px}
+.rules b{display:block;font:700 22px "Barlow Condensed";margin-bottom:4px}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin-top:20px}
+.node{border:2px solid var(--line);border-radius:12px;padding:14px}
+.node b{display:block;font-family:"Barlow Condensed";font-size:22px}
+.node span{font-size:14px;color:var(--mute)}
+.node.hub{border-color:var(--red)}.node.hub b{color:var(--red)}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:20px}
+.modes div{background:var(--card);border-radius:12px;padding:14px}
+</style>
+<section id="safety"><div class="wrap">
+  <h2>It carries people, so the phone is never the only way to stop</h2>
+  <p>The app and firmware stop the train if the phone disconnects or goes quiet for 1.5 seconds, or if the e-stop is pressed. The sound module can fail or be unplugged without affecting driving. That is a convenience layer. These hardware safeguards are what actually keep riders safe.</p>
+  <div class="rules">
+    <div><b>Mechanical brakes</b>Brakes on the riding car or loco that work with all power off. Regenerative braking from the SyRen is not a parking or emergency brake.</div>
+    <div><b>Big red e-stop</b>A latching mushroom button in the driver's reach with two NC contacts: one drops the contactor to cut traction power, one tells the Nano to hold the throttle at zero. The electronics stay powered, so the phone stays connected and shows the e-stop.</div>
+    <div><b>Main fuse and isolator</b>30 A fuse within 15 cm of the battery, then a removable key isolator. 12 AWG wire on the traction side.</div>
+    <div><b>Speed limit on</b>The app starts at a 60% limit. Find your stopping distance from full speed with no passengers before raising it.</div>
+    <div><b>Test the failsafes each run</b>Wheels off the ground: close the app mid-run, then press the e-stop. Both must stop the motor.</div>
+    <div><b>Keep the SyRen under 30 V</b>Never run with the charger connected. Regenerative braking pushes voltage up, so a full battery plus braking can exceed the limit.</div>
+  </div>
+</div></section>
+
+<section id="system"><div class="wrap">
+  <h2>Two modules: the main board drives, the sound board is optional</h2>
+  <p>The main controller is a Nano ESP32 that does everything needed to run safely: Bluetooth to your phone, the SyRen 25, lights, battery monitoring and failsafes. The sound module is a second Nano ESP32 on a short I²C cable. The main board sends it small 3-byte commands like "engine on" or "play horn" and the current speed, and it mixes and plays the sound by itself. Leave it out and the loco runs silently; unplug it while running and nothing else changes.</p>
+  <div class="flow">
+    <div class="node"><b>Android phone</b><span>This app in Chrome over Bluetooth. Throttle, brake, STOP, speed limit, lights, sound, battery voltage.</span></div>
+    <div class="node hub"><b>Main controller · Nano ESP32</b><span>Momentum, braking, failsafes, battery monitoring with an INA228, ground speed and distance from an axle sensor. SyRen packets 20 times a second. I²C runs in its own task so it can never hold up driving.</span></div>
+    <div class="node"><b>SyRen 25 (one or two)</b><span>Packetized serial, address 128, through a 74AHCT125 so the 3.3 V signal reaches a full 5 V. For a twin-motor loco, add a second SyRen at address 129 on the same signal.</span></div>
+    <div class="node"><b>Lights</b><span>Up to 4 lamp circuits: front, rear and aux 1 on the main board, aux 2 on the sound board. Each is a Mean Well LDD-350L constant-current driver. A switch on its DIM pin gives on/off, dimming and fades.</span></div>
+    <div class="node hub"><b>Sound module · Nano ESP32 (optional)</b><span>I²C address 0x42. Clips from microSD held in 8 MB PSRAM. One task takes commands, another mixes 8 voices plus the engine on the second core.</span></div>
+    <div class="node"><b>DAC, amp, speaker</b><span>PCM5102A I²S DAC into an Adafruit MAX9744 20 W amplifier (volume set over I²C) and one or two weatherproof speakers. Engine pitch rises with speed.</span></div>
+  </div>
+  <h3 style="margin-top:32px">Keeping I²C reliable next to a 350 W motor</h3>
+  <div class="modes">
+    <div><b>Short and twisted</b><br>I²C is designed for connections on one board, not long cables. Mount both boards in the same box, keep the cable under about 30 cm, and twist SDA and SCL each with a ground wire.</div>
+    <div><b>Slow and pulled up</b><br>The firmware runs the bus at 100 kHz, the most forgiving standard speed. Fit one pair of 4.7 kΩ pull-ups to 3.3 V at the main board.</div>
+    <div><b>Need a longer run?</b><br>To put the sound module in a tender or another car, add a differential I²C extender pair such as the PCA9615, which sends the bus over a twisted-pair cable.</div>
+  </div>
+  <h3 style="margin-top:32px">Your power: 350 W motor on 2 × 12 V AGM</h3>
+  <div class="modes">
+    <div><b>Plenty of headroom on the SyRen</b><br>350 W at 24 V is about 15 A at full load, and around 18 A from the battery once motor losses are counted. The SyRen 25 gives 25 A continuous and 45 A for short peaks. The firmware always ramps speed over at least 1 second, which keeps the starting surge down.</div>
+    <div><b>Running the AGM pair</b><br>Unplug the charger and let the batteries rest before driving: charging voltage sits close to the SyRen's 30 V limit. Charge both batteries together as a pair, and recharge after every running day. Regenerative braking puts a little back in.</div>
+    <div><b>State of charge and low battery</b><br>The INA228 counts amp-hours out of 70 Ah (two 70 Ah batteries in series are still 70 Ah), adding extra for heavy loads (Peukert exponent 1.10, typical for AGM). After 8 hours or more switched off, the count is checked against the resting voltage when your phone connects. The app warns at 50%, and separately the firmware limits speed to 30% if the voltage stays under 23.0 V for 10 seconds.</div>
+  </div>
+</div></section>
+
+<style>
+.check{list-style:none;padding:0;margin:16px 0 0}
+.check li.grp{display:block;border:0;padding:22px 0 4px;font:700 22px "Barlow Condensed"}
+.check li{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.check input{width:24px;height:24px;margin-top:2px;flex:none;accent-color:var(--red)}
+.check label{flex:1}
+.check .p{flex:none;font-weight:600;font-variant-numeric:tabular-nums}
+.check small{display:block;color:var(--mute);font-size:14px}
+.total{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:14px;font-weight:600}
+</style>
+<section id="parts"><div class="wrap">
+  <h2>Parts beyond the SyRen and the battery, by module</h2>
+  <p>Tick parts off as you order them; your ticks stay in this browser. Prices are rough US street prices and will vary.</p>
+  <ul class="check" id="partsList"></ul>
+  <div class="total"><span id="got">0 of 0 parts ticked</span><span id="sum"></span></div>
+</div></section>
+
+<style>
+.wd{margin:20px 0 8px}
+.wd svg{display:block;width:100%;min-width:980px;height:auto;color:var(--ink);font-family:Barlow,system-ui,sans-serif}
+.wd .bx{fill:var(--card);stroke:currentColor;stroke-width:1.5}
+.wd .grp{fill:none;stroke:var(--line);stroke-width:1.5}
+.wd .grp.opt{stroke-dasharray:8 6}
+.wd .t{font-size:14px;font-weight:600;fill:currentColor}
+.wd .s,.wd .n{font-size:12px;fill:var(--mute)}
+.wd .p{font-size:12px;font-weight:600;fill:currentColor}
+.wd .h{font:700 18px "Barlow Condensed",Barlow,sans-serif;fill:currentColor}
+.wd .w{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.wd .g{stroke:currentColor;stroke-width:1.8}
+.wd .v24{stroke:#d7262e;stroke-width:5}.wd .dot.v24{fill:#d7262e}
+.wd .v24t{stroke:#d7262e}
+.wd .v12{stroke:#e8890c}.wd .dot.v12{fill:#e8890c}
+.wd .v5{stroke:#8e44ad}
+.wd .sig{stroke:#2f7de1}.wd .dot.sig{fill:#2f7de1}
+.wd .i2c{stroke:#1f9d55;stroke-width:3}.wd .dot.i2c{fill:#1f9d55}
+.wd .dot.v24t{fill:#d7262e}
+.wd .aud{stroke:#00a3a3}
+.wd .dot{stroke:none}
+.wd .lamp{fill:#ffd65a;stroke:currentColor;stroke-width:1.5}
+.wd .mag{fill:#d7262e}
+.wd .bx.opt{stroke-dasharray:6 5}
+.wd .lampA{fill:#f2f2ee;stroke:currentColor;stroke-width:1.2}
+.wd .lampR{fill:#ff4a4a;stroke:currentColor;stroke-width:1.2}
+.wd .lamp{fill:#ffd65a;stroke:currentColor;stroke-width:1.2}
+.wd .ledw{stroke:#c79a00}
+.wd .flag.v24f{stroke:#d7262e}
+.wd .flag{fill:var(--card);stroke-width:2}.wd .flag.v12{stroke:#e8890c}
+.wd .fl{font-size:12px;font-weight:600;fill:currentColor}
+.wd .fl2{font-size:12px;font-weight:600;fill:#d7262e}
+.wd figcaption{font-size:14px;color:var(--mute);margin-top:8px;max-width:75ch}
+</style>
+<section id="wiring"><div class="wrap">
+  <h2>Wiring: one diagram, then every connection</h2>
+  <p>All grounds connect together at the battery negative. Pin names are as printed on the Nano ESP32. Heavy lines (battery, fuse, SyRen, motor) use 12 AWG.</p>
+<figure class="wd">
+  <div class="scroll"><svg viewBox="0 0 1260 1130" role="img" aria-label="Wiring diagram: battery through fuse, key isolator and contactor to the SyRen 25 and motor; the 24 volt supply from before the contactor goes through a 7.5 A fuse to the carrier board's 24 V input, which feeds the three lamp fuses and, through a 5 A fuse, the board's 24 V output to a 24 to 12 volt converter; the converter feeds the carrier board's 12 V input, which splits into a 1 A fuse for the main board (Nano ESP32 main controller, and the wheel sensor through a further 1 A fuse) and a 5 A fuse for the sound module and amplifier; the main controller drives the SyRen through a 74AHCT125, reads battery volts and amps from an INA228 across a shunt, counts wheel pulses from an A3144E hall sensor on D6, reads two optional DS18B20 temperature probes on D9 and D11 (each with 100 ohm series resistors in its 3.3 V and data lines), dims up to three LDD-350L lamp drivers on the main board and a fourth (aux 2) on the sound board, each with its own 500 mA fuse, through a 2N3904 transistor on each DIM pin (4.7 kilohm base resistor, 100 kilohm pull-down), can drive an optional second SyRen 25 at address 129 from the same signal, reads the e-stop on D10, switches a relay on D7 whose isolated contacts (COM, NC, NO; 2 A at 30 V DC) can run an accessory, and talks I2C to the optional sound module through an edge connector that also carries 12 volts; the sound board filters its 12 V with a 1 microhenry inductor and 470 microfarad and 100 nanofarad capacitors, runs a dedicated audio ground from the DAC to the amplifier's AGND pin, and drives a PCM5102A DAC and an Adafruit MAX9744 amplifier mounted on the sound board, whose volume it sets over its own I2C bus on A0 and A1 with shutdown on D2, with the speakers on the amplifier's own terminals, and reads a microSD card.">
+<rect class="grp" x="8" y="8" width="1244" height="270" rx="14"/>
+<text class="h" x="22" y="30" text-anchor="start">Power and traction</text>
+<rect class="grp" x="8" y="292" width="1244" height="510" rx="14"/>
+<text class="h" x="22" y="314" text-anchor="start">Main controller</text>
+<rect class="grp opt" x="8" y="816" width="1244" height="300" rx="14"/>
+<text class="h" x="22" y="838" text-anchor="start">Sound module (optional)</text>
+<rect class="bx" x="20" y="44" width="130" height="84" rx="8"/>
+<text class="t" x="85.0" y="82.0" text-anchor="middle">Battery 24 V</text>
+<text class="s" x="85.0" y="97.0" text-anchor="middle">2 × 12 V AGM, 70 Ah</text>
+<text class="p" x="156" y="60" text-anchor="start">+</text>
+<text class="p" x="156" y="108" text-anchor="start">−</text>
+<rect class="bx" x="170" y="46" width="72" height="28" rx="8"/>
+<text class="t" x="206.0" y="64.0" text-anchor="middle">30 A fuse</text>
+<rect class="bx" x="262" y="40" width="70" height="40" rx="8"/>
+<text class="t" x="297.0" y="56.0" text-anchor="middle">Shunt</text>
+<text class="s" x="297.0" y="71.0" text-anchor="middle">50 A 75 mV</text>
+<rect class="bx" x="352" y="46" width="90" height="28" rx="8"/>
+<text class="t" x="397.0" y="64.0" text-anchor="middle">Key isolator</text>
+<rect class="bx" x="478" y="34" width="102" height="56" rx="8"/>
+<text class="t" x="529.0" y="58.0" text-anchor="middle">Contactor</text>
+<text class="s" x="529.0" y="73.0" text-anchor="middle">24 V coil, 50 A</text>
+<rect class="bx" x="620" y="34" width="160" height="110" rx="8"/>
+<text class="t" x="700.0" y="85.0" text-anchor="middle">SyRen 25</text>
+<text class="s" x="700.0" y="100.0" text-anchor="middle">address 128</text>
+<text class="p" x="626" y="64">B+</text>
+<text class="p" x="626" y="119">B−</text>
+<text class="p" x="774" y="59" text-anchor="end">M1</text>
+<text class="p" x="774" y="84" text-anchor="end">M2</text>
+<text class="p" x="774" y="109" text-anchor="end">S1</text>
+<text class="p" x="774" y="132" text-anchor="end">0V</text>
+<text class="p" x="700" y="137" text-anchor="middle">5V</text>
+<circle class="bx" cx="890" cy="68" r="32"/>
+<text class="t" x="890" y="73" text-anchor="middle">M</text>
+<text class="n" x="890" y="116" text-anchor="middle">350 W motor</text>
+<path class="w v24" d="M150,60 L170,60"/>
+<path class="w v24" d="M242,60 L262,60"/>
+<path class="w v24" d="M332,60 L352,60"/>
+<path class="w v24" d="M442,60 L478,60"/>
+<path class="w v24" d="M580,60 L620,60"/>
+<path class="w v24" d="M150,100 L164,100 L164,160 L606,160 L606,115 L620,115"/>
+<text class="n" x="85" y="146" text-anchor="middle">battery − is the</text>
+<text class="n" x="85" y="160" text-anchor="middle">common ground</text>
+<path class="w v24" d="M780,55 L861,55"/>
+<path class="w v24" d="M780,80 L861,80"/>
+<rect class="bx" x="400" y="196" width="140" height="64" rx="8"/>
+<text class="t" x="470.0" y="224.0" text-anchor="middle">E-stop</text>
+<text class="s" x="470.0" y="239.0" text-anchor="middle">latching, 2 × NC</text>
+<text class="p" x="420" y="211" text-anchor="middle">NC1</text>
+<text class="p" x="520" y="211" text-anchor="middle">NC1</text>
+<text class="p" x="430" y="253" text-anchor="middle">NC2</text>
+<text class="p" x="510" y="253" text-anchor="middle">NC2</text>
+<circle class="dot v24" cx="454" cy="60" r="4"/>
+<path class="w v24t" d="M454,60 L454,182 L420,182 L420,196"/>
+<path class="w v24t" d="M520,196 L520,125 L498,125 L498,90"/>
+<text class="n" x="492" y="120" text-anchor="end">coil</text>
+<path class="w g" d="M562,90 L562,100"/>
+<path class="w g" d="M562,100 L562,110 M553,110 L571,110 M556,114 L568,114 M559,118 L565,118"/>
+<path class="w g" d="M430,260 L430,270 M421,270 L439,270 M424,274 L436,274 M427,278 L433,278"/>
+<circle class="dot v24" cx="466" cy="60" r="4"/>
+<path class="w v24t" d="M466,60 L466,172 L960,172 L960,196"/>
+<rect class="bx" x="600" y="162" width="54" height="20" rx="4"/>
+<text class="p" x="627" y="176" text-anchor="middle">7.5 A</text>
+<text class="n" x="627" y="196" text-anchor="middle">16 AWG</text>
+<rect class="bx" x="716" y="160" width="150" height="24" rx="4"/>
+<text class="p" x="791" y="176" text-anchor="middle">board J1 → F1 5 A → J2</text>
+<rect class="bx" x="880" y="196" width="160" height="54" rx="8"/>
+<text class="t" x="960.0" y="219.0" text-anchor="middle">24 → 12 V converter</text>
+<text class="s" x="960.0" y="234.0" text-anchor="middle">8 A or more</text>
+<path class="w g" d="M900,250 L900,256"/>
+<path class="w g" d="M900,256 L900,266 M891,266 L909,266 M894,270 L906,270 M897,274 L903,274"/>
+<path class="w sig" d="M820,335 L840,335 L840,105 L780,105"/>
+<path class="w g" d="M780,128 L806,128"/>
+<path class="w g" d="M806,128 L806,138 M797,138 L815,138 M800,142 L812,142 M803,146 L809,146"/>
+<path class="w v12" d="M960,250 L960,284"/>
+<path class="w v12" d="M470,284 L1000,284"/>
+<text class="n" x="996" y="278" text-anchor="end">12 V rail</text>
+<rect class="bx" x="760" y="278" width="26" height="12" rx="2"/>
+<path class="w v12" d="M760,284 H786"/>
+<text class="n" x="694" y="258" text-anchor="end">board 12V IN (J3) splits:</text>
+<text class="n" x="694" y="272" text-anchor="end">F3 1 A main · F4 5 A sound</text>
+<rect class="bx" x="440" y="330" width="200" height="420" rx="8"/>
+<text class="t" x="540.0" y="536.0" text-anchor="middle">Nano ESP32</text>
+<text class="s" x="540.0" y="551.0" text-anchor="middle">main controller</text>
+<text class="p" x="470" y="345" text-anchor="middle">VIN</text>
+<text class="p" x="600" y="345" text-anchor="middle">D10</text>
+<text class="p" x="620" y="743" text-anchor="middle">GND</text>
+<text class="p" x="446" y="509">D6</text>
+<text class="p" x="634" y="364" text-anchor="end">D8</text>
+<text class="p" x="634" y="404" text-anchor="end">D2</text>
+<text class="p" x="634" y="504" text-anchor="end">D3</text>
+<text class="p" x="634" y="604" text-anchor="end">D4</text>
+<text class="p" x="510" y="743" text-anchor="middle">A4</text>
+<text class="p" x="570" y="743" text-anchor="middle">A5</text>
+<circle class="dot v12" cx="470" cy="284" r="4"/>
+<path class="w v12" d="M470,284 L470,330"/>
+<path class="w g" d="M620,750 L620,756"/>
+<path class="w g" d="M620,756 L620,766 M611,766 L629,766 M614,770 L626,770 M617,774 L623,774"/>
+<circle class="dot v12" cx="470" cy="306" r="4"/>
+<path class="w v12" d="M470,306 L430,306 L430,312"/>
+<path class="w g" d="M421,312 H439 M421,318 H439 M430,318 V326"/>
+<path class="w g" d="M430,326 L430,336 M421,336 L439,336 M424,340 L436,340 M427,344 L433,344"/>
+<text class="n" x="420" y="320" text-anchor="end">C2 100 nF</text>
+<path class="w sig" d="M510,260 L510,304 L600,304 L600,330"/>
+<text class="n" x="520" y="296" text-anchor="start">open = stop</text>
+<path class="w v5" d="M700,144 L700,298 L790,298 L790,312"/>
+<circle class="dot v5" cx="700" cy="214" r="4"/>
+<path class="w v5" d="M700,214 L676,214 L676,222"/>
+<path class="w g" d="M667,222 H685 M667,228 H685 M676,228 V236"/>
+<path class="w g" d="M676,236 L676,246 M667,246 L685,246 M670,250 L682,250 M673,254 L679,254"/>
+<text class="n" x="666" y="230" text-anchor="end">C1 100 nF</text>
+<text class="n" x="706" y="240" text-anchor="start">SyRen 5 V, max 10 mA:</text>
+<text class="n" x="706" y="255" text-anchor="start">level shifter only</text>
+<rect class="bx" x="700" y="312" width="120" height="46" rx="8"/>
+<text class="t" x="760.0" y="331.0" text-anchor="middle">74AHCT125</text>
+<text class="s" x="760.0" y="346.0" text-anchor="middle">1OE, 2OE → GND</text>
+<path class="w sig" d="M640,360 L672,360 L672,335 L700,335"/>
+<circle class="dot sig" cx="656" cy="360" r="4"/>
+<path class="w g" d="M656,322 L656,327.0"/>
+<rect class="bx" x="650" y="327.0" width="12" height="28" rx="2"/>
+<path class="w g" d="M656,355.0 L656,360"/>
+<rect class="flag v12" x="634.5" y="299" width="43" height="20" rx="10"/>
+<text class="fl" x="656" y="314" text-anchor="middle">3.3 V</text>
+<text class="n" x="649" y="346" text-anchor="end">10k</text>
+<rect class="bx" x="200" y="356" width="150" height="84" rx="8"/>
+<text class="t" x="275.0" y="394.0" text-anchor="middle">INA228</text>
+<text class="s" x="275.0" y="409.0" text-anchor="middle">0x40 · VS 3.3 V</text>
+<text class="p" x="230" y="371" text-anchor="middle">IN+</text>
+<text class="p" x="286" y="371" text-anchor="middle">IN−</text>
+<text class="p" x="326" y="371" text-anchor="middle">VBUS</text>
+<path class="w v24t" d="M270,80 L270,120 L230,120 L230,356"/>
+<path class="w v24t" d="M324,80 L324,120 L286,120 L286,356"/>
+<circle class="dot v24t" cx="286" cy="300" r="4"/>
+<path class="w v24t" d="M286,300 L326,300 L326,356"/>
+<text class="n" x="196" y="250" text-anchor="end">sense pair</text>
+<text class="n" x="196" y="265" text-anchor="end">(twisted)</text>
+<text class="p" x="236" y="433" text-anchor="middle">SDA</text>
+<text class="p" x="296" y="433" text-anchor="middle">SCL</text>
+<path class="w i2c" d="M236,440 L236,455 L410,455 L410,774 L510,774"/>
+<path class="w i2c" d="M296,440 L296,467 L425,467 L425,786 L570,786"/>
+<circle class="dot i2c" cx="376" cy="455" r="4"/>
+<circle class="dot i2c" cx="398" cy="467" r="4"/>
+<path class="w g" d="M376,410 L376,418.5"/>
+<rect class="bx" x="370" y="418.5" width="12" height="28" rx="2"/>
+<path class="w g" d="M376,446.5 L376,455"/>
+<path class="w g" d="M398,410 L398,424.5"/>
+<rect class="bx" x="392" y="424.5" width="12" height="28" rx="2"/>
+<path class="w g" d="M398,452.5 L398,467"/>
+<path class="w g" d="M376,410 L398,410"/>
+<rect class="flag v12" x="365.5" y="387" width="43" height="20" rx="10"/>
+<text class="fl" x="387" y="402" text-anchor="middle">3.3 V</text>
+<text class="n" x="392" y="381" text-anchor="middle">R7, R13 4.7k</text>
+<circle class="dot i2c" cx="510" cy="774" r="4"/>
+<circle class="dot i2c" cx="570" cy="786" r="4"/>
+<rect class="bx" x="72" y="480" width="118" height="50" rx="8"/>
+<text class="t" x="131.0" y="501.0" text-anchor="middle">A3144E</text>
+<text class="s" x="131.0" y="516.0" text-anchor="middle">wheel sensor</text>
+<text class="p" x="90" y="477" text-anchor="start">1</text>
+<text class="p" x="137" y="545" text-anchor="start">2</text>
+<text class="p" x="196" y="500" text-anchor="start">3</text>
+<rect class="flag v12" x="34.5" y="439" width="99" height="20" rx="10"/>
+<text class="fl" x="84" y="454" text-anchor="middle">12 V · F2 1 A</text>
+<path class="w v12" d="M84,460 L84,480"/>
+<circle class="bx" cx="36" cy="505" r="22"/>
+<circle class="mag" cx="51.0" cy="505.0" r="3.5"/>
+<circle class="mag" cx="46.6" cy="515.6" r="3.5"/>
+<circle class="mag" cx="36.0" cy="520.0" r="3.5"/>
+<circle class="mag" cx="25.4" cy="515.6" r="3.5"/>
+<circle class="mag" cx="21.0" cy="505.0" r="3.5"/>
+<circle class="mag" cx="25.4" cy="494.4" r="3.5"/>
+<circle class="mag" cx="36.0" cy="490.0" r="3.5"/>
+<circle class="mag" cx="46.6" cy="494.4" r="3.5"/>
+<path class="w g" d="M131,530 L131,540"/>
+<path class="w g" d="M131,540 L131,550 M122,550 L140,550 M125,554 L137,554 M128,558 L134,558"/>
+<path class="w sig" d="M190,505 L440,505"/>
+<circle class="dot sig" cx="340" cy="505" r="4"/>
+<path class="w g" d="M340,505 L340,511.0"/>
+<rect class="bx" x="334" y="511.0" width="12" height="28" rx="2"/>
+<path class="w g" d="M340,539.0 L340,545"/>
+<rect class="flag v12" x="318.5" y="546" width="43" height="20" rx="10"/>
+<text class="fl" x="340" y="561" text-anchor="middle">3.3 V</text>
+<text class="n" x="348" y="530" text-anchor="start">R17 10k</text>
+<circle class="dot sig" cx="300" cy="505" r="4"/>
+<path class="w g" d="M300,505 L300,516"/>
+<path class="w g" d="M291,516 H309 M291,522 H309 M300,522 V530"/>
+<path class="w g" d="M300,530 L300,540 M291,540 L309,540 M294,544 L306,544 M297,548 L303,548"/>
+<text class="n" x="290" y="524" text-anchor="end">C3 1 nF</text>
+<rect class="bx" x="186" y="554" width="126" height="40" rx="8"/>
+<text class="t" x="249.0" y="570.0" text-anchor="middle">2 × DS18B20</text>
+<text class="s" x="249.0" y="585.0" text-anchor="middle">pull-ups R2, R6</text>
+<text class="p" x="446" y="574">D9</text>
+<text class="p" x="446" y="588">D11</text>
+<path class="w sig" d="M312,570 L440,570"/>
+<path class="w sig" d="M312,584 L440,584"/>
+<text class="n" x="362" y="606" text-anchor="middle">100 Ω series:</text>
+<text class="n" x="362" y="619" text-anchor="middle">R1, R3, R4, R9</text>
+<text class="n" x="110" y="584" text-anchor="middle">axle disc: 8 magnets,</text>
+<text class="n" x="110" y="598" text-anchor="middle">south pole to the sensor</text>
+<text class="p" x="446" y="704">D7</text>
+<path class="w sig" d="M440,700 L348,700"/>
+<rect class="bx" x="316" y="694" width="32" height="12" rx="2"/>
+<text class="n" x="332" y="689" text-anchor="middle">R19 1k</text>
+<path class="w sig" d="M316,700 L268,700"/>
+<circle class="dot sig" cx="296" cy="700" r="4"/>
+<path class="w g" d="M296,700 L296,708.0"/>
+<rect class="bx" x="290" y="708.0" width="12" height="28" rx="2"/>
+<path class="w g" d="M296,736.0 L296,744"/>
+<path class="w g" d="M296,744 L296,754 M287,754 L305,754 M290,758 L302,758 M293,762 L299,762"/>
+<text class="n" x="304" y="728" text-anchor="start">R18 100k</text>
+<circle class="bx" cx="257" cy="700" r="18"/>
+<path class="w g" d="M268,689 V711 M268,695 L250,684 M268,705 L250,716"/>
+<polygon points="250,716 258.1,715.8 253.9,708.9" fill="currentColor"/>
+<text class="n" x="236" y="724" text-anchor="end">Q4 2N3904</text>
+<path class="w g" d="M250,716 L250,726"/>
+<path class="w g" d="M250,726 L250,736 M241,736 L259,736 M244,740 L256,740 M247,744 L253,744"/>
+<path class="w g" d="M250,684 L250,676 L180,676"/>
+<circle class="dot g" cx="215" cy="676" r="4"/>
+<rect class="bx" x="40" y="612" width="140" height="90" rx="8"/>
+<text class="t" x="110.0" y="653.0" text-anchor="middle">Relay K1</text>
+<text class="s" x="110.0" y="668.0" text-anchor="middle">G5V-2 DC12</text>
+<text class="p" x="174" y="632" text-anchor="end">coil +</text>
+<text class="p" x="174" y="680" text-anchor="end">coil −</text>
+<path class="w v12" d="M180,628 L215,628 L215,616"/>
+<circle class="dot v12" cx="215" cy="628" r="4"/>
+<rect class="flag v12" x="197.0" y="595" width="36" height="20" rx="10"/>
+<text class="fl" x="215" y="610" text-anchor="middle">12 V</text>
+<path class="w g" d="M215,628 L215,646"/>
+<path class="w g" d="M215,662 L215,676"/>
+<polygon class="bx" points="205,662 225,662 215,646"/>
+<path class="w g" d="M205,646 H225"/>
+<text class="n" x="226" y="657" text-anchor="start">D1 1N4148</text>
+<text class="p" x="65" y="695" text-anchor="middle">COM</text>
+<path class="w ledw" d="M65,702 L65,720"/>
+<text class="p" x="110" y="695" text-anchor="middle">NC</text>
+<path class="w ledw" d="M110,702 L110,720"/>
+<text class="p" x="155" y="695" text-anchor="middle">NO</text>
+<path class="w ledw" d="M155,702 L155,720"/>
+<text class="n" x="110" y="738" text-anchor="middle">J15 · isolated, 2 A at 30 V DC</text>
+<text class="n" x="110" y="752" text-anchor="middle">horn, fan, smoke unit…</text>
+<path class="w sig" d="M640,400 L652,400"/>
+<rect class="bx" x="652" y="394" width="32" height="12" rx="2"/>
+<text class="n" x="668" y="389" text-anchor="middle">4.7k</text>
+<path class="w sig" d="M684,400 L724,400"/>
+<circle class="dot sig" cx="700" cy="400" r="4"/>
+<path class="w g" d="M700,400 L700,406.0"/>
+<rect class="bx" x="694" y="406.0" width="12" height="28" rx="2"/>
+<path class="w g" d="M700,434.0 L700,440"/>
+<path class="w g" d="M700,440 L700,450 M691,450 L709,450 M694,454 L706,454 M697,458 L703,458"/>
+<text class="n" x="692" y="424" text-anchor="end">100k</text>
+<circle class="bx" cx="735" cy="400" r="18"/>
+<path class="w g" d="M724,389 V411 M724,395 L742,384 M724,405 L742,416"/>
+<polygon points="742,416 734.2,415.6 738.2,409.2" fill="currentColor"/>
+<path class="w g" d="M742,416 L742,428"/>
+<path class="w g" d="M742,428 L742,438 M733,438 L751,438 M736,442 L748,442 M739,446 L745,446"/>
+<path class="w sig" d="M742,384 L742,378 L770,378 L770,400 L860,400"/>
+<text class="p" x="825" y="394" text-anchor="middle">DIM · 3</text>
+<rect class="bx" x="860" y="375" width="200" height="50" rx="8"/>
+<text class="t" x="960.0" y="404.0" text-anchor="middle">LDD-350L</text>
+<rect class="flag v24f" x="884.0" y="337" width="92" height="20" rx="10"/>
+<text class="fl" x="930" y="352" text-anchor="middle">24 V from J1</text>
+<path class="w v24t" d="M930,358 L930,375"/>
+<rect class="bx" x="925" y="360" width="10" height="12" rx="1"/>
+<path class="w v24t" d="M930,360 V372"/>
+<text class="n" x="920" y="370" text-anchor="end">500 mA</text>
+<path class="w g" d="M1010,425 L1010,429"/>
+<path class="w g" d="M1010,429 L1010,439 M1001,439 L1019,439 M1004,443 L1016,443 M1007,447 L1013,447"/>
+<text class="p" x="866" y="391" text-anchor="start">+Vin · 1</text>
+<text class="p" x="1004" y="420" text-anchor="end">−Vin · 4</text>
+<text class="p" x="1054" y="393" text-anchor="end">+Vout · 6</text>
+<text class="p" x="1054" y="408" text-anchor="end">−Vout · 5</text>
+<path class="w ledw" d="M1060,388 H1236 V412 H1060"/>
+<polygon class="lamp" points="1106,379 1106,397 1124,388"/>
+<path class="w g" d="M1124,379 L1124,397"/>
+<path class="w g" d="M1117,374 l6,-6 M1123,374 l6,-6"/>
+<polygon class="lamp" points="1166,379 1166,397 1184,388"/>
+<path class="w g" d="M1184,379 L1184,397"/>
+<path class="w g" d="M1177,374 l6,-6 M1183,374 l6,-6"/>
+<text class="n" x="1150" y="430" text-anchor="middle">front lamps: 2 × 1 W LED</text>
+<path class="w sig" d="M640,500 L652,500"/>
+<rect class="bx" x="652" y="494" width="32" height="12" rx="2"/>
+<text class="n" x="668" y="489" text-anchor="middle">4.7k</text>
+<path class="w sig" d="M684,500 L724,500"/>
+<circle class="dot sig" cx="700" cy="500" r="4"/>
+<path class="w g" d="M700,500 L700,506.0"/>
+<rect class="bx" x="694" y="506.0" width="12" height="28" rx="2"/>
+<path class="w g" d="M700,534.0 L700,540"/>
+<path class="w g" d="M700,540 L700,550 M691,550 L709,550 M694,554 L706,554 M697,558 L703,558"/>
+<text class="n" x="692" y="524" text-anchor="end">100k</text>
+<circle class="bx" cx="735" cy="500" r="18"/>
+<path class="w g" d="M724,489 V511 M724,495 L742,484 M724,505 L742,516"/>
+<polygon points="742,516 734.2,515.6 738.2,509.2" fill="currentColor"/>
+<path class="w g" d="M742,516 L742,528"/>
+<path class="w g" d="M742,528 L742,538 M733,538 L751,538 M736,542 L748,542 M739,546 L745,546"/>
+<path class="w sig" d="M742,484 L742,478 L770,478 L770,500 L860,500"/>
+<text class="p" x="825" y="494" text-anchor="middle">DIM · 3</text>
+<rect class="bx" x="860" y="475" width="200" height="50" rx="8"/>
+<text class="t" x="960.0" y="504.0" text-anchor="middle">LDD-350L</text>
+<rect class="flag v24f" x="884.0" y="437" width="92" height="20" rx="10"/>
+<text class="fl" x="930" y="452" text-anchor="middle">24 V from J1</text>
+<path class="w v24t" d="M930,458 L930,475"/>
+<rect class="bx" x="925" y="460" width="10" height="12" rx="1"/>
+<path class="w v24t" d="M930,460 V472"/>
+<text class="n" x="920" y="470" text-anchor="end">500 mA</text>
+<path class="w g" d="M1010,525 L1010,529"/>
+<path class="w g" d="M1010,529 L1010,539 M1001,539 L1019,539 M1004,543 L1016,543 M1007,547 L1013,547"/>
+<text class="p" x="866" y="491" text-anchor="start">+Vin · 1</text>
+<text class="p" x="1004" y="520" text-anchor="end">−Vin · 4</text>
+<text class="p" x="1054" y="493" text-anchor="end">+Vout · 6</text>
+<text class="p" x="1054" y="508" text-anchor="end">−Vout · 5</text>
+<path class="w ledw" d="M1060,488 H1236 V512 H1060"/>
+<polygon class="lampR" points="1106,479 1106,497 1124,488"/>
+<path class="w g" d="M1124,479 L1124,497"/>
+<path class="w g" d="M1117,474 l6,-6 M1123,474 l6,-6"/>
+<polygon class="lampR" points="1166,479 1166,497 1184,488"/>
+<path class="w g" d="M1184,479 L1184,497"/>
+<path class="w g" d="M1177,474 l6,-6 M1183,474 l6,-6"/>
+<text class="n" x="1150" y="530" text-anchor="middle">rear lamps: 2 × 1 W LED</text>
+<path class="w sig" d="M640,600 L652,600"/>
+<rect class="bx" x="652" y="594" width="32" height="12" rx="2"/>
+<text class="n" x="668" y="589" text-anchor="middle">4.7k</text>
+<path class="w sig" d="M684,600 L724,600"/>
+<circle class="dot sig" cx="700" cy="600" r="4"/>
+<path class="w g" d="M700,600 L700,606.0"/>
+<rect class="bx" x="694" y="606.0" width="12" height="28" rx="2"/>
+<path class="w g" d="M700,634.0 L700,640"/>
+<path class="w g" d="M700,640 L700,650 M691,650 L709,650 M694,654 L706,654 M697,658 L703,658"/>
+<text class="n" x="692" y="624" text-anchor="end">100k</text>
+<circle class="bx" cx="735" cy="600" r="18"/>
+<path class="w g" d="M724,589 V611 M724,595 L742,584 M724,605 L742,616"/>
+<polygon points="742,616 734.2,615.6 738.2,609.2" fill="currentColor"/>
+<path class="w g" d="M742,616 L742,628"/>
+<path class="w g" d="M742,628 L742,638 M733,638 L751,638 M736,642 L748,642 M739,646 L745,646"/>
+<path class="w sig" d="M742,584 L742,578 L770,578 L770,600 L860,600"/>
+<text class="p" x="825" y="594" text-anchor="middle">DIM · 3</text>
+<rect class="bx" x="860" y="575" width="200" height="50" rx="8"/>
+<text class="t" x="960.0" y="604.0" text-anchor="middle">LDD-350L</text>
+<rect class="flag v24f" x="884.0" y="537" width="92" height="20" rx="10"/>
+<text class="fl" x="930" y="552" text-anchor="middle">24 V from J1</text>
+<path class="w v24t" d="M930,558 L930,575"/>
+<rect class="bx" x="925" y="560" width="10" height="12" rx="1"/>
+<path class="w v24t" d="M930,560 V572"/>
+<text class="n" x="920" y="570" text-anchor="end">500 mA</text>
+<path class="w g" d="M1010,625 L1010,629"/>
+<path class="w g" d="M1010,629 L1010,639 M1001,639 L1019,639 M1004,643 L1016,643 M1007,647 L1013,647"/>
+<text class="p" x="866" y="591" text-anchor="start">+Vin · 1</text>
+<text class="p" x="1004" y="620" text-anchor="end">−Vin · 4</text>
+<text class="p" x="1054" y="593" text-anchor="end">+Vout · 6</text>
+<text class="p" x="1054" y="608" text-anchor="end">−Vout · 5</text>
+<path class="w ledw" d="M1060,588 H1236 V612 H1060"/>
+<polygon class="lampA" points="1106,579 1106,597 1124,588"/>
+<path class="w g" d="M1124,579 L1124,597"/>
+<path class="w g" d="M1117,574 l6,-6 M1123,574 l6,-6"/>
+<polygon class="lampA" points="1166,579 1166,597 1184,588"/>
+<path class="w g" d="M1184,579 L1184,597"/>
+<path class="w g" d="M1177,574 l6,-6 M1183,574 l6,-6"/>
+<text class="n" x="1150" y="630" text-anchor="middle">aux 1 (optional): 2 × 1 W LED</text>
+<rect class="flag sig" x="646.0" y="669" width="64" height="20" rx="10"/>
+<text class="fl" x="678" y="684" text-anchor="middle">sound D3</text>
+<path class="w sig" d="M650,690 L650,700 L652,700"/>
+<rect class="bx" x="652" y="694" width="32" height="12" rx="2"/>
+<path class="w sig" d="M684,700 L724,700"/>
+<circle class="dot sig" cx="700" cy="700" r="4"/>
+<path class="w g" d="M700,700 L700,706.0"/>
+<rect class="bx" x="694" y="706.0" width="12" height="28" rx="2"/>
+<path class="w g" d="M700,734.0 L700,740"/>
+<path class="w g" d="M700,740 L700,750 M691,750 L709,750 M694,754 L706,754 M697,758 L703,758"/>
+<text class="n" x="692" y="724" text-anchor="end">100k</text>
+<circle class="bx" cx="735" cy="700" r="18"/>
+<path class="w g" d="M724,689 V711 M724,695 L742,684 M724,705 L742,716"/>
+<polygon points="742,716 734.2,715.6 738.2,709.2" fill="currentColor"/>
+<path class="w g" d="M742,716 L742,728"/>
+<path class="w g" d="M742,728 L742,738 M733,738 L751,738 M736,742 L748,742 M739,746 L745,746"/>
+<path class="w sig" d="M742,684 L742,678 L770,678 L770,700 L860,700"/>
+<text class="p" x="825" y="694" text-anchor="middle">DIM · 3</text>
+<rect class="bx" x="860" y="675" width="200" height="50" rx="8"/>
+<text class="t" x="960.0" y="704.0" text-anchor="middle">LDD-350L</text>
+<rect class="flag v12" x="863.0" y="637" width="134" height="20" rx="10"/>
+<text class="fl" x="930" y="652" text-anchor="middle">12 V from sound F1</text>
+<path class="w v24t" d="M930,658 L930,675"/>
+<rect class="bx" x="925" y="660" width="10" height="12" rx="1"/>
+<path class="w v24t" d="M930,660 V672"/>
+<text class="n" x="920" y="670" text-anchor="end">500 mA</text>
+<path class="w g" d="M1010,725 L1010,729"/>
+<path class="w g" d="M1010,729 L1010,739 M1001,739 L1019,739 M1004,743 L1016,743 M1007,747 L1013,747"/>
+<text class="p" x="866" y="691" text-anchor="start">+Vin · 1</text>
+<text class="p" x="1004" y="720" text-anchor="end">−Vin · 4</text>
+<text class="p" x="1054" y="693" text-anchor="end">+Vout · 6</text>
+<text class="p" x="1054" y="708" text-anchor="end">−Vout · 5</text>
+<path class="w ledw" d="M1060,688 H1236 V712 H1060"/>
+<polygon class="lampA" points="1106,679 1106,697 1124,688"/>
+<path class="w g" d="M1124,679 L1124,697"/>
+<path class="w g" d="M1117,674 l6,-6 M1123,674 l6,-6"/>
+<polygon class="lampA" points="1166,679 1166,697 1184,688"/>
+<path class="w g" d="M1184,679 L1184,697"/>
+<path class="w g" d="M1177,674 l6,-6 M1183,674 l6,-6"/>
+<text class="n" x="1150" y="730" text-anchor="middle">aux 2 (sound board): 2 × 1 W LED</text>
+<text class="n" x="1150" y="750" text-anchor="middle">−Vout never to ground</text>
+<text class="n" x="652" y="770" text-anchor="start">each lamp: 2N3904 (Q1–Q3), 4.7 kΩ base (R10–R12), 100 kΩ pull-down (R14–R16)</text>
+<text class="n" x="652" y="784" text-anchor="start">transistor on = DIM shorted = lamp off; the firmware inverts the PWM</text>
+<rect class="bx opt" x="1070" y="162" width="170" height="84" rx="8"/>
+<text class="t" x="1155.0" y="200.0" text-anchor="middle">SyRen 25 #2</text>
+<text class="s" x="1155.0" y="215.0" text-anchor="middle">optional · address 129</text>
+<text class="p" x="1225" y="239" text-anchor="middle">S1</text>
+<text class="p" x="1076" y="236">0V</text>
+<path class="w g" d="M1070,232 L1056,232"/>
+<path class="w g" d="M1056,232 L1056,242 M1047,242 L1065,242 M1050,246 L1062,246 M1053,250 L1059,250"/>
+<text class="n" x="1212" y="262" text-anchor="end">B+ / B− in parallel with SyRen 1</text>
+<text class="n" x="1212" y="275" text-anchor="end">M1 / M2 to motor 2</text>
+<path class="w sig" d="M820,350 L856,350 L856,300 L1225,300 L1225,246"/>
+<text class="n" x="1060" y="294" text-anchor="middle">gate 2 → S1</text>
+<path class="w i2c" d="M510,750 L510,910"/>
+<path class="w i2c" d="M570,750 L570,910"/>
+<rect class="bx" x="470" y="842" width="230" height="40" rx="8"/>
+<text class="t" x="585.0" y="858.0" text-anchor="middle">J5 → J1 edge connector</text>
+<text class="s" x="585.0" y="873.0" text-anchor="middle">or cable: J4 (I²C), 12 V to J1</text>
+<text class="n" x="460" y="856" text-anchor="end">I²C on a cable: under 30 cm, twisted with GND</text>
+<text class="n" x="460" y="872" text-anchor="end">4.7 kΩ pull-ups on the main board only</text>
+<path class="w v12" d="M700,862 L1005,862"/>
+<text class="n" x="708" y="850" text-anchor="start">12 V from main board F4 (5 A), through L1 1 µH filter</text>
+<rect class="bx" x="712" y="856" width="26" height="12" rx="5"/>
+<path class="w v12" d="M620,882 L620,910"/>
+<circle class="dot v12" cx="760" cy="862" r="4"/>
+<path class="w v12" d="M760,862 L760,876"/>
+<path class="w g" d="M751,876 H769 M751,882 H769 M760,882 V890"/>
+<path class="w g" d="M760,890 L760,900 M751,900 L769,900 M754,904 L766,904 M757,908 L763,908"/>
+<text class="n" x="772" y="886" text-anchor="start">C1 470 µF 25 V</text>
+<circle class="dot v12" cx="880" cy="862" r="4"/>
+<path class="w v12" d="M880,862 L880,876"/>
+<path class="w g" d="M871,876 H889 M871,882 H889 M880,882 V890"/>
+<path class="w g" d="M880,890 L880,900 M871,900 L889,900 M874,904 L886,904 M877,908 L883,908"/>
+<text class="n" x="892" y="886" text-anchor="start">C2 100 nF</text>
+<text class="p" x="749" y="874" text-anchor="end">+</text>
+<path class="w v12" d="M1005,862 L1005,932"/>
+<text class="n" x="1012" y="905" text-anchor="start">VDD (amp socket)</text>
+<g transform="translate(0,220)">
+<rect class="bx" x="440" y="690" width="200" height="170" rx="8"/>
+<text class="t" x="540.0" y="771.0" text-anchor="middle">Nano ESP32</text>
+<text class="s" x="540.0" y="786.0" text-anchor="middle">sound module</text>
+<text class="p" x="510" y="705" text-anchor="middle">A4</text>
+<text class="p" x="570" y="705" text-anchor="middle">A5</text>
+<text class="p" x="620" y="705" text-anchor="middle">VIN</text>
+<text class="p" x="634" y="724" text-anchor="end">D5</text>
+<text class="p" x="634" y="754" text-anchor="end">D6</text>
+<text class="p" x="634" y="784" text-anchor="end">D7</text>
+<text class="p" x="446" y="724">D10</text>
+<text class="p" x="446" y="749">D11</text>
+<text class="p" x="446" y="774">D12</text>
+<text class="p" x="446" y="799">D13</text>
+<text class="p" x="446" y="844">GND</text>
+<path class="w g" d="M440,840 L420,840"/>
+<path class="w g" d="M420,840 L420,850 M411,850 L429,850 M414,854 L426,854 M417,858 L423,858"/>
+<rect class="bx" x="720" y="700" width="160" height="100" rx="8"/>
+<text class="t" x="800.0" y="746.0" text-anchor="middle">PCM5102A</text>
+<text class="s" x="800.0" y="761.0" text-anchor="middle">I²S DAC</text>
+<text class="p" x="726" y="724">BCK</text>
+<path class="w sig" d="M640,720 L720,720"/>
+<text class="p" x="726" y="754">LCK</text>
+<path class="w sig" d="M640,750 L720,750"/>
+<text class="p" x="726" y="784">DIN</text>
+<path class="w sig" d="M640,780 L720,780"/>
+<text class="n" x="800" y="818" text-anchor="middle">SCK → GND, VIN 3.3 V</text>
+<rect class="bx" x="940" y="712" width="130" height="76" rx="8"/>
+<text class="t" x="1005.0" y="746.0" text-anchor="middle">MAX9744</text>
+<text class="s" x="1005.0" y="761.0" text-anchor="middle">20 W · I²C volume</text>
+<text class="p" x="634" y="830" text-anchor="end">A0</text>
+<path class="w i2c" d="M640,826 L960,826 L960,788"/>
+<text class="p" x="634" y="843" text-anchor="end">A1</text>
+<path class="w i2c" d="M640,839 L1000,839 L1000,788"/>
+<text class="p" x="634" y="856" text-anchor="end">D2</text>
+<path class="w sig" d="M640,852 L1040,852 L1040,788"/>
+<text class="p" x="960" y="781" text-anchor="middle">SDA</text>
+<text class="p" x="1000" y="781" text-anchor="middle">SCL</text>
+<text class="p" x="1040" y="781" text-anchor="middle">SHDN</text>
+<text class="n" x="660" y="878" text-anchor="start">A0 / A1: R1, R2 4.7 kΩ to 3.3 V</text>
+<path class="w aud" d="M880,750 L940,750"/>
+<text class="n" x="910" y="742" text-anchor="middle">line</text>
+<path class="w g" d="M880,772 L940,772"/>
+<text class="n" x="910" y="786" text-anchor="middle">AGND</text>
+<path class="w aud" d="M1070,740 L1126,740"/>
+<path class="w aud" d="M1070,760 L1126,760"/>
+<rect class="bx" x="1126" y="734" width="14" height="32" rx="2"/>
+<path class="bx" d="M1140,734 L1164,718 L1164,782 L1140,766 Z"/>
+<text class="n" x="1148" y="804" text-anchor="middle">speakers on the amp's terminals</text>
+<text class="n" x="1098" y="732" text-anchor="middle">L / R</text>
+<rect class="bx" x="150" y="700" width="190" height="110" rx="8"/>
+<text class="t" x="245.0" y="751.0" text-anchor="middle">microSD</text>
+<text class="s" x="245.0" y="766.0" text-anchor="middle">Adafruit 254</text>
+<text class="p" x="334" y="724" text-anchor="end">CS</text>
+<path class="w sig" d="M340,720 L440,720"/>
+<text class="p" x="334" y="749" text-anchor="end">MOSI</text>
+<path class="w sig" d="M340,745 L440,745"/>
+<text class="p" x="334" y="774" text-anchor="end">MISO</text>
+<path class="w sig" d="M340,770 L440,770"/>
+<text class="p" x="334" y="799" text-anchor="end">SCK</text>
+<path class="w sig" d="M340,795 L440,795"/>
+<text class="n" x="245" y="830" text-anchor="middle">WAV clips in /sounds</text>
+<text class="n" x="245" y="846" text-anchor="middle">5V pin fed 3.3 V from the sound Nano</text>
+</g>
+<rect class="bx" x="940" y="18" width="304" height="134" rx="8"/>
+<path class="w v24" d="M954,38 L980,38"/>
+<text class="n" x="988" y="42" text-anchor="start">24 V main (12 AWG)</text>
+<path class="w v24t" d="M954,60 L980,60"/>
+<text class="n" x="988" y="64" text-anchor="start">24 V light wire</text>
+<path class="w v12" d="M954,82 L980,82"/>
+<text class="n" x="988" y="86" text-anchor="start">12 V</text>
+<path class="w v5" d="M954,104 L980,104"/>
+<text class="n" x="988" y="108" text-anchor="start">5 V</text>
+<path class="w sig" d="M1112,38 L1138,38"/>
+<text class="n" x="1146" y="42" text-anchor="start">3.3 V signal</text>
+<path class="w i2c" d="M1112,60 L1138,60"/>
+<text class="n" x="1146" y="64" text-anchor="start">I²C</text>
+<path class="w aud" d="M1112,82 L1138,82"/>
+<text class="n" x="1146" y="86" text-anchor="start">audio</text>
+<path class="w ledw" d="M1112,104 L1138,104"/>
+<text class="n" x="1146" y="108" text-anchor="start">LED output</text>
+<path class="w g" d="M954,128 L954,138 M945,138 L963,138 M948,142 L960,142 M951,146 L957,146"/>
+<text class="n" x="968" y="144" text-anchor="start">ground (battery −)</text>
+  </svg></div>
+  <figcaption>The electronics take their power from before the contactor. Pressing the e-stop opens the contactor, which cuts traction power to the SyRen and motor, and tells the main controller to hold the throttle at zero. Bluetooth, lights and the battery reading keep working. The key isolator turns everything off. Every board, module and converter ground joins the battery negative. On a phone, scroll the diagram sideways.</figcaption>
+</figure>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>From</th><th>To</th><th>Notes</th></tr></thead>
+    <tbody id="wireRows"></tbody>
+  </table></div>
+  <p class="hint" style="margin-top:14px"><b style="color:var(--red)">Important:</b> Nano ESP32 pins are 3.3 V only. In the Arduino IDE choose Tools › Pin Numbering › By GPIO number (legacy) for both boards. The e-stop contact on D10 must be closed for the train to move. On the bench, put a jumper wire from D10 to GND. Set the SyRen DIP switches with Dimension Engineering's DIP switch wizard (linked from the <a href="https://dimensionengineering.com/SyRen25.htm">SyRen 25 page</a>): serial, packetized, address 128.</p>
+</div></section>
+
+<section id="build"><div class="wrap">
+  <h2>Build it in ten steps: main board first, sound second</h2>
+  <p>Every stage is tested before the next. No passengers until stopping from full speed is repeatable.</p>
+  <ul class="check" id="buildList"></ul>
+</div></section>
+
+<style>
+.code{position:relative;margin-top:12px}
+.code pre{background:#0f1216;color:#e6e9ef;border-radius:12px;padding:16px;font:13px/1.5 ui-monospace,Menlo,monospace;max-height:560px;margin:0}
+.code button{position:absolute;right:10px;top:10px;background:#fff;color:#15171c;border:0}
+.tabs{display:flex;gap:6px;margin-top:18px}
+.tabs button[aria-selected=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+.sd{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px;margin-top:24px}
+ol.steps{padding-left:1.3em;max-width:75ch}ol.steps li{margin:0 0 12px}
+</style>
+<section id="firmware"><div class="wrap">
+  <h2>Firmware: one sketch per board</h2>
+  <p>Install <b>Arduino ESP32 Boards</b> in the Boards Manager, choose Arduino Nano ESP32, set <b>Tools › Pin Numbering › By GPIO number (legacy)</b>, and upload each sketch to its own board. The main sketch also needs the <b>OneWire</b> and <b>DallasTemperature</b> libraries (Library Manager), for the optional temperature probes; the sound sketch needs nothing extra. MIT licensed.</p>
+  <div class="tabs scroll" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="f0">araTrain_Main.ino</button>
+    <button role="tab" aria-selected="false" data-tab="f1">araTrain_Sound.ino</button>
+  </div>
+  <div class="code"><button class="cp" data-t="fcode">Copy</button><pre><code id="fcode"></code></pre></div>
+  <template id="f0">{{MAIN}}</template>
+  <template id="f1">{{SOUND}}</template>
+  <div class="sd">
+    <div>
+      <h3>Phone → main board (Bluetooth)</h3>
+      <table class="stack"><thead><tr><th>Message</th><th>Meaning</th></tr></thead><tbody id="protoRows"></tbody></table>
+    </div>
+    <div>
+      <h3>Main board → sound module (I²C 0x42)</h3>
+      <table class="stack"><thead><tr><th>Bytes</th><th>Meaning</th></tr></thead><tbody id="i2cRows"></tbody></table>
+      <p class="hint">Every command is 3 bytes, and several can share one transfer. Every 2 seconds the main board reads 4 bytes back (A5, version, flags, voices playing) to check the module is there.</p>
+    </div>
+  </div>
+  <h3 style="margin-top:28px">Status lights on the boards</h3>
+  <p>Each Nano's small RGB LED, next to its reset button, shows what that board is doing. That helps on the bench, or through a clear lid. If green and blue come out swapped on an early board, set <code>RGB_SWAP_GREEN_BLUE = true</code> in that sketch.</p>
+  <div class="sd">
+    <div>
+      <h3>Main controller</h3>
+      <table class="stack"><thead><tr><th>Light</th><th>Meaning</th></tr></thead><tbody>
+        <tr><td>Green, slow blink</td><td>Powered, waiting for a phone</td></tr>
+        <tr><td>Green, steady</td><td>Phone connected</td></tr>
+        <tr><td>Red, steady</td><td>E-stop open</td></tr>
+        <tr><td>Red, fast blink</td><td>Low battery, or the phone link dropped while moving (clears with the next command)</td></tr>
+        <tr><td>Amber</td><td>Brake on</td></tr>
+        <tr><td>Blue flash</td><td>A command arrived</td></tr>
+        <tr><td>Yellow "L", blink each second</td><td>Firmware running. If it stops, the sketch has hung</td></tr>
+      </tbody></table>
+    </div>
+    <div>
+      <h3>Sound module</h3>
+      <table class="stack"><thead><tr><th>Light</th><th>Meaning</th></tr></thead><tbody>
+        <tr><td>Green, slow blink</td><td>Waiting for the main controller</td></tr>
+        <tr><td>Green, steady</td><td>Talking to the main controller</td></tr>
+        <tr><td>Amber instead of green</td><td>No SD card: built-in sounds only</td></tr>
+        <tr><td>Red, fast blink</td><td>Audio output failed to start: check the DAC wiring</td></tr>
+        <tr><td>Blue flash</td><td>A sound command arrived</td></tr>
+      </tbody></table>
+      <p class="hint">The yellow "L" LED isn't used here: on this board D13 is the SD card's clock, so it flickers with card activity.</p>
+    </div>
+  </div>
+  <h3 style="margin-top:28px">microSD card for the sound module</h3>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>File</th><th>Sound</th><th>Played by</th></tr></thead>
+    <tbody id="sdRows"></tbody>
+  </table></div>
+  <p class="hint">16-bit PCM WAV, mono or stereo, any sample rate; the module converts everything to 32 kHz mono in memory. 8 MB of PSRAM holds about 2 minutes of sound in total. Clips 01–05 have built-in fallbacks, so the module makes sound even without a card. Free recordings are on freesound.org (check each license).</p>
+  <h3 style="margin-top:28px">Using the app with the real locomotive</h3>
+  <p>Host the standalone copy of this page on GitHub Pages (any https address works) and open it in Chrome on Android. Bluetooth is blocked when the page is embedded in another site, such as this preview.</p>
+</div></section>
+
+<style>
+#next .q{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin-top:16px}
+#next .q div{border-left:4px solid var(--red);background:var(--card);padding:14px;border-radius:0 12px 12px 0}
+</style>
+<section id="next"><div class="wrap">
+  <h2>Three answers decide the next version</h2>
+  <div class="q">
+    <div><b>Battery capacity and train weight?</b><br>The batteries' amp-hours, plus a rough weight for the loco, riders and grades, lets me estimate run time and add a fuel gauge to the app.</div>
+    <div><b>Where does the driver sit?</b><br>On the loco or a riding car behind it? That decides where the e-stop and phone mount go, and whether a wired backup handset makes sense.</div>
+    <div><b>Phone only, or a handheld too?</b><br>A touchscreen is hard to use with gloves or in sun. A small Bluetooth handheld with a real throttle knob and a stop button could talk the same protocol.</div>
+  </div>
+  <p class="hint" style="margin-top:18px">The I²C bus has room for more modules later, such as a smoke generator or a display, each on its own address.</p>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const SVC='6e7a0001-5c2b-4f1a-9d3e-0b7a1c2d3e4f',CMD='6e7a0002-5c2b-4f1a-9d3e-0b7a1c2d3e4f',STAT='6e7a0003-5c2b-4f1a-9d3e-0b7a1c2d3e4f';
+const st={mode:'demo',bell:false,thr:0,dir:1,mom:3,ymax:60,brake:false,stopping:false,lights:[true,false,false,false],relays:[false],relayAt:0,dim:false,bright:100,dimPct:25,auto:true,eng:false,vol:20,cur:0,amps:0,watts:0,ah:12.5,cap:70,soc:null,rested:false,vb:25.4,w:0,ips:0,trip:1250,odo:48200,cal:1,mag:8,calOn:false,calBad:false,calPulses:0,km:false};
+try{st.km=localStorage.getItem('otc-units')==='km'}catch(e){}
+let ac=null,engOsc=null,engGain=null,bellTimer=null,tTimer=null,dev=null,cmdCh=null,queue=Promise.resolve();
+
+/* ---------- static data ---------- */
+const parts=[
+ ['#','Main controller'],
+ ['nano','Arduino Nano ESP32 (ABX00083)','Bluetooth, SyRen, lights, battery, failsafes.',21],
+ ['shift','74AHCT125 level shifter + 10 kΩ resistor','3.3 V to 5 V for the SyRen S1 input, powered from the SyRen\'s own 5V terminal. The 10 kΩ pull-up keeps the line idle at boot.',3],
+ ['fuse','30 A fuse + holder (MIDI or Maxi blade)','Within 15 cm of battery +.',12],
+ ['iso','Key isolator / battery disconnect switch','Removable key so nobody drives off unattended.',15],
+ ['cont','24 V contactor, 50 A or more','Traction power to the SyRen, dropped by the e-stop.',30],
+ ['estop','E-stop mushroom button, latching, 2 × NC contacts','One contact for the contactor coil, one to the main board.',15],
+ ['dcdc','24 → 12 V DC-DC converter, 8 A or more','Feeds both boards, the wheel sensor and the amplifier. Its 24 V input comes from the carrier board\'s 24V OUT (J2).',15],
+ ['fet','2 × logic-level MOSFET modules (e.g. D4184), up to 4','One per lamp circuit. Must switch fully from a 3.3 V signal. Each one shorts an LDD driver\'s DIM pin. Not needed with the carrier board (KiCad files in the download), which has its own transistors.',4],
+ ['ldd','2 × Mean Well LDD-350L constant-current LED drivers, up to 4','9–36 V in, 350 mA out, about 95% efficient. The main board's drivers run from the 24 V battery; aux 2 sits on the sound board and runs from 12 V (up to about 9 V of LEDs). Use LDD-300L if your LEDs are rated 300 mA. Add one per aux lamp circuit.',8],
+ ['lfuse','7.5 A fuse + holder, 16 AWG wire','Feeds the carrier board\'s 24V IN (J1) from the key isolator: the lamp drivers, and through F1 the 24→12 V converter. Without the carrier board, use a 2 A fuse to the LDD drivers and a separate 7.5 A fuse to the converter.',4],
+ ['lamps','4 × 1 W LEDs on aluminium star boards','Two per lamp circuit, in series. Fix the stars to metal: 1 W LEDs need a heat sink. Two more per aux circuit.',10],
+ ['res','2 × 4.7 kΩ resistors','I²C pull-ups to 3.3 V.',1],
+ ['ina','INA228 breakout board (e.g. Adafruit)','Battery volts, amps, watts and amp-hours over I²C, address 0x40.',15],
+ ['shunt','50 A / 75 mV shunt resistor','Goes in the battery positive. Its two small screws are the sense terminals for the INA228.',12],
+ ['sfuse','0.5 A inline fuse holder + fuse','In the INA228\'s IN+ sense lead, close to the shunt.',4],
+ ['hall','A3144E hall-effect switch + 10 kΩ resistor','Wheel sensor. Runs from 12 V; the 10 kΩ pulls its output up to the Nano\'s 3.3 V.',3],
+ ['relay','Omron G5V-2 DC12 relay (optional)','An app-switched output on the carrier board (K1), terminal J15: COM, NC, NO, 2 A at 30 V DC. Leave it off if you don\'t need it.',4],
+ ['mags','8 small neodymium magnets + a disc for the axle','Fitted every 45°, all with the south pole facing the sensor.',8],
+ ['temp','2 × DS18B20 waterproof temperature probes (optional)','Motor and battery temperature, on the carrier board\'s TEMP 1 and TEMP 2 terminals. Stainless probes; silicone cable for the one on the motor. The 4.7 kΩ pull-ups are on the board.',8],
+ ['wire','12 AWG wire, ring terminals, Anderson SB50 connector','Plus thinner wire and a weatherproof box for the electronics.',30],
+ ['#','Sound module (optional)'],
+ ['nano2','Second Arduino Nano ESP32','Its 8 MB PSRAM holds the sound clips.',21],
+ ['dac','PCM5102A I²S DAC board','Clean line-level audio out. Tie its SCK pin to GND.',6],
+ ['sdm','microSD breakout (3.3 V) + card, 32 GB or less','FAT32-formatted, holds the WAV files.',8],
+ ['amp','Adafruit MAX9744 20 W stereo amplifier (1752)','Runs from 12 V, loud enough for outdoor running. The sound Nano sets its volume over I²C.',20],
+ ['spk','Weatherproof 8 Ω speaker, 20–40 W','Marine or horn speaker.',25],
+ ['cab','4-wire cable, under 30 cm (or 2 × PCA9615 extenders)','SDA, SCL, GND, GND. Twist each signal with a ground.',3],
+ ['#','Second motor (optional)'],
+ ['syren2','Second SyRen 25','One SyRen per motor; set this one to address 129 and SYREN2_FITTED = true in the sketch.',90],
+ ['fuse2','40 A main fuse and 10 AWG battery leads','Replace the 30 A fuse: two 350 W motors can draw about 30 A together. Check the shunt and contactor ratings too (50 A each is fine).',15]];
+const wires=[
+ ['#','Power and traction'],
+ ['Battery +','30 A fuse → shunt → key isolator → contactor → SyRen B+','12 AWG, fuse close to the battery. The shunt carries all the current, so everything is measured.'],
+ ['Battery −','SyRen B−, and the common ground for everything','12 AWG'],
+ ['SyRen M1 / M2','Traction motor','Swap if forward runs backwards'],
+ ['Key-switched +','E-stop NC contact 1 → contactor coil → −','E-stop pressed = contactor opens'],
+ ['Key isolator output (before the contactor)','7.5 A fuse → carrier board 24V IN (J1), 16 AWG or heavier','Feeds the three lamp fuses and F1. Electronics and lamps stay on when the e-stop is pressed; the key isolator switches everything off.'],
+ ['Carrier board 24V OUT (J2, through F1 5 A)','24→12 V converter input','Without the carrier board: 7.5 A fuse from the key isolator straight to the converter'],
+ ['Converter 12 V out','Carrier board 12V IN (J3): F3 1 A main board, F4 5 A sound board and amplifier','Nano VIN accepts 6–21 V'],
+ ['Carrier board lamp fuses F5–F7 (fed from J1)','LDD-350L +Vin (pin 1, red wire on the W version)','Without the carrier board: a 2 A fuse from the key isolator to every driver\'s +Vin. −Vin (pin 4, black) to ground.'],
+ ['#','Main controller'],
+ ['Nano D8','74AHCT125 input → output → SyRen S1','10 kΩ from D8 to 3.3 V. OE to GND. SyRen 0V to GND.'],
+ ['74AHCT125 gate 2 output (2Y, pin 6)','Second SyRen S1 (optional)','2A (pin 5) to D8 as well, 2OE (pin 4) to GND. Second SyRen 0V to GND. Don\'t connect its 5V terminal. Set SYREN2_FITTED = true in the sketch.'],
+ ['Contactor output','Second SyRen B+ (optional)','Both SyRens are in parallel after the contactor, so the e-stop cuts both. B− to battery −, M1/M2 to motor 2.'],
+ ['SyRen 5V terminal','74AHCT125 VCC','Nothing else on this terminal: on a 24 V battery it supplies only 10 mA. The shifter needs a few mA at most. With two SyRens, take 5 V from the first one only.'],
+ ['Nano D2 / D3 / D4 / D5','MOSFET module inputs: front / rear / aux 1 / aux 2','500 Hz PWM. Module ON = lamp off, so the firmware inverts it. Leave out the channels you don\'t use.'],
+ ['MOSFET module output','LDD-350L DIM (pin 3, white wire)','Module source to the driver\'s −Vin / ground. Never wire DIM straight to the Nano.'],
+ ['LDD +Vout (pin 6, yellow) → LEDs → −Vout (pin 5, blue)','2 × 1 W LEDs in series per driver','The LED loop must float: never connect −Vout to ground or to −Vin. Up to about 5 LEDs per driver fit: the output is always about 3 V below the battery voltage.'],
+ ['Shunt sense screws: fuse side / isolator side','INA228 IN+ / IN−','Thin twisted pair. The fuse (battery) side goes to IN+, so discharge reads positive. Put a 0.5 A inline fuse in the IN+ lead, close to the shunt, so a chafed sense wire can\'t carry battery current.'],
+ ['Shunt isolator side','INA228 VBUS','Measures battery voltage. Some breakouts link VBUS to IN− already: check yours.'],
+ ['A3144E pin 1 (VCC) / pin 2 (GND)','12 V rail / GND','Pins numbered with the printed face towards you. The printed face points at the magnets.'],
+ ['A3144E pin 3 (OUT)','Nano D6','10 kΩ from D6 to 3.3 V, never to 12 V. Twisted or shielded wire from the bogie is fine.'],
+ ['INA228 VCC / GND / SDA / SCL','Carrier board J8 (to the Nano\'s 3.3V through R8, 100 Ω / GND / A4 / A5)','Address 0x40 with A0 and A1 to GND (the usual default). Shares the I²C bus with the sound module. Mount the INA228 near the board on a short cable, and keep its 24 V sense wires apart from that cable.'],
+ ['E-stop NC contact 2','Nano D10 and GND','Open contact: throttle held at zero until the driver moves it again'],
+ ['DS18B20 probe 1 (e.g. motor): red / black / yellow','Carrier board TEMP 1 (J7): 3V3 / GND / DQ','Nano D9, 4.7 kΩ pull-up to 3.3 V on the board. Use all three wires (no parasite power). Clamp the metal tip to the motor casing; keep PVC cable off hot surfaces.'],
+ ['DS18B20 probe 2 (e.g. battery): red / black / yellow','Carrier board TEMP 2 (J9): 3V3 / GND / DQ','Nano D11, its own 1-Wire bus, so each probe keeps a fixed channel. Twisted or shielded cable, a few metres at most.'],
+ ['Nano A4 (SDA) / A5 (SCL)','Sound module A4 / A5','4.7 kΩ from each line to 3.3 V on the main board only. Connect the GNDs.'],
+ ['#','Sound module'],
+ ['Nano D5 / D6 / D7','PCM5102A BCK / LCK / DIN','PCM5102A VIN to 3.3 V or 5 V (check your board), SCK to GND'],
+ ['Nano D10 / D11 / D12 / D13','microSD CS / MOSI / MISO / SCK','Use a 3.3 V microSD breakout'],
+ ['PCM5102A 3.5 mm jack','MAX9744 3.5 mm audio jack','Short stereo cable'],
+ ['Nano D3','Aux 2 lamp: 4.7 kΩ to a 2N3904 base (100 kΩ to GND), collector to the LDD-350L DIM pin','Built into sound board v1.4 (F1, U1, Q1, R3, R4, LEDs on J2). The driver runs from 12 V through a 500 mA fuse: up to about 9 V of LEDs.'],
+ ['Nano A0 (SDA) / A1 (SCL) / D2','MAX9744 SDA / SCL / SHDN','Its own I²C bus (address 0x4B), 4.7 kΩ pull-ups to 3.3 V. MAX9744 Vi2c to 3.3 V, VDD to 12 V.'],
+ ['MAX9744 Left / Right screw terminals','Speakers','Bridge-tied outputs: never join them to each other or to ground. One speaker on Left is fine.']];
+const steps=[
+ ['s1','Set the SyRen DIP switches with the DIP wizard','Serial, packetized, address 128. A second SyRen gets address 129. Lithium mode only for a lithium battery.'],
+ ['s2','Bench test the main board on USB, connect from this app','Jumper D10 to GND. LEDs on a breadboard should follow the light buttons. The app shows "No sound module", which is expected.'],
+ ['s3','Build the power side: fuse, isolator, contactor, converter','Check 12 V with a multimeter before connecting the electronics.'],
+ ['s4','Loco on blocks, wheels in the air: SyRen + motor at low speed','Forward, reverse, brake, STOP and the speed limit.'],
+ ['s5','Test every failsafe with the wheels in the air','Close the app mid-run, switch off Bluetooth, press the e-stop. Each must stop the motor.'],
+ ['s6','Check the battery monitor','Volts should match your multimeter. With the wheels in the air, amps rise with speed and go negative briefly when braking. After a full charge, tap Reset after charging twice. If the battery has its own resting-voltage table, put it in OCV_TABLE in the sketch.'],
+ ['s6b','Fit and calibrate the wheel sensor','Set the sensor a few millimetres from the magnets. Turn the wheel by hand: the app should show a speed. Then run Calibrate wheel size over a measured 100 ft.'],
+ ['s7','Build the sound module on the bench','Upload araTrain_Sound.ino, watch the Serial Monitor list the clips it loaded, connect the DAC and amp.'],
+ ['s8','Connect the I²C cable','Within 2 seconds the app\'s "No sound module" warning clears. Check engine pitch rising with speed, and horn and bell together. Unplug it mid-run: driving must carry on.'],
+ ['s9','Track test with no passengers','Tune momentum, measure stopping distance from full speed, then set the speed limit.'],
+ ['s10','Passengers, then publish on GitHub','MIT for the software, CERN-OHL-P for any circuit board you design.']];
+const proto=[['T45 / T-30','Throttle and direction, −100 to 100'],['X','STOP: controlled stop'],['B1 / B0','Brake on / off'],['Y60','Speed limit 10–100%'],['M3','Momentum 0–10'],['L01 / L11 / L21 / L31','Front / rear / aux 1 / aux 2 lamp on'],['D1 / D0','Dim / full brightness'],['P80 / U25','Lamp brightness / dimmed brightness %'],['A1','Headlights follow direction'],['E1','Engine sound on'],['S2 / S4 / S9','Horn / coupler / your clip 9–32'],['G1','Bell ringing on'],['V20','Volume 0–30'],['R','Reset the gauge to 100% after charging'],['Z1765843200','Phone clock (sent on connect, measures rest time)'],['O','Reset the trip distance'],['Q / W1200','Start wheel calibration / finish after rolling 1200 inches'],['J11 / J10','Relay on / off'],['H190 / H250','Temperature warning limit, probe 1 / probe 2, °C (0 = off). Above it the speed is capped at 50%'],['K','Keep-alive, every 500 ms']];
+const i2c=[['01 e 00','Engine on (1) / off (0)'],['02 s 00','Speed 0–100, for engine pitch'],['03 n 00','Play clip n once'],['04 n b','Loop clip n on / off (off finishes the current pass)'],['05 v 00','Volume 0–30'],['06 00 00','Stop all sound'],['07 b 00','Brake on / off: squeal above 15%, release hiss'],['08 00 p','Aux 2 lamp brightness 0–100 (0 = off): the sound board fades to it']];
+const sd=[['/sounds/01.wav','Engine loop: pitch and loudness follow speed','Engine button'],['/sounds/02.wav','Horn','Horn button'],['/sounds/03.wav','Bell, one strike','Repeats while Bell is on'],['/sounds/04.wav','Coupler','Coupler button'],['/sounds/05.wav','Brake squeal','Brake above 15% speed'],['/sounds/06.wav / 07.wav','Engine start / stop','Engine switched on / off'],['/sounds/08.wav','Brake release hiss','Brake released'],['/sounds/09–32.wav','Your own clips','App or firmware command S9–S32']];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let checks={};try{checks=JSON.parse(localStorage.getItem('otc-checks')||'{}')}catch(e){}
+const saveChecks=()=>{try{localStorage.setItem('otc-checks',JSON.stringify(checks))}catch(e){}};
+$('partsList').innerHTML=parts.map(p=>p[0]==='#'?`<li class="grp">${esc(p[1])}</li>`:`<li><input type="checkbox" id="c-${p[0]}" data-k="${p[0]}"><label for="c-${p[0]}">${esc(p[1])}<small>${esc(p[2])}</small></label><span class="p">$${p[3]<1?'<1':p[3]}</span></li>`).join('');
+$('buildList').innerHTML=steps.map(p=>`<li><input type="checkbox" id="c-${p[0]}" data-k="${p[0]}"><label for="c-${p[0]}">${esc(p[1])}<small>${esc(p[2])}</small></label></li>`).join('');
+$('wireRows').innerHTML=wires.map(w=>w[0]==='#'?`<tr><th colspan="3" style="color:var(--ink);font-size:18px;padding-top:20px">${esc(w[1])}</th></tr>`:`<tr><td>${esc(w[0])}</td><td>${esc(w[1])}</td><td>${esc(w[2])}</td></tr>`).join('');
+$('i2cRows').innerHTML=i2c.map(w=>`<tr><td><code>${esc(w[0])}</code></td><td>${esc(w[1])}</td></tr>`).join('');
+$('sdRows').innerHTML=sd.map(w=>`<tr><td><code>${esc(w[0])}</code></td><td>${esc(w[1])}</td><td>${esc(w[2])}</td></tr>`).join('');
+$('protoRows').innerHTML=proto.map(w=>`<tr><td><code>${esc(w[0])}</code></td><td>${esc(w[1])}</td></tr>`).join('');
+const real=parts.filter(p=>p[0]!=='#'),gi=parts.findIndex((p,i)=>i>0&&p[0]==='#');
+const sum=a=>Math.round(a.filter(p=>p[0]!=='#').reduce((s,p)=>s+p[3],0));
+const gi2=parts.findIndex((p,i)=>i>gi&&p[0]==='#');
+const tMain=sum(parts.slice(0,gi)),tSnd=sum(parts.slice(gi,gi2)),tTwin=sum(parts.slice(gi2));
+function tally(){const n=real.filter(p=>checks[p[0]]).length;$('got').textContent=`${n} of ${real.length} parts ticked`;$('sum').textContent=`Main about $${tMain} · sound module about $${tSnd} · second motor about $${tTwin}`}
+document.querySelectorAll('.check input').forEach(i=>{i.checked=!!checks[i.dataset.k];i.addEventListener('change',()=>{checks[i.dataset.k]=i.checked;saveChecks();tally()})});
+tally();
+
+/* ---------- sending ---------- */
+let lastAlerts=null;
+function log(s){const l=$('log');l.textContent=(l.textContent+s+'\n').split('\n').slice(-40).join('\n');l.scrollTop=l.scrollHeight}
+function send(s,quiet){
+  if(!quiet)log(s);
+  if(st.mode!=='ble'||!cmdCh)return Promise.resolve();
+  const data=new TextEncoder().encode(s);
+  queue=queue.then(()=>(cmdCh.writeValueWithoutResponse?cmdCh.writeValueWithoutResponse(data):cmdCh.writeValue(data))).catch(e=>log('! '+e.message));
+  return queue;
+}
+function sendThrottle(){if(tTimer)return;tTimer=setTimeout(()=>{tTimer=null;send('T'+st.dir*st.thr)},100)}
+
+/* ---------- controls ---------- */
+const thr=$('thr');
+function setThr(v,user){
+  v=Math.max(0,Math.min(100,Math.round(v)));
+  if(user&&v===st.thr)return;
+  st.thr=v;thr.style.setProperty('--f',v/100);thr.setAttribute('aria-valuenow',v);$('tv').textContent=v;
+  if(user){st.stopping=false;sendThrottle();updEngine()}
+}
+/* relative drag: the handle moves by how far you drag, never jumps to where you touch */
+let drag=null;
+thr.addEventListener('pointerdown',e=>{e.preventDefault();try{thr.setPointerCapture(e.pointerId)}catch(_){}thr.focus({preventScroll:true});const h=thr.getBoundingClientRect().height-56;drag={y:e.clientY,v:st.thr,h:Math.max(h,1)}});
+thr.addEventListener('pointermove',e=>{if(drag)setThr(drag.v+(drag.y-e.clientY)/drag.h*100,true)});
+['pointerup','pointercancel','lostpointercapture'].forEach(ev=>thr.addEventListener(ev,()=>{drag=null}));
+thr.addEventListener('keydown',e=>{const k={ArrowUp:5,ArrowRight:5,ArrowDown:-5,ArrowLeft:-5,PageUp:10,PageDown:-10}[e.key];
+  if(k){e.preventDefault();setThr(st.thr+k,true)}else if(e.key==='Home'){e.preventDefault();setThr(0,true)}else if(e.key==='End'){e.preventDefault();setThr(100,true)}});
+function setDir(d){st.dir=d;$('fwd').setAttribute('aria-pressed',d>0);$('rev').setAttribute('aria-pressed',d<0);sendThrottle();draw()}
+$('fwd').addEventListener('click',()=>setDir(1));
+$('rev').addEventListener('click',()=>setDir(-1));
+$('stop').addEventListener('click',()=>{drag=null;setThr(0,false);st.stopping=true;send('X');draw()});
+const brk=$('brake');
+/* brake is a toggle: tap for on, tap again for off. While it's on the throttle has no effect. */
+function setBrake(on,quiet){st.brake=on;brk.classList.toggle('on',on);brk.setAttribute('aria-pressed',on);brk.textContent=on?'Brake on':'Brake off';if(!quiet)send('B'+(on?1:0))}
+brk.addEventListener('click',()=>setBrake(!st.brake));
+$('ymax').addEventListener('input',()=>{st.ymax=+$('ymax').value;$('yv').textContent=st.ymax});
+$('ymax').addEventListener('change',()=>send('Y'+st.ymax));
+/* Rear always responds: with Follow direction on it shows "auto"; tapping it switches to manual and turns the rear lamp on */
+function syncRear(){const b=$('rearBtn');b.textContent=st.auto?'Rear · auto':'Rear';b.setAttribute('aria-pressed',!st.auto&&st.lights[1])}
+function setAuto(on){st.auto=on;$('auto').setAttribute('aria-pressed',on);send('A'+(on?1:0));syncRear()}
+document.querySelectorAll('.tog[data-l]').forEach(b=>b.addEventListener('click',()=>{const i=+b.dataset.l;
+  if(i===1&&st.auto){setAuto(false);st.lights[1]=true}else st.lights[i]=!st.lights[i];
+  b.setAttribute('aria-pressed',st.lights[i]);send('L'+i+(st.lights[i]?1:0));if(i===1)syncRear();draw()}));
+$('auto').addEventListener('click',()=>{setAuto(!st.auto);draw()});
+/* relays: the board reports their state, so the buttons match it after a reconnect */
+function syncRelays(){document.querySelectorAll('.tog[data-r]').forEach(b=>b.setAttribute('aria-pressed',st.relays[+b.dataset.r]))}
+document.querySelectorAll('.tog[data-r]').forEach(b=>b.addEventListener('click',()=>{const i=+b.dataset.r;
+  st.relays[i]=!st.relays[i];st.relayAt=Date.now();syncRelays();send('J'+(i+1)+(st.relays[i]?1:0))}));
+$('dimBtn').addEventListener('click',()=>{st.dim=!st.dim;$('dimBtn').setAttribute('aria-pressed',st.dim);send('D'+(st.dim?1:0));draw()});
+$('pbr').addEventListener('input',e=>{st.bright=+e.target.value;$('pv').textContent=st.bright;draw()});
+$('pbr').addEventListener('change',()=>send('P'+st.bright));
+$('udim').addEventListener('input',e=>{st.dimPct=+e.target.value;$('uv').textContent=st.dimPct;draw()});
+$('udim').addEventListener('change',()=>send('U'+st.dimPct));
+$('mom').addEventListener('input',()=>{st.mom=+$('mom').value;$('mv').textContent=st.mom});
+$('mom').addEventListener('change',()=>send('M'+st.mom));
+$('vol').addEventListener('input',()=>{st.vol=+$('vol').value;$('vv').textContent=st.vol;if(engGain)updEngine()});
+$('vol').addEventListener('change',()=>send('V'+st.vol));
+$('eng').addEventListener('click',()=>{st.eng=!st.eng;$('eng').setAttribute('aria-pressed',st.eng);send('E'+(st.eng?1:0));demoEngine()});
+document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{send('S'+b.dataset.s);demoFx(+b.dataset.s)}));
+$('bellBtn').addEventListener('click',()=>{st.bell=!st.bell;$('bellBtn').setAttribute('aria-pressed',st.bell);send('G'+(st.bell?1:0));clearInterval(bellTimer);if(st.bell){demoFx(3);bellTimer=setInterval(()=>demoFx(3),900)}});
+
+/* ---------- demo sounds (Web Audio, only in demo mode) ---------- */
+function actx(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac}catch(e){return null}}
+function vol(){return st.vol/30}
+function demoFx(n){
+  if(st.mode!=='demo')return;const a=actx();if(!a)return;const t=a.currentTime,g=a.createGain();g.connect(a.destination);
+  if(n===2){const f=a.createBiquadFilter();f.type='lowpass';f.frequency.value=1400;f.connect(g);[311,370,466].forEach(fr=>{const o=a.createOscillator();o.type='sawtooth';o.frequency.value=fr;o.connect(f);o.start(t);o.stop(t+.9)});g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.12*vol(),t+.05);g.gain.setValueAtTime(.12*vol(),t+.75);g.gain.linearRampToValueAtTime(0,t+.9)}
+  else if(n===3){for(let k=0;k<1;k++){const o=a.createOscillator(),gg=a.createGain();o.frequency.value=880;o.connect(gg);gg.connect(a.destination);const s=t+k*.45;gg.gain.setValueAtTime(.25*vol(),s);gg.gain.exponentialRampToValueAtTime(.001,s+.4);o.start(s);o.stop(s+.42)}}
+  else{const b=a.createBuffer(1,a.sampleRate*.25,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(a.sampleRate*.03));const s=a.createBufferSource();s.buffer=b;s.connect(g);g.gain.value=.5*vol();s.start(t)}
+}
+function demoEngine(){
+  if(st.mode!=='demo'||!st.eng){if(engOsc){engOsc.stop();engOsc=null;engGain=null}return}
+  const a=actx();if(!a||engOsc)return;const f=a.createBiquadFilter();f.type='lowpass';f.frequency.value=300;engGain=a.createGain();engOsc=a.createOscillator();engOsc.type='sawtooth';engOsc.connect(f);f.connect(engGain);engGain.connect(a.destination);engOsc.start();updEngine();
+}
+function updEngine(){if(engOsc&&ac){engOsc.frequency.setTargetAtTime(38+Math.abs(st.cur)*.9,ac.currentTime,.3);engGain.gain.setTargetAtTime(.06*vol(),ac.currentTime,.2)}}
+
+/* ---------- scene ---------- */
+let tie=0,last=performance.now(),prevCur=0;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function draw(){
+  const s=st.cur,dirNow=s!==0?Math.sign(s):st.dir;
+  const mph=st.ips*0.0568182,spd=st.km?mph*1.609344:mph,u=st.km?'km/h':'mph';
+  $('ro').textContent=spd.toFixed(spd<10?1:0);$('roUnit').textContent=u+' · motor '+Math.round(Math.abs(s))+'%';
+  $('gSpd').textContent=spd.toFixed(1);$('gUnit').textContent=u;$('gMotor').textContent=Math.round(Math.abs(s));
+  const dk=st.km?1000:1609.344;$('gTrip').textContent=(st.trip/dk).toFixed(2);$('gTot').textContent=(st.odo/dk).toFixed(st.odo/dk<100?1:0);
+  $('gTripL').textContent='trip, '+(st.km?'km':'miles');$('gTotL').textContent='total, '+(st.km?'km':'miles');
+  $('gUnits').textContent=st.km?'Show mph':'Show km/h';$('calUnitL').textContent=st.km?'(metres)':'(feet)';
+  const has=v=>v!==null&&v!==undefined&&!Number.isNaN(v);
+  $('vb').textContent=has(st.vb)?st.vb.toFixed(1):'--';
+  $('bV').textContent=has(st.vb)?st.vb.toFixed(1):'--';
+  $('bA').textContent=has(st.amps)?st.amps.toFixed(1):'--';
+  $('bW').textContent=has(st.watts)?Math.round(st.watts):'--';
+  const soc=has(st.soc)?st.soc:(has(st.ah)?Math.max(0,Math.min(100,100-st.ah/st.cap*100)):null);
+  if(has(soc)){const f=$('bFill'),p=Math.round(soc);
+    f.style.width=soc+'%';f.classList.toggle('half',soc<=50&&soc>20);f.classList.toggle('low',soc<=20);
+    $('bSoc').textContent=p+'%';$('socTop').textContent=p+'%';
+    $('bSrc').textContent=st.rested?'checked against resting voltage':'counted from amp-hours used';
+    $('bAh').textContent=(has(st.ah)?st.ah.toFixed(1):'--')+' Ah used of '+st.cap+' Ah';$('gauge').setAttribute('aria-label','State of charge '+p+'%')}
+  else{$('bFill').style.width='0';$('bSoc').textContent='--';$('socTop').textContent='';$('bSrc').textContent='no battery monitor';$('bAh').textContent='-- Ah used of '+st.cap+' Ah'}
+  const w=[];if(st.w&2)w.push(['red','E-stop open: traction power off']);if(st.w&8)w.push(['red','Stopping']);if(st.w&1)w.push(['red','Low battery: speed limited']);if(st.brake)w.push(['amb','Brake on']);if(st.w&32)w.push(['amb','Battery at 50% or less: recharge soon']);if(st.w&4)w.push(['info','No sound module']);if(st.w&16)w.push(['info','No battery monitor']);
+  const wk=w.map(x=>x.join(':')).join('|');
+  if(wk!==lastAlerts){lastAlerts=wk;const box=$('alerts');box.replaceChildren(...w.map(([c,t])=>{const e=document.createElement('span');e.className='al-'+c;e.textContent=t;return e}))}
+  $('loco').classList.toggle('rev',false);
+  let f=st.lights[0],r=st.lights[1];
+  if(st.auto){f=st.lights[0]&&dirNow>0;r=st.lights[0]&&dirNow<0}
+  const lv=(st.dim?st.dimPct:st.bright)/100;
+  $('hlF').setAttribute('fill',f?'#ffd65a':'#555');$('beamF').setAttribute('opacity',f?lv:0);
+  $('hlR').setAttribute('fill',r?'#ff4a4a':'#555');$('beamR').setAttribute('opacity',r?.5*lv:0);
+  $('cab').setAttribute('fill',st.lights[2]?'rgb(255,226,150)':'#2a3340');$('aux').setAttribute('fill',st.lights[3]?'#f2f2ee':'#555');
+}
+function frame(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  if(st.mode==='demo'){
+    let target=st.dir*st.thr*st.ymax/100;if(st.brake||st.stopping)target=0;
+    const slowing=Math.abs(target)<Math.abs(st.cur)||target*st.cur<0;
+    let secs=Math.max(1,st.mom*1.5);if(slowing)secs=st.stopping?2:st.brake?3:secs;
+    const step=100*dt/secs;
+    st.cur+=Math.max(-step,Math.min(step,target-st.cur));if(Math.abs(st.cur)<.5&&target===0)st.cur=0;
+    const accel=Math.abs(st.cur)>prevCur?(Math.abs(st.cur)-prevCur)/dt*.08:0;prevCur=Math.abs(st.cur);
+    st.amps=.5+Math.abs(st.cur)*.16+accel-(slowing&&st.cur!==0?3:0);
+    const pk=st.amps>st.cap/20?Math.pow(st.amps/(st.cap/20),.1):1;
+    st.ah=Math.max(0,st.ah+(st.amps>0?st.amps*pk:st.amps*.9)*dt/3600);st.soc=Math.max(0,Math.min(100,100-st.ah/st.cap*100));
+    st.ips=Math.abs(st.cur)*1.76;const dm=st.ips*0.0254*dt;st.trip+=dm;st.odo+=dm;if(st.calOn)st.calPulses+=st.ips*dt/(Math.PI*5/8);
+    st.vb=25.4-st.ah*.02-st.amps*.05;st.watts=st.vb*st.amps;
+    st.w=(st.stopping&&st.cur!==0?8:0)|(st.vb<23?1:0)|(st.soc<=50?32:0);
+    updEngine();
+  }
+  if(!reduce){tie-=st.cur*dt*6;$('scene').style.setProperty('--tie',tie.toFixed(1)+'px')}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- Bluetooth connection ---------- */
+function setStatus(t){$('status').textContent=t}
+function setMode(m){
+  st.mode=m;$('demo').classList.toggle('on',m==='demo');$('bt').classList.toggle('on',m==='ble');
+  $('bt').textContent=m==='ble'?'Disconnect':'Connect Bluetooth';
+  $('sceneNote').textContent=m==='demo'?'Simulated locomotive':'Live from '+(dev&&dev.name||'locomotive');
+  if(m==='ble'&&engOsc){engOsc.stop();engOsc=null;engGain=null}
+  if(m==='ble'){clearInterval(bellTimer)}
+  demoEngine();
+}
+$('demo').addEventListener('click',()=>{st.w=0;st.vb=25.4;st.ah=12.5;st.cap=70;st.soc=null;st.rested=false;if(dev&&dev.gatt.connected)dev.gatt.disconnect();setMode('demo');setStatus('Demo mode: the train below is simulated.')});
+$('bt').addEventListener('click',async()=>{
+  if(st.mode==='ble'&&dev){dev.gatt.disconnect();return}
+  if(!navigator.bluetooth){setStatus('Bluetooth is not available here. Open the standalone page in Chrome on Android or a computer. Demo mode works everywhere.');return}
+  try{
+    setStatus('Choose your locomotive…');
+    dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'araTrain'},{services:[SVC]}],optionalServices:[SVC]});
+    dev.addEventListener('gattserverdisconnected',()=>{cmdCh=null;setMode('demo');setStatus('Disconnected. The train glides to a stop on its own.')});
+    setStatus('Connecting to '+dev.name+'…');
+    const srv=await dev.gatt.connect(),svc=await srv.getPrimaryService(SVC);
+    cmdCh=await svc.getCharacteristic(CMD);
+    const sc=await svc.getCharacteristic(STAT);
+    sc.addEventListener('characteristicvaluechanged',e=>{const d=e.target.value;
+      if(d.byteLength>=13&&d.getUint8(0)===2){st.odo=d.getUint32(1,true);st.trip=d.getUint32(5,true);st.cal=d.getUint16(9,true)/10000;st.mag=d.getUint8(11)||8;const f=d.getUint8(12);const was=st.calOn;st.calOn=!!(f&1);st.calBad=!!(f&2);if(was&&!st.calOn)calDone();return}
+      if(d.byteLength<13||d.getUint8(0)!==1)return;
+      st.cur=d.getInt8(1);const w=d.getUint8(3);st.w=w;
+      const cv=d.getUint16(4,true),da=d.getInt16(6,true),wt=d.getInt16(8,true),ah=d.getUint16(10,true);
+      st.vb=cv===0xFFFF?null:cv/100;st.amps=da===0x7FFF?null:da/10;st.watts=wt===0x7FFF?null:wt;st.ah=ah===0xFFFF?null:ah/100;st.cap=d.getUint8(12)||70;
+      if(d.byteLength>=15){const s=d.getUint8(13);st.soc=s===0xFF?null:s;const f14=d.getUint8(14);st.rested=!!(f14&1);
+        if(Date.now()-st.relayAt>800){const r=!!(f14&2);if(r!==st.relays[0]){st.relays[0]=r;syncRelays()}}}else{st.soc=null;st.rested=false}
+      st.ips=d.byteLength>=17?d.getUint16(15,true)/25.4:0;
+      if((w&2)&&st.thr)setThr(0,false)});
+    await sc.startNotifications();
+    setMode('ble');setStatus('Connected to '+dev.name+'.');
+    send('Z'+Math.floor(Date.now()/1000));
+    ['Y'+st.ymax,'M'+st.mom,'V'+st.vol,'B'+(st.brake?1:0),'A'+(st.auto?1:0),...st.lights.map((v,i)=>'L'+i+(v?1:0)),'P'+st.bright,'U'+st.dimPct,'D'+(st.dim?1:0),'E'+(st.eng?1:0),'G'+(st.bell?1:0),'T'+st.dir*st.thr].forEach(c=>send(c));
+  }catch(e){setStatus(e.name==='NotFoundError'?'No locomotive chosen.':e.name==='SecurityError'?'Bluetooth is blocked inside this embedded page. Open the standalone page (e.g. on GitHub Pages) in Chrome to connect.':'Could not connect: '+e.message)}
+});
+setInterval(()=>{if(st.mode==='ble')send('K',true)},500);
+
+/* ---------- speed panel: units, trip reset, wheel calibration ---------- */
+$('gUnits').addEventListener('click',()=>{st.km=!st.km;try{localStorage.setItem('otc-units',st.km?'km':'mi')}catch(e){};const v=+$('calDist').value||0;$('calDist').value=Math.round(st.km?v*0.3048:v/0.3048);draw()});
+let tripTimer=null;
+$('gTripReset').addEventListener('click',()=>{const b=$('gTripReset');
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again';tripTimer=setTimeout(()=>{b.classList.remove('arm');b.textContent='Reset trip'},3000);return}
+  clearTimeout(tripTimer);b.classList.remove('arm');b.textContent='Reset trip';send('O');st.trip=0;draw()});
+function calMsg(t){$('calMsg').textContent=t}
+function calDone(){$('calStart').disabled=false;$('calFinish').disabled=true;
+  calMsg(st.calBad?'Calibration rejected: too few pulses, or the result was more than 20% from a 5-inch wheel. Check the distance and try again.':'Saved. Wheel calibration is now '+st.cal.toFixed(4)+'.')}
+$('calStart').addEventListener('click',()=>{st.calOn=true;st.calBad=false;st.calPulses=0;send('Q');$('calStart').disabled=true;$('calFinish').disabled=false;calMsg('Counting. Move the loco the measured distance, then press Finish.')});
+$('calFinish').addEventListener('click',()=>{const v=+$('calDist').value;if(!(v>0)){calMsg('Enter the distance first.');return}
+  const inches=Math.round(st.km?v/0.0254:v*12);send('W'+inches);
+  if(st.mode==='demo'){const nominal=Math.PI*5/8,c=st.calPulses>=20?inches/(st.calPulses*nominal):0;st.calOn=false;if(c>0.8&&c<1.25){st.cal=c;st.calBad=false}else st.calBad=true;calDone()}
+  else calMsg('Working it out…')});
+
+/* ---------- battery gauge reset: tap twice so it can't happen by accident ---------- */
+let resetTimer=null;
+$('bReset').addEventListener('click',()=>{const b=$('bReset');
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again to reset the gauge';resetTimer=setTimeout(()=>{b.classList.remove('arm');b.textContent='Reset after charging'},3000);return}
+  clearTimeout(resetTimer);b.classList.remove('arm');b.textContent='Gauge reset';send('R');if(st.mode==='demo'){st.ah=0;st.soc=100}setTimeout(()=>b.textContent='Reset after charging',1500)});
+
+/* ---------- code tabs and copy ---------- */
+const tabs=document.querySelectorAll('[data-tab]');
+function showTab(id){tabs.forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===id));$('fcode').textContent=$(id).content.textContent}
+tabs.forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+showTab('f0');
+document.querySelectorAll('.cp').forEach(btn=>btn.addEventListener('click',async()=>{
+  const el=$(btn.dataset.t);
+  try{await navigator.clipboard.writeText(el.textContent);btn.textContent='Copied'}
+  catch(e){const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r);btn.textContent='Selected: press Ctrl/Cmd+C'}
+  setTimeout(()=>btn.textContent='Copy',2500);
+}));
+}
+</script>
+</body>
+</html>

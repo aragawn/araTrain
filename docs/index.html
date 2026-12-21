@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>araTrain</title>
+<meta name="description" content="Bluetooth driving app for the araTrain 7.25 inch gauge locomotive controller.">
+<meta name="theme-color" content="#1d4e89">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1216);--ink:light-dark(#15171c,#eceef2);--mute:light-dark(#5b6170,#a2a9b6);--line:light-dark(#dfe2e8,#2a3039);--card:light-dark(#f3f4f7,#181c22);--red:#d7262e;--blue:light-dark(#1d4e89,#5b93d6);--sky:light-dark(#1d4e89,#132a47);--lamp:#ffd65a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,Roboto,system-ui,sans-serif,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed","Roboto Condensed",sans-serif-condensed,Roboto,sans-serif,Barlow,Roboto,system-ui,sans-serif,sans-serif;line-height:1.05;margin:0 0 .4em}
+h2{font-size:clamp(30px,5vw,42px)}h3{font-size:22px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+section{padding:48px 0;border-top:1px solid var(--line)}
+p{max-width:68ch}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600;color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+
+#drive{border:0;padding:0}
+.scene{position:relative;height:clamp(190px,32vw,300px);background:linear-gradient(var(--sky) 0 62%,#2b2f36 62% 100%);overflow:hidden}
+.scene::before{content:"";position:absolute;left:0;right:0;bottom:22%;height:16px;background:repeating-linear-gradient(90deg,#6b4a2e 0 14px,transparent 14px 40px);background-position-x:var(--tie,0px)}
+.scene::after{content:"";position:absolute;left:0;right:0;bottom:calc(22% + 10px);height:4px;background:#b9c0ca;box-shadow:0 8px 0 #b9c0ca}
+#loco{position:absolute;left:50%;bottom:calc(22% + 12px);width:min(520px,78vw);transform:translateX(-50%)}
+#loco.rev{transform:translateX(-50%) scaleX(-1)}
+.ro{position:absolute;right:14px;top:12px;color:#fff;font-family:"Barlow Condensed","Roboto Condensed",sans-serif-condensed,Roboto,sans-serif;font-size:clamp(40px,8vw,72px);line-height:1;text-align:right}
+.ro small{display:block;font:500 14px Barlow,Roboto,system-ui,sans-serif;color:#d6e2f2}
+.sample{position:absolute;left:14px;top:12px;color:#d6e2f2;font-size:13px}
+.bat{position:absolute;left:14px;top:34px;color:#fff;font:600 18px Barlow,Roboto,system-ui,sans-serif}.bat b{font:700 clamp(28px,5vw,40px) "Barlow Condensed","Roboto Condensed",sans-serif-condensed,Roboto,sans-serif}
+.ro,.bat,.sample{z-index:2;text-shadow:0 1px 3px rgba(0,0,0,.55)}
+.alerts{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;background:#1d2128}
+.alerts:empty{display:none}
+.alerts span{padding:7px 14px;border-radius:999px;font:600 16px/1.2 Barlow,Roboto,system-ui,sans-serif}
+.alerts .al-red{background:var(--red);color:#fff}
+.alerts .al-amb{background:#f2b632;color:#1b1e24}
+.alerts .al-info{background:#3a414c;color:#e6e9ef}
+
+
+.drivegrid{display:grid;gap:14px;padding:18px 0 40px}
+@media(min-width:1000px){.drivegrid{grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}}
+.cab{display:grid;grid-template-columns:minmax(0,1fr) clamp(108px,28vw,170px);gap:14px;background:var(--card);border-radius:18px;padding:14px}
+.ctl{display:flex;flex-direction:column;gap:12px}
+.ctl h3{font-size:18px;margin:4px 0 6px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.grid2 button,.seg button{padding:0 8px}
+.wide{grid-column:1/-1}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button[aria-pressed=true],.tog[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+#stop{width:100%;min-height:84px;background:var(--red);color:#fff;border:0;font:700 32px "Barlow Condensed","Roboto Condensed",sans-serif-condensed,Roboto,sans-serif,Barlow,Roboto,system-ui,sans-serif,sans-serif;letter-spacing:.04em;box-shadow:0 4px 0 #8f161c}
+#stop:active{transform:translateY(3px);box-shadow:0 1px 0 #8f161c}
+#brake{width:100%;min-height:60px;background:var(--ink);color:var(--bg);border:0;font-size:18px}
+#brake.on{background:#f0a400;color:#15171c}
+.thrcol{display:flex;flex-direction:column;align-items:stretch;gap:8px;text-align:center}
+.thrcol .big{font:700 clamp(40px,9vw,60px)/1 "Barlow Condensed","Roboto Condensed",sans-serif-condensed,Roboto,sans-serif,Barlow,Roboto,system-ui,sans-serif,sans-serif}
+.thrcol .big small{font-size:22px}
+.thrcol .cap{font-size:14px;color:var(--mute)}
+#thr{--f:0;position:relative;flex:1;min-height:clamp(340px,58vh,520px);border-radius:16px;background:var(--bg);border:1px solid var(--line);touch-action:none;cursor:ns-resize;user-select:none;-webkit-user-select:none}
+#thr .fill{position:absolute;left:50%;width:22px;margin-left:-11px;bottom:28px;height:calc((100% - 56px) * var(--f));border-radius:11px;background:var(--red)}
+#thr .rail{position:absolute;left:50%;width:22px;margin-left:-11px;top:28px;bottom:28px;border-radius:11px;background:var(--line)}
+#thr .knob{position:absolute;left:8px;right:8px;height:52px;bottom:calc(28px + (100% - 56px) * var(--f));transform:translateY(50%);border-radius:12px;background:var(--ink);box-shadow:0 3px 8px rgba(0,0,0,.35)}
+#thr .knob::before,#thr .knob::after{content:"";position:absolute;left:22%;right:22%;height:3px;border-radius:2px;background:var(--bg);top:19px}
+#thr .knob::after{top:29px}
+#thr .tk{position:absolute;left:6px;font-size:12px;color:var(--mute);transform:translateY(50%)}
+#thr .tk::after{content:"";display:inline-block;width:8px;height:2px;background:var(--mute);vertical-align:middle;margin-left:4px}
+#thr:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.box{background:var(--card);border-radius:14px;padding:16px}
+.side{display:flex;flex-direction:column;gap:14px}
+.soc{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.soc b{font:700 clamp(52px,12vw,72px)/1 "Barlow Condensed","Roboto Condensed",sans-serif-condensed,Roboto,sans-serif,Barlow,Roboto,system-ui,sans-serif,sans-serif;font-variant-numeric:tabular-nums}
+.soc strong{display:block;font-size:15px}.soc small{display:block;font-size:13px;color:var(--mute)}
+#socTop{font:700 clamp(28px,5vw,40px) "Barlow Condensed","Roboto Condensed",sans-serif-condensed,Roboto,sans-serif;margin-left:6px}
+.bstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bstats b{display:block;font:700 clamp(28px,6vw,40px)/1 "Barlow Condensed","Roboto Condensed",sans-serif-condensed,Roboto,sans-serif,Barlow,Roboto,system-ui,sans-serif,sans-serif;font-variant-numeric:tabular-nums}
+.bstats small{font-size:13px;color:var(--mute)}
+.gauge{position:relative;height:22px;border-radius:11px;background:var(--bg);border:1px solid var(--line);overflow:hidden;margin-top:14px}
+#bFill{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--blue);transition:width .4s}
+#bFill.half{background:#f0a400}#bFill.low{background:var(--red)}
+.gauge i{position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--ink);opacity:.5}
+.gl{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:14px;margin:6px 0 10px}
+#bReset{width:100%}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.row2 button.arm{background:#f0a400;color:#15171c;border-color:#f0a400}
+.cal{margin-top:12px}.cal summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.cal input{width:100%;min-height:44px;font-size:16px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}#bReset.arm{background:#f0a400;color:#15171c;border-color:#f0a400}
+.box h3{margin-bottom:10px}
+label.sl{display:block;font-size:14px;color:var(--mute);margin-top:10px}
+label.sl input{width:100%;accent-color:var(--blue);height:32px}
+#log{font:13px/1.5 ui-monospace,Menlo,monospace;height:120px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:0}
+.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+
+/* ---------- app shell ---------- */
+html,body{height:100%}
+body{display:flex;flex-direction:column;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+input,#log{-webkit-user-select:text;user-select:text}
+.appbar{display:flex;align-items:center;gap:6px;background:var(--sky);color:#fff;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px}
+.appbar h1{flex:1;margin:0;font-size:26px}
+.appbar button{min-height:40px;padding:0 11px;border:0;background:#fff;color:#15171c}
+.appbar button.on{background:#e8eef7;color:#15171c;box-shadow:inset 0 0 0 2px #fff}
+#bt{background:#fff}
+body[data-mode=ble] #bt,body[data-mode=lost] #bt{background:#3a414c;color:#fff}
+#demo.on{background:#f2b632}
+#stop2{background:var(--red);color:#fff;font:700 20px "Barlow Condensed","Roboto Condensed",sans-serif-condensed,Roboto,sans-serif;letter-spacing:.04em;padding:0 18px}
+#status{background:var(--sky);color:#d6e2f2;font-size:13px;padding:0 12px 8px;border-bottom:1px solid rgba(255,255,255,.12)}
+body[data-mode=lost] #status{background:#f2b632;color:#15171c;padding-top:6px;font-weight:600}
+main{flex:1;overflow-y:auto;overscroll-behavior:contain}
+.pane{display:none;padding:0;border:0}.pane.on{display:block}
+.pane .wrap{padding-top:14px;padding-bottom:24px}
+.side{display:flex;flex-direction:column;gap:14px}
+
+
+.drivegrid{padding:14px 0 20px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{border:0;border-radius:0;background:none;min-height:56px;color:var(--mute);font-size:16px}
+.tabs button[aria-selected=true]{color:var(--blue);box-shadow:inset 0 3px 0 var(--blue)}
+#installBtn{width:100%;margin-top:12px;background:var(--blue);color:#fff;border:0}
+#wakeT{width:100%}
+.sb{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sb #stop,.sb #brake{min-height:84px;width:100%}
+.sb #stop{font-size:26px}.sb #brake{font-size:17px}
+/* notices sit in the ground strip under the rails, so nothing moves when one appears */
+.scene{height:196px}
+.scene .alerts{position:absolute;left:0;right:0;bottom:0;height:calc(22% - 2px);display:flex;flex-wrap:nowrap;align-items:center;gap:6px;padding:0 10px;background:none;overflow-x:auto;scrollbar-width:none;z-index:3}
+.scene .alerts span{flex:none;padding:4px 10px;font-size:13px;white-space:nowrap}
+#loco{width:min(300px,44vw)}
+label.ck{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;min-height:44px;padding:6px 0;border-top:1px solid var(--line)}
+label.ck input{width:20px;height:20px;accent-color:var(--blue);transform:translateY(3px)}
+label.ck small{flex-basis:100%;padding-left:30px;color:var(--mute);font-size:13px}
+.brow{display:grid;grid-template-columns:minmax(0,1fr) 104px 44px;gap:6px;margin-bottom:10px;padding:8px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.brow select[aria-label='Board output']{grid-column:1/-1;grid-row:2}
+.brow input,.brow select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 8px;font-size:15px}
+.brow .del{padding:0}
+#defBtn.arm{background:#f0a400;color:#15171c;border-color:#f0a400}
+/* the Drive screen fits the phone: the scene and controls take what they need, the throttle fills the rest */
+#p-drive.on{display:flex;flex-direction:column;height:100%}
+#p-drive .scene{flex:none;height:clamp(118px,21vh,180px)}
+#p-drive .wrap{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;padding:10px 10px}
+#p-drive .drivegrid{flex:1;min-height:0;display:flex;padding:0}
+#p-drive .cab{flex:1;min-height:0;padding:10px;gap:10px;grid-template-columns:minmax(0,1fr) clamp(92px,26vw,150px)}
+#p-drive .ctl{gap:7px;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#p-drive .ctl h3{font-size:15px;margin:2px 0 4px}
+#p-drive .ctl button{min-height:40px;font-size:15px;line-height:1.15}
+#p-drive .grid2{gap:6px}
+#p-drive .sb #stop,#p-drive .sb #brake{min-height:62px}
+#p-drive .sb #stop{font-size:26px}
+#p-drive .thrcol{min-height:0;gap:4px}
+#p-drive .thrcol .big{font-size:34px}
+#p-drive #thr{min-height:0;flex:1}
+@media (max-height:820px){
+  #p-drive .scene{height:clamp(110px,18vh,150px)}
+  #p-drive .ctl{gap:5px}
+  #p-drive .ctl h3{font-size:14px;margin:0 0 3px}
+  #p-drive .ctl button{min-height:36px;font-size:14px}
+  #p-drive .sb #stop,#p-drive .sb #brake{min-height:54px}
+  #p-drive .wrap{padding:8px}
+  #p-drive .cab{padding:8px}
+}
+.temps{grid-template-columns:repeat(2,minmax(0,1fr))}
+.temps small{display:block}.temps .lim{font-size:12px}
+.temps b.hot{color:var(--red)}
+.trow{display:grid;gap:4px;padding:8px 0;border-top:1px solid var(--line)}
+.trow input[type=text]{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;font-size:16px}
+.tset{padding:4px 0 10px 30px;display:grid;gap:2px}
+.tset input[type=text]{display:block;width:100%;min-height:44px;margin-top:4px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;font-size:16px}
+label.ck2{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}
+label.ck2 input{width:20px;height:20px;accent-color:var(--blue)}
+
+</style>
+</head>
+<body>
+<header class="appbar">
+  <h1>araTrain</h1>
+  <button id="stop2" hidden>STOP</button>
+  <button id="demo" class="on">Demo</button>
+  <button id="bt">Connect</button>
+</header>
+<div id="status" role="status">Demo mode: the train is simulated.</div>
+<main id="main">
+<section class="pane on" id="p-drive" aria-label="Drive">
+  <div class="scene" id="scene">
+    <span class="sample" id="sceneNote">Simulated locomotive</span>
+    <div class="ro"><span id="ro">0</span><small id="roUnit">mph · motor 0%</small></div>
+    <div class="bat"><b id="vb">25.4</b> V <b id="socTop"></b></div>
+    <svg id="loco" viewBox="0 -12 300 162" role="img" aria-label="Locomotive">
+      <defs><radialGradient id="glow"><stop offset="0" stop-color="#ffd65a" stop-opacity=".9"/><stop offset="1" stop-color="#ffd65a" stop-opacity="0"/></radialGradient></defs>
+      <ellipse id="beamF" cx="292" cy="60" rx="46" ry="20" fill="url(#glow)" opacity="0"/>
+      <ellipse id="beamR" cx="8" cy="84" rx="36" ry="16" fill="url(#glow)" opacity="0"/>
+      <!-- wheels, mostly behind the frame -->
+      <g id="wheels" fill="#8f959c"><circle cx="96" cy="131" r="17"/><circle cx="206" cy="131" r="17"/></g>
+      <!-- frame, couplers, fuel tank, axle boxes -->
+      <rect x="26" y="96" width="248" height="40" rx="2" fill="#1b1e24"/>
+      <path d="M60 96v40M240 96v40M26 116h34M240 116h34" stroke="#3a3f47" stroke-width="1.5"/>
+      <rect x="8" y="103" width="18" height="12" rx="2" fill="#1b1e24"/><rect x="4" y="105" width="6" height="8" rx="1" fill="#30353d"/>
+      <rect x="274" y="103" width="18" height="12" rx="2" fill="#1b1e24"/><rect x="290" y="105" width="6" height="8" rx="1" fill="#30353d"/>
+      <rect x="84" y="114" width="24" height="22" rx="2" fill="#30353d"/><circle cx="96" cy="125" r="7" fill="#8f959c"/>
+      <rect x="194" y="114" width="24" height="22" rx="2" fill="#30353d"/><circle cx="206" cy="125" r="7" fill="#8f959c"/>
+      <rect x="104" y="99" width="94" height="11" rx="5.5" fill="#3a3f47"/>
+      <path d="M284 78v58" stroke="#3a3f47" stroke-width="2.5" stroke-linecap="round"/>
+      <!-- cab -->
+      <rect x="28" y="4" width="104" height="92" fill="#d7262e"/>
+      <rect x="23" y="-3" width="114" height="9" rx="2" fill="#a41c22"/>
+      <rect id="aux" x="60" y="-8" width="16" height="6" rx="3" fill="#555"/>
+      <rect x="34" y="11" width="38" height="84" rx="2" fill="none" stroke="#a41c22" stroke-width="1.5"/>
+      <rect x="40" y="17" width="26" height="40" rx="5" fill="#2a3340" stroke="#111317" stroke-width="2.5"/>
+      <rect id="cab" x="78" y="14" width="48" height="46" rx="2" fill="#2a3340"/>
+      <path d="M78 14h48v46h-48zM102 14v46" stroke="#111317" stroke-width="2.5" fill="none"/>
+      <!-- hood, with the sand dome and exhaust stack on top -->
+      <path d="M132 42h126a10 10 0 0 1 10 10v44h-136z" fill="#d7262e"/>
+      <path d="M170 44v52M206 44v52M242 44v52" stroke="#a41c22" stroke-width="1.5"/>
+      <path d="M176 48h4v5h-4zM212 48h4v5h-4zM176 84h4v5h-4zM212 84h4v5h-4zM160 48h4v5h-4zM160 84h4v5h-4z" fill="#1b1e24"/>
+      <path d="M178 42v-6a12 12 0 0 1 24 0v6z" fill="#d7262e"/><rect x="175" y="40" width="30" height="3" rx="1.5" fill="#b81f26"/>
+      <rect x="228" y="12" width="11" height="30" rx="2" fill="#d7262e"/><rect x="226" y="39" width="15" height="4" rx="1.5" fill="#b81f26"/>
+      <rect x="227" y="11" width="13" height="4" rx="1.5" fill="#b81f26"/>
+      <circle cx="263" cy="60" r="6" fill="#a41c22"/><circle id="hlF" cx="263" cy="60" r="3.6" fill="#555"/>
+      <path d="M140 56h106M140 56v36M192 56v36M246 56v36" stroke="#1b1e24" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <circle cx="30" cy="84" r="5" fill="#a41c22"/><circle id="hlR" cx="30" cy="84" r="3" fill="#555"/>
+    </svg>
+    <div id="alerts" class="alerts" role="status" aria-live="polite"></div>
+  </div>
+  
+  <div class="wrap"><div class="drivegrid">
+      <div class="cab">
+        <div class="ctl">
+          <div class="sb"><button id="stop">STOP</button><button id="brake" aria-pressed="false">Brake off</button></div>
+          <div class="seg" role="group" aria-label="Direction">
+            <button id="fwd" aria-pressed="true">Forward</button>
+            <button id="rev" aria-pressed="false">Reverse</button>
+          </div>
+          <div>
+            <h3>Lights and outputs</h3>
+            <div class="grid2" id="outBtns"></div>
+            <div class="grid2" style="margin-top:6px">
+              <button class="tog" id="dimBtn" aria-pressed="false">Dim</button>
+              <button class="tog" id="auto" aria-pressed="true">Follow direction</button>
+            </div>
+          </div>
+          <div id="soundSec">
+            <h3>Sound</h3>
+            <div class="grid2">
+              <button class="tog" id="eng" aria-pressed="false">Engine</button>
+              <button data-s="2">Horn</button>
+              <button class="tog" id="bellBtn" aria-pressed="false">Bell</button>
+              <button data-s="4">Coupler</button>
+            </div>
+          </div>
+        </div>
+        <div class="thrcol">
+          <div class="big"><span id="tv">0</span><small>%</small></div>
+          <div id="thr" role="slider" tabindex="0" aria-label="Throttle" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span class="tk" style="bottom:calc(28px + (100% - 56px) * 1)">100</span>
+            <span class="tk" style="bottom:calc(28px + (100% - 56px) * .75)">75</span>
+            <span class="tk" style="bottom:calc(28px + (100% - 56px) * .5)">50</span>
+            <span class="tk" style="bottom:calc(28px + (100% - 56px) * .25)">25</span>
+            <span class="tk" style="bottom:28px">0</span>
+            <div class="rail"></div><div class="fill"></div><div class="knob"></div>
+          </div>
+          <div class="cap">Throttle</div>
+        </div>
+      </div>
+  </div></div>
+</section>
+<section class="pane" id="p-gauges" aria-label="Gauges">
+  <div class="wrap side">
+      <div class="box">
+        <h3>Speed and distance</h3>
+        <div class="soc"><b id="gSpd">0.0</b><span><strong id="gUnit">mph</strong><small>measured at the axle</small></span></div>
+        <div class="bstats">
+          <div><b id="gTrip">0.00</b><small id="gTripL">trip, miles</small></div>
+          <div><b id="gTot">0</b><small id="gTotL">total, miles</small></div>
+          <div><b id="gMotor">0</b><small>motor output %</small></div>
+        </div>
+        <div class="row2">
+          <button id="gUnits">Show km/h</button>
+          <button id="gTripReset">Reset trip</button>
+        </div>
+        <details class="cal">
+          <summary>Calibrate wheel size</summary>
+          <p class="hint">Mark a measured distance along the track, at least 100 ft (30 m). Start, push or drive the loco exactly that far, then Finish. The controller works out the true wheel size from the pulses it counted.</p>
+          <label class="sl">Distance to roll <span id="calUnitL">(feet)</span><input id="calDist" type="number" min="10" max="2000" step="1" value="100" inputmode="decimal"></label>
+          <div class="row2"><button id="calStart">Start</button><button id="calFinish" disabled>Finish</button></div>
+          <p class="hint" id="calMsg">Current wheel calibration: 1.0000</p>
+        </details>
+      </div>
+      <div class="box">
+        <h3>Battery</h3>
+        <div class="soc"><b id="bSoc">--</b><span><strong>state of charge</strong><small id="bSrc"></small></span></div>
+        <div class="bstats">
+          <div><b id="bV">--</b><small>volts</small></div>
+          <div><b id="bA">--</b><small>amps</small></div>
+          <div><b id="bW">--</b><small>watts</small></div>
+        </div>
+        <div class="gauge" role="img" id="gauge" aria-label="Battery remaining"><div id="bFill"></div><i title="Half used"></i></div>
+        <p class="gl"><span id="bAh">-- Ah used of 70 Ah</span><span id="bPct">half-way mark at 50%</span></p>
+        <button id="bReset">Reset after charging</button>
+        <p class="hint">State of charge counts the amp-hours used, adding extra for heavy loads because lead-acid batteries give less capacity when drained fast. If the loco has been off for 8 hours or more, the controller checks the count against the resting voltage when your phone connects. Amps read negative while braking puts energy back. AGM batteries last longest if recharged before 50%, so the app warns there. The demo starts part-used as an example.</p>
+      </div>
+      <div class="box" id="tempBox">
+        <h3>Temperatures</h3>
+        <div class="bstats temps">
+          <div id="tc1"><b id="tv1">--</b><small id="tn1">Motor</small><small class="lim" id="tl1"></small></div>
+          <div id="tc2"><b id="tv2">--</b><small id="tn2">Battery</small><small class="lim" id="tl2"></small></div>
+        </div>
+        <p class="hint" id="tHint">Labels, alert levels and the speed cap are set in Settings › Board build.</p>
+      </div>
+  </div>
+</section>
+<section class="pane" id="p-settings" aria-label="Settings">
+  <div class="wrap side">
+      <div class="box">
+        <h3>Board build</h3>
+        <p class="hint" style="margin-top:0">Tick what's fitted on your main board. Lamp drivers 1 and 2 (front and rear) are always fitted. Outputs that aren't ticked are hidden from the Drive screen.</p>
+        <label class="ck"><input type="checkbox" data-b="ldd3"> Lamp driver 3 <small>LDD-350L, Aux 1 output (J12)</small></label>
+        <label class="ck"><input type="checkbox" data-b="ldd4"> Lamp driver 4 <small>LDD-350L, Aux 2 output on the sound board (J2); needs the sound board</small></label>
+        <label class="ck"><input type="checkbox" data-b="relay"> Relay <small>G5V-2, relay output (J15)</small></label>
+        <label class="ck"><input type="checkbox" data-b="sound"> Sound board <small>second Nano ESP32, DAC and amplifier</small></label>
+        <label class="ck"><input type="checkbox" data-b="temp1"> Temperature probe 1 <small>optional · DS18B20 on TEMP 1 (J7)</small></label>
+        <div class="tset" id="tRow1">
+          <label class="sl">Label<input type="text" id="tName1" maxlength="12" value="Motor"></label>
+          <label class="sl">Alert at <span id="tLimV1">90</span><input id="tLim1" type="range" min="20" max="120" step="5" value="90"></label>
+          <label class="ck2"><input type="checkbox" id="tCap1" checked> Also cap the speed at 50% while it's hot</label>
+        </div>
+        <label class="ck"><input type="checkbox" data-b="temp2"> Temperature probe 2 <small>optional · DS18B20 on TEMP 2 (J9)</small></label>
+        <div class="tset" id="tRow2">
+          <label class="sl">Label<input type="text" id="tName2" maxlength="12" value="Battery"></label>
+          <label class="sl">Alert at <span id="tLimV2">50</span><input id="tLim2" type="range" min="20" max="120" step="5" value="50"></label>
+          <label class="ck2"><input type="checkbox" id="tCap2" checked> Also cap the speed at 50% while it's hot</label>
+        </div>
+      </div>
+      <div class="box">
+        <h3>Drive screen buttons</h3>
+        <p class="hint" style="margin-top:0">Each button switches one output on the board. Toggle buttons stay on until tapped again; hold buttons are on only while you press them.</p>
+        <div id="btnRows"></div>
+        <div class="row2"><button id="addBtn">Add a button</button><button id="defBtn">Reset buttons</button></div>
+      </div>
+      <div class="box">
+        <h3>Settings</h3>
+        <label class="sl" id="volRow">Volume <span id="vv">20</span>/30<input id="vol" type="range" min="0" max="30" value="20"></label>
+        <label class="sl">Speed limit <span id="yv">60</span>% (start low with passengers)<input id="ymax" type="range" min="10" max="100" step="5" value="60"></label>
+        <label class="sl">Lamp brightness <span id="pv">100</span>%<input id="pbr" type="range" min="5" max="100" step="5" value="100"></label>
+        <label class="sl">Dimmed brightness <span id="uv">25</span>%<input id="udim" type="range" min="5" max="100" step="5" value="25"></label>
+        <label class="sl">Momentum <span id="mv">3</span>/10 (0 is quick, 10 is a heavy train)<input id="mom" type="range" min="0" max="10" value="3"></label>
+        <p class="hint">Drag the throttle handle up or down. Tapping the track doesn't make it jump, so a stray touch can't send the train off at speed. The brake stays on until you tap it again, and the throttle has no effect while it's on. With "Follow direction" on, the headlight switch lights the front lamp going forward and the rear lamp in reverse. Tapping Rear switches to manual control of each lamp. Aux 1 and Aux 2 are two more lamp circuits you can use for anything, such as a cab light or marker lamps. They're always manual. Leave them unwired if you don't need them. Relay switches the carrier board's relay (up to 2 A at 30 V DC), for a horn, a fan, a smoke unit or anything else. It stays as it is if the phone disconnects, and is off at power-up.</p>
+        <h3 style="margin-top:14px">Sent to the train</h3>
+        <pre id="log" aria-live="off"></pre>
+      </div>
+      <div class="box">
+        <h3>App</h3>
+        <button class="tog wide" id="wakeT" aria-pressed="true">Keep screen on while connected</button>
+        <p class="hint" id="wakeMsg">Stops the phone going to sleep mid-run. Closing or leaving the app still stops the train: the controller needs the app's keep-alive every half second.</p>
+        <button id="installBtn" hidden>Install araTrain on this phone</button>
+        <p class="hint" id="installMsg"></p>
+        <p class="hint">araTrain app v1.4.3 · works offline once installed · open source (MIT)</p>
+      </div>
+  </div>
+</section>
+</main>
+<nav class="tabs" aria-label="Screens">
+  <button data-pane="p-drive" aria-selected="true">Drive</button>
+  <button data-pane="p-gauges" aria-selected="false">Gauges</button>
+  <button data-pane="p-settings" aria-selected="false">Settings</button>
+</nav>
+<script>
+{
+const $=id=>document.getElementById(id);
+const SVC='6e7a0001-5c2b-4f1a-9d3e-0b7a1c2d3e4f',CMD='6e7a0002-5c2b-4f1a-9d3e-0b7a1c2d3e4f',STAT='6e7a0003-5c2b-4f1a-9d3e-0b7a1c2d3e4f';
+const st={mode:'demo',bell:false,thr:0,dir:1,mom:3,ymax:60,brake:false,stopping:false,lights:[true,false,false,false],relays:[false],relayAt:0,dim:false,bright:100,dimPct:25,auto:true,eng:false,vol:20,cur:0,amps:0,watts:0,ah:12.5,cap:70,soc:null,rested:false,vb:25.4,w:0,ips:0,trip:1250,odo:48200,cal:1,mag:8,calOn:false,calBad:false,calPulses:0,km:false};
+try{st.km=localStorage.getItem('otc-units')==='km'}catch(e){}
+let ac=null,engOsc=null,engGain=null,bellTimer=null,tTimer=null,dev=null,cmdCh=null,queue=Promise.resolve();
+
+
+/* ---------- sending ---------- */
+let lastAlerts=null;
+function log(s){const l=$('log');l.textContent=(l.textContent+s+'\n').split('\n').slice(-40).join('\n');l.scrollTop=l.scrollHeight}
+function send(s,quiet){
+  if(!quiet)log(s);
+  if(st.mode!=='ble'||!cmdCh)return Promise.resolve();
+  const data=new TextEncoder().encode(s);
+  queue=queue.then(()=>(cmdCh.writeValueWithoutResponse?cmdCh.writeValueWithoutResponse(data):cmdCh.writeValue(data))).catch(e=>log('! '+e.message));
+  return queue;
+}
+function sendThrottle(){if(tTimer)return;tTimer=setTimeout(()=>{tTimer=null;send('T'+st.dir*st.thr)},100)}
+
+/* ---------- controls ---------- */
+const thr=$('thr');
+function setThr(v,user){
+  v=Math.max(0,Math.min(100,Math.round(v)));
+  if(user&&v===st.thr)return;
+  st.thr=v;thr.style.setProperty('--f',v/100);thr.setAttribute('aria-valuenow',v);$('tv').textContent=v;
+  if(user){st.stopping=false;sendThrottle();updEngine()}
+}
+/* relative drag: the handle moves by how far you drag, never jumps to where you touch */
+let drag=null;
+thr.addEventListener('pointerdown',e=>{e.preventDefault();try{thr.setPointerCapture(e.pointerId)}catch(_){}thr.focus({preventScroll:true});const h=thr.getBoundingClientRect().height-56;drag={y:e.clientY,v:st.thr,h:Math.max(h,1)}});
+thr.addEventListener('pointermove',e=>{if(drag)setThr(drag.v+(drag.y-e.clientY)/drag.h*100,true)});
+['pointerup','pointercancel','lostpointercapture'].forEach(ev=>thr.addEventListener(ev,()=>{drag=null}));
+thr.addEventListener('keydown',e=>{const k={ArrowUp:5,ArrowRight:5,ArrowDown:-5,ArrowLeft:-5,PageUp:10,PageDown:-10}[e.key];
+  if(k){e.preventDefault();setThr(st.thr+k,true)}else if(e.key==='Home'){e.preventDefault();setThr(0,true)}else if(e.key==='End'){e.preventDefault();setThr(100,true)}});
+function setDir(d){st.dir=d;$('fwd').setAttribute('aria-pressed',d>0);$('rev').setAttribute('aria-pressed',d<0);sendThrottle();draw()}
+$('fwd').addEventListener('click',()=>setDir(1));
+$('rev').addEventListener('click',()=>setDir(-1));
+$('stop').addEventListener('click',()=>{drag=null;setThr(0,false);st.stopping=true;send('X');draw()});
+const brk=$('brake');
+/* brake is a toggle: tap for on, tap again for off. While it's on the throttle has no effect. */
+function setBrake(on,quiet){st.brake=on;brk.classList.toggle('on',on);brk.setAttribute('aria-pressed',on);brk.textContent=on?'Brake on':'Brake off';if(!quiet)send('B'+(on?1:0))}
+brk.addEventListener('click',()=>setBrake(!st.brake));
+$('ymax').addEventListener('input',()=>{st.ymax=+$('ymax').value;$('yv').textContent=st.ymax});
+$('ymax').addEventListener('change',()=>send('Y'+st.ymax));
+/* Rear always responds: with Follow direction on it shows "auto"; tapping it switches to manual and turns the rear lamp on */
+function syncRear(){syncOutputs()}
+function setAuto(on){st.auto=on;$('auto').setAttribute('aria-pressed',on);send('A'+(on?1:0));syncRear()}
+document.querySelectorAll('.tog[data-l]').forEach(b=>b.addEventListener('click',()=>{const i=+b.dataset.l;
+  if(i===1&&st.auto){setAuto(false);st.lights[1]=true}else st.lights[i]=!st.lights[i];
+  b.setAttribute('aria-pressed',st.lights[i]);send('L'+i+(st.lights[i]?1:0));if(i===1)syncRear();draw()}));
+$('auto').addEventListener('click',()=>{setAuto(!st.auto);draw()});
+/* relays: the board reports their state, so the buttons match it after a reconnect */
+function syncRelays(){syncOutputs()}
+document.querySelectorAll('.tog[data-r]').forEach(b=>b.addEventListener('click',()=>{const i=+b.dataset.r;
+  st.relays[i]=!st.relays[i];st.relayAt=Date.now();syncRelays();send('J'+(i+1)+(st.relays[i]?1:0))}));
+$('dimBtn').addEventListener('click',()=>{st.dim=!st.dim;$('dimBtn').setAttribute('aria-pressed',st.dim);send('D'+(st.dim?1:0));draw()});
+$('pbr').addEventListener('input',e=>{st.bright=+e.target.value;$('pv').textContent=st.bright;draw()});
+$('pbr').addEventListener('change',()=>send('P'+st.bright));
+$('udim').addEventListener('input',e=>{st.dimPct=+e.target.value;$('uv').textContent=st.dimPct;draw()});
+$('udim').addEventListener('change',()=>send('U'+st.dimPct));
+$('mom').addEventListener('input',()=>{st.mom=+$('mom').value;$('mv').textContent=st.mom});
+$('mom').addEventListener('change',()=>send('M'+st.mom));
+$('vol').addEventListener('input',()=>{st.vol=+$('vol').value;$('vv').textContent=st.vol;if(engGain)updEngine()});
+$('vol').addEventListener('change',()=>send('V'+st.vol));
+$('eng').addEventListener('click',()=>{st.eng=!st.eng;$('eng').setAttribute('aria-pressed',st.eng);send('E'+(st.eng?1:0));demoEngine()});
+document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{send('S'+b.dataset.s);demoFx(+b.dataset.s)}));
+$('bellBtn').addEventListener('click',()=>{st.bell=!st.bell;$('bellBtn').setAttribute('aria-pressed',st.bell);send('G'+(st.bell?1:0));clearInterval(bellTimer);if(st.bell){demoFx(3);bellTimer=setInterval(()=>demoFx(3),900)}});
+
+/* ---------- demo sounds (Web Audio, only in demo mode) ---------- */
+function actx(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac}catch(e){return null}}
+function vol(){return st.vol/30}
+function demoFx(n){
+  if(st.mode!=='demo')return;const a=actx();if(!a)return;const t=a.currentTime,g=a.createGain();g.connect(a.destination);
+  if(n===2){const f=a.createBiquadFilter();f.type='lowpass';f.frequency.value=1400;f.connect(g);[311,370,466].forEach(fr=>{const o=a.createOscillator();o.type='sawtooth';o.frequency.value=fr;o.connect(f);o.start(t);o.stop(t+.9)});g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.12*vol(),t+.05);g.gain.setValueAtTime(.12*vol(),t+.75);g.gain.linearRampToValueAtTime(0,t+.9)}
+  else if(n===3){for(let k=0;k<1;k++){const o=a.createOscillator(),gg=a.createGain();o.frequency.value=880;o.connect(gg);gg.connect(a.destination);const s=t+k*.45;gg.gain.setValueAtTime(.25*vol(),s);gg.gain.exponentialRampToValueAtTime(.001,s+.4);o.start(s);o.stop(s+.42)}}
+  else{const b=a.createBuffer(1,a.sampleRate*.25,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(a.sampleRate*.03));const s=a.createBufferSource();s.buffer=b;s.connect(g);g.gain.value=.5*vol();s.start(t)}
+}
+function demoEngine(){
+  if(st.mode!=='demo'||!st.eng){if(engOsc){engOsc.stop();engOsc=null;engGain=null}return}
+  const a=actx();if(!a||engOsc)return;const f=a.createBiquadFilter();f.type='lowpass';f.frequency.value=300;engGain=a.createGain();engOsc=a.createOscillator();engOsc.type='sawtooth';engOsc.connect(f);f.connect(engGain);engGain.connect(a.destination);engOsc.start();updEngine();
+}
+function updEngine(){if(engOsc&&ac){engOsc.frequency.setTargetAtTime(38+Math.abs(st.cur)*.9,ac.currentTime,.3);engGain.gain.setTargetAtTime(.06*vol(),ac.currentTime,.2)}}
+
+/* ---------- scene ---------- */
+let tie=0,last=performance.now(),prevCur=0;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function draw(){
+  const s=st.cur,dirNow=s!==0?Math.sign(s):st.dir;
+  const mph=st.ips*0.0568182,spd=st.km?mph*1.609344:mph,u=st.km?'km/h':'mph';
+  $('ro').textContent=spd.toFixed(spd<10?1:0);$('roUnit').textContent=u+' · motor '+Math.round(Math.abs(s))+'%';
+  $('gSpd').textContent=spd.toFixed(1);$('gUnit').textContent=u;$('gMotor').textContent=Math.round(Math.abs(s));
+  const dk=st.km?1000:1609.344;$('gTrip').textContent=(st.trip/dk).toFixed(2);$('gTot').textContent=(st.odo/dk).toFixed(st.odo/dk<100?1:0);
+  $('gTripL').textContent='trip, '+(st.km?'km':'miles');$('gTotL').textContent='total, '+(st.km?'km':'miles');
+  $('gUnits').textContent=st.km?'Show mph':'Show km/h';$('calUnitL').textContent=st.km?'(metres)':'(feet)';
+  const has=v=>v!==null&&v!==undefined&&!Number.isNaN(v);
+  $('vb').textContent=has(st.vb)?st.vb.toFixed(1):'--';
+  $('bV').textContent=has(st.vb)?st.vb.toFixed(1):'--';
+  $('bA').textContent=has(st.amps)?st.amps.toFixed(1):'--';
+  $('bW').textContent=has(st.watts)?Math.round(st.watts):'--';
+  const soc=has(st.soc)?st.soc:(has(st.ah)?Math.max(0,Math.min(100,100-st.ah/st.cap*100)):null);
+  if(has(soc)){const f=$('bFill'),p=Math.round(soc);
+    f.style.width=soc+'%';f.classList.toggle('half',soc<=50&&soc>20);f.classList.toggle('low',soc<=20);
+    $('bSoc').textContent=p+'%';$('socTop').textContent=p+'%';
+    $('bSrc').textContent=st.rested?'checked against resting voltage':'counted from amp-hours used';
+    $('bAh').textContent=(has(st.ah)?st.ah.toFixed(1):'--')+' Ah used of '+st.cap+' Ah';$('gauge').setAttribute('aria-label','State of charge '+p+'%')}
+  else{$('bFill').style.width='0';$('bSoc').textContent='--';$('socTop').textContent='';$('bSrc').textContent='no battery monitor';$('bAh').textContent='-- Ah used of '+st.cap+' Ah'}
+  const w=[];if(st.w&2)w.push(['red','E-stop open: traction power off']);if(st.w&8)w.push(['red','Stopping']);if(st.w&1)w.push(['red','Low battery: speed limited']);if(st.brake)w.push(['amb','Brake on']);if(st.w&32)w.push(['amb','Battery at 50% or less: recharge soon']);if((st.w&4)&&build.sound)w.push(['info','No sound module']);tempAlerts(w);if(st.w&16)w.push(['info','No battery monitor']);
+  const wk=w.map(x=>x.join(':')).join('|');
+  if(wk!==lastAlerts){lastAlerts=wk;const box=$('alerts');box.replaceChildren(...w.map(([c,t])=>{const e=document.createElement('span');e.className='al-'+c;e.textContent=t;return e}))}
+  $('loco').classList.toggle('rev',false);
+  let f=st.lights[0],r=st.lights[1];
+  if(st.auto){f=st.lights[0]&&dirNow>0;r=st.lights[0]&&dirNow<0}
+  const lv=(st.dim?st.dimPct:st.bright)/100;
+  $('hlF').setAttribute('fill',f?'#ffd65a':'#555');$('beamF').setAttribute('opacity',f?lv:0);
+  $('hlR').setAttribute('fill',r?'#ff4a4a':'#555');$('beamR').setAttribute('opacity',r?.5*lv:0);
+  $('cab').setAttribute('fill',st.lights[2]?'rgb(255,226,150)':'#2a3340');$('aux').setAttribute('fill',st.lights[3]?'#f2f2ee':'#555');
+}
+function frame(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  if(st.mode==='demo'){
+    let target=st.dir*st.thr*st.ymax/100;if(st.brake||st.stopping)target=0;
+    const slowing=Math.abs(target)<Math.abs(st.cur)||target*st.cur<0;
+    let secs=Math.max(1,st.mom*1.5);if(slowing)secs=st.stopping?2:st.brake?3:secs;
+    const step=100*dt/secs;
+    st.cur+=Math.max(-step,Math.min(step,target-st.cur));if(Math.abs(st.cur)<.5&&target===0)st.cur=0;
+    const accel=Math.abs(st.cur)>prevCur?(Math.abs(st.cur)-prevCur)/dt*.08:0;prevCur=Math.abs(st.cur);
+    st.amps=.5+Math.abs(st.cur)*.16+accel-(slowing&&st.cur!==0?3:0);
+    const pk=st.amps>st.cap/20?Math.pow(st.amps/(st.cap/20),.1):1;
+    st.ah=Math.max(0,st.ah+(st.amps>0?st.amps*pk:st.amps*.9)*dt/3600);st.soc=Math.max(0,Math.min(100,100-st.ah/st.cap*100));
+    st.ips=Math.abs(st.cur)*1.76;const dm=st.ips*0.0254*dt;st.trip+=dm;st.odo+=dm;if(st.calOn)st.calPulses+=st.ips*dt/(Math.PI*5/8);
+    st.vb=25.4-st.ah*.02-st.amps*.05;st.watts=st.vb*st.amps;
+    st.w=(st.stopping&&st.cur!==0?8:0)|(st.vb<23?1:0)|(st.soc<=50?32:0);
+    updEngine();
+  }
+  if(!reduce){tie-=st.cur*dt*6;$('scene').style.setProperty('--tie',tie.toFixed(1)+'px')}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- Bluetooth connection ---------- */
+function setStatus(t){$('status').textContent=t}
+function setMode(m){
+  st.mode=m;$('demo').classList.toggle('on',m==='demo');$('bt').classList.toggle('on',m==='ble');
+  $('bt').textContent=m==='ble'?'Disconnect':m==='lost'?'Stop':'Connect';
+  $('sceneNote').textContent=m==='demo'?'Simulated locomotive':m==='lost'?'Connection lost: reconnecting…':'Live from '+(dev&&dev.name||'locomotive');
+  if(m==='ble'&&engOsc){engOsc.stop();engOsc=null;engGain=null}
+  if(m==='ble'){clearInterval(bellTimer)}
+  demoEngine();afterMode(m);
+}
+$('demo').addEventListener('click',()=>{st.w=0;st.vb=25.4;st.ah=12.5;st.cap=70;st.soc=null;st.rested=false;userClosed=true;clearTimeout(retryTimer);if(dev&&dev.gatt.connected)dev.gatt.disconnect();setMode('demo');setStatus('Demo mode: the train below is simulated.')});
+/* status packets from the main board */
+function onStatus(e){const d=e.target.value;
+      if(d.byteLength>=13&&d.getUint8(0)===2){st.odo=d.getUint32(1,true);st.trip=d.getUint32(5,true);st.cal=d.getUint16(9,true)/10000;st.mag=d.getUint8(11)||8;const f=d.getUint8(12);const was=st.calOn;st.calOn=!!(f&1);st.calBad=!!(f&2);if(was&&!st.calOn)calDone();return}
+      if(d.byteLength>=8&&d.getUint8(0)===3){onTemp(d);return}if(d.byteLength<13||d.getUint8(0)!==1)return;
+      st.cur=d.getInt8(1);const w=d.getUint8(3);st.w=w;
+      const cv=d.getUint16(4,true),da=d.getInt16(6,true),wt=d.getInt16(8,true),ah=d.getUint16(10,true);
+      st.vb=cv===0xFFFF?null:cv/100;st.amps=da===0x7FFF?null:da/10;st.watts=wt===0x7FFF?null:wt;st.ah=ah===0xFFFF?null:ah/100;st.cap=d.getUint8(12)||70;
+      if(d.byteLength>=15){const s=d.getUint8(13);st.soc=s===0xFF?null:s;const f14=d.getUint8(14);st.rested=!!(f14&1);
+        if(Date.now()-st.relayAt>800){const r=!!(f14&2);if(r!==st.relays[0]){st.relays[0]=r;syncRelays()}}}else{st.soc=null;st.rested=false}
+      st.ips=d.byteLength>=17?d.getUint16(15,true)/25.4:0;
+      if((w&2)&&st.thr)setThr(0,false)}
+let userClosed=false,retry=0,retryTimer=null;
+async function attach(){
+  setStatus('Connecting to '+dev.name+'…');
+  const srv=await dev.gatt.connect(),svc=await srv.getPrimaryService(SVC);
+  cmdCh=await svc.getCharacteristic(CMD);
+  const sc=await svc.getCharacteristic(STAT);
+  sc.addEventListener('characteristicvaluechanged',onStatus);
+  await sc.startNotifications();
+  retry=0;setMode('ble');setStatus('Connected to '+dev.name+'.');
+  send('Z'+Math.floor(Date.now()/1000));
+  ['Y'+st.ymax,'M'+st.mom,'V'+st.vol,'B'+(st.brake?1:0),'A'+(st.auto?1:0),...st.lights.map((v,i)=>'L'+i+(v?1:0)),'P'+st.bright,'U'+st.dimPct,'D'+(st.dim?1:0),'E'+(st.eng?1:0),'G'+(st.bell?1:0),'T'+st.dir*st.thr].forEach(c=>send(c));
+}
+/* after a dropout the throttle is put back to zero, so a reconnect can never set the train off again */
+function onDisconnect(){
+  cmdCh=null;drag=null;setThr(0,false);
+  if(userClosed){userClosed=false;setMode('demo');setStatus('Disconnected.');return}
+  buzz([200,100,200]);setMode('lost');tryReconnect();
+}
+function tryReconnect(){
+  const waits=[500,1000,2000,3000,5000,5000,8000,8000];
+  if(retry>=waits.length){retry=0;setMode('demo');setStatus('Lost the locomotive. Tap Connect to try again.');return}
+  const wait=waits[retry++];
+  setStatus('Connection lost: the train stops on its own. Reconnecting, try '+retry+' of '+waits.length+'…');
+  retryTimer=setTimeout(async()=>{if(st.mode!=='lost')return;try{await attach()}catch(e){tryReconnect()}},wait);
+}
+$('bt').addEventListener('click',async()=>{
+  if((st.mode==='ble'||st.mode==='lost')&&dev){userClosed=true;clearTimeout(retryTimer);
+    if(dev.gatt.connected)dev.gatt.disconnect();else{userClosed=false;setMode('demo');setStatus('Disconnected.')}return}
+  if(!navigator.bluetooth){setStatus('Bluetooth needs Chrome on Android (or a computer). Demo mode works everywhere.');return}
+  try{
+    setStatus('Choose your locomotive…');
+    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'araTrain'},{services:[SVC]}],optionalServices:[SVC]});
+    if(dev!==d){dev=d;dev.addEventListener('gattserverdisconnected',onDisconnect)}
+    await attach();
+  }catch(e){setStatus(e.name==='NotFoundError'?'No locomotive chosen.':'Could not connect: '+e.message);if(st.mode!=='ble')setMode('demo')}
+});
+setInterval(()=>{if(st.mode==='ble')send('K',true)},500);
+
+/* ---------- speed panel: units, trip reset, wheel calibration ---------- */
+$('gUnits').addEventListener('click',()=>{st.km=!st.km;try{localStorage.setItem('otc-units',st.km?'km':'mi')}catch(e){};const v=+$('calDist').value||0;$('calDist').value=Math.round(st.km?v*0.3048:v/0.3048);draw()});
+let tripTimer=null;
+$('gTripReset').addEventListener('click',()=>{const b=$('gTripReset');
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again';tripTimer=setTimeout(()=>{b.classList.remove('arm');b.textContent='Reset trip'},3000);return}
+  clearTimeout(tripTimer);b.classList.remove('arm');b.textContent='Reset trip';send('O');st.trip=0;draw()});
+function calMsg(t){$('calMsg').textContent=t}
+function calDone(){$('calStart').disabled=false;$('calFinish').disabled=true;
+  calMsg(st.calBad?'Calibration rejected: too few pulses, or the result was more than 20% from a 5-inch wheel. Check the distance and try again.':'Saved. Wheel calibration is now '+st.cal.toFixed(4)+'.')}
+$('calStart').addEventListener('click',()=>{st.calOn=true;st.calBad=false;st.calPulses=0;send('Q');$('calStart').disabled=true;$('calFinish').disabled=false;calMsg('Counting. Move the loco the measured distance, then press Finish.')});
+$('calFinish').addEventListener('click',()=>{const v=+$('calDist').value;if(!(v>0)){calMsg('Enter the distance first.');return}
+  const inches=Math.round(st.km?v/0.0254:v*12);send('W'+inches);
+  if(st.mode==='demo'){const nominal=Math.PI*5/8,c=st.calPulses>=20?inches/(st.calPulses*nominal):0;st.calOn=false;if(c>0.8&&c<1.25){st.cal=c;st.calBad=false}else st.calBad=true;calDone()}
+  else calMsg('Working it out…')});
+
+/* ---------- battery gauge reset: tap twice so it can't happen by accident ---------- */
+let resetTimer=null;
+$('bReset').addEventListener('click',()=>{const b=$('bReset');
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again to reset the gauge';resetTimer=setTimeout(()=>{b.classList.remove('arm');b.textContent='Reset after charging'},3000);return}
+  clearTimeout(resetTimer);b.classList.remove('arm');b.textContent='Gauge reset';send('R');if(st.mode==='demo'){st.ah=0;st.soc=100}setTimeout(()=>b.textContent='Reset after charging',1500)});
+
+
+/* ---------- app shell: screens, saved settings, screen wake lock, install, offline ---------- */
+function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+const store={get(k,d){try{const v=localStorage.getItem('ara-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
+             set(k,v){try{localStorage.setItem('ara-'+k,JSON.stringify(v))}catch(e){}}};
+
+/* screens: Drive, Gauges, Settings. STOP stays one tap away on every screen. */
+const panes=document.querySelectorAll('.pane'),tabsB=document.querySelectorAll('[data-pane]');
+function showPane(id){
+  panes.forEach(p=>p.classList.toggle('on',p.id===id));
+  tabsB.forEach(b=>b.setAttribute('aria-selected',b.dataset.pane===id));
+  $('stop2').hidden=id==='p-drive';$('main').scrollTop=0;
+}
+tabsB.forEach(b=>b.addEventListener('click',()=>showPane(b.dataset.pane)));
+$('stop2').addEventListener('click',()=>$('stop').click());
+$('stop').addEventListener('click',()=>buzz(80));
+
+/* settings are remembered between visits and sent to the train on every connect */
+[['ymax','ymax'],['mom','mom'],['vol','vol'],['pbr','bright'],['udim','dimPct']].forEach(([id,k])=>{
+  const el=$(id),v=store.get(k,null);
+  if(v!==null&&v>=+el.min&&v<=+el.max){el.value=v;el.dispatchEvent(new Event('input'))}
+  el.addEventListener('change',()=>store.set(k,+el.value));
+});
+
+/* keep the screen awake while connected */
+let wakeOn=store.get('wake',true),wl=null;
+function syncWakeBtn(){$('wakeT').setAttribute('aria-pressed',wakeOn)}
+async function syncWake(){
+  const want=wakeOn&&(st.mode==='ble'||st.mode==='lost')&&document.visibilityState==='visible';
+  if(want&&!wl&&'wakeLock' in navigator){try{wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}catch(e){}}
+  else if(!want&&wl){try{await wl.release()}catch(e){}wl=null}
+}
+if(!('wakeLock' in navigator))$('wakeMsg').textContent='This browser can\'t keep the screen on, so set the phone\'s screen timeout to a few minutes before driving.';
+$('wakeT').addEventListener('click',()=>{wakeOn=!wakeOn;store.set('wake',wakeOn);syncWakeBtn();syncWake()});
+document.addEventListener('visibilitychange',syncWake);
+syncWakeBtn();
+function afterMode(m){syncWake();document.body.dataset.mode=m;if(m==='ble')setTimeout(sendLimits,50)}
+document.body.dataset.mode=st.mode;
+
+/* install button (Chrome on Android offers this once the app is served over https) */
+let installEvt=null;
+const standalone=matchMedia('(display-mode: standalone)').matches;
+if(standalone)$('installMsg').textContent='Installed. Open araTrain from the home screen icon.';
+else $('installMsg').textContent='To install: open this page in Chrome, then use the Install button here or Chrome\'s menu, "Add to Home screen".';
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;$('installBtn').hidden=false});
+$('installBtn').addEventListener('click',async()=>{if(!installEvt)return;installEvt.prompt();await installEvt.userChoice.catch(()=>{});installEvt=null;$('installBtn').hidden=true});
+addEventListener('appinstalled',()=>{$('installBtn').hidden=true;$('installMsg').textContent='Installed. Open araTrain from the home screen icon.'});
+
+/* works offline: the service worker keeps a copy of the app */
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!navigator.bluetooth)setStatus('Demo mode. Bluetooth needs Chrome on Android; this browser can only run the demo.');
+
+/* ---------- board build and configurable output buttons ---------- */
+/* outputs on the main board: L0-L3 are the four lamp drivers, R0 is the relay */
+const OUTS=[{o:'L0',n:'Lamp driver 1 · front lamps (J14)'},{o:'L1',n:'Lamp driver 2 · rear lamps (J13)'},{o:'L2',n:'Lamp driver 3 · Aux 1 (J12)',need:'ldd3'},
+            {o:'L3',n:'Lamp driver 4 · Aux 2 (sound board J2)',need:['ldd4','sound']},{o:'R0',n:'Relay on / off (J15)',need:'relay'}];
+const DEF_BTNS=[{n:'Front',o:'L0',m:'t'},{n:'Rear',o:'L1',m:'t'},{n:'Aux 1',o:'L2',m:'t'},{n:'Aux 2',o:'L3',m:'t'},{n:'Relay',o:'R0',m:'t'}];
+let build=Object.assign({ldd3:true,ldd4:true,relay:true,sound:true,temp1:false,temp2:false},store.get('build',{}));
+let btns=store.get('buttons',null);if(!Array.isArray(btns))btns=DEF_BTNS.map(b=>({...b}));
+const fitted=o=>{const d=OUTS.find(x=>x.o===o);return !!d&&[].concat(d.need||[]).every(k=>build[k])};   /* need: one flag or a list */
+const outOn=o=>o[0]==='L'?!!st.lights[+o[1]]:!!st.relays[+o[1]];
+function setOut(o,on){
+  const i=+o[1];
+  if(o[0]==='L'){
+    if(i===1&&st.auto&&on){setAuto(false)}                 /* rear lamp: taking it over turns Follow direction off */
+    st.lights[i]=on;send('L'+i+(on?1:0));draw();
+  }else{st.relays[i]=on;st.relayAt=Date.now();send('J'+(i+1)+(on?1:0))}
+  syncOutputs();
+}
+function syncOutputs(){
+  document.querySelectorAll('#outBtns [data-o]').forEach(b=>{const o=b.dataset.o,auto=o==='L1'&&st.auto;
+    b.setAttribute('aria-pressed',!auto&&outOn(o));b.textContent=b.dataset.n+(auto?' · auto':'')+(b.dataset.m==='h'?' (hold)':'')});
+}
+function renderDrive(){
+  const box=$('outBtns');box.replaceChildren();
+  const list=btns.filter(b=>fitted(b.o));
+  list.forEach((c,k)=>{
+    const b=document.createElement('button');b.className='tog';b.dataset.o=c.o;b.dataset.m=c.m;b.dataset.n=c.n||'Button';
+    if(list.length%2&&k===list.length-1)b.classList.add('wide');
+    if(c.m==='h'){
+      const on=()=>{if(!outOn(c.o)||(c.o==='L1'&&st.auto))setOut(c.o,true)},off=()=>{if(outOn(c.o))setOut(c.o,false)};
+      b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}on()});
+      ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,off));
+      b.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();on()}});
+      b.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')off()});
+      b.addEventListener('contextmenu',e=>e.preventDefault());
+    }else b.addEventListener('click',()=>setOut(c.o,(c.o==='L1'&&st.auto)?true:!outOn(c.o)));
+    box.appendChild(b);
+  });
+  if(!list.length){const p=document.createElement('p');p.className='hint';p.textContent='No output buttons. Add some in Settings.';box.appendChild(p)}
+  $('soundSec').hidden=!build.sound;$('volRow').hidden=!build.sound;
+  syncOutputs();
+}
+function renderRows(){
+  const rows=$('btnRows');rows.replaceChildren();
+  btns.forEach((c,k)=>{
+    const r=document.createElement('div');r.className='brow';
+    const name=document.createElement('input');name.type='text';name.maxLength=14;name.value=c.n;name.setAttribute('aria-label','Button name');
+    const out=document.createElement('select');out.setAttribute('aria-label','Board output');
+    OUTS.forEach(d=>{if(fitted(d.o)||d.o===c.o){const op=document.createElement('option');op.value=d.o;op.textContent=d.n+(fitted(d.o)?'':' · not fitted');op.selected=d.o===c.o;out.appendChild(op)}});
+    const mode=document.createElement('select');mode.setAttribute('aria-label','Button type');
+    [['t','Toggle'],['h','Hold']].forEach(([v,tx])=>{const op=document.createElement('option');op.value=v;op.textContent=tx;op.selected=c.m===v;mode.appendChild(op)});
+    const del=document.createElement('button');del.textContent='✕';del.setAttribute('aria-label','Remove button '+c.n);del.className='del';
+    name.addEventListener('input',()=>{c.n=name.value.trim()||'Button';saveBtns(false)});
+    out.addEventListener('change',()=>{const was=c.o;c.o=out.value;if(outOn(was)&&!btns.some(x=>x!==c&&x.o===was))setOut(was,false);saveBtns(true)});
+    mode.addEventListener('change',()=>{c.m=mode.value;if(c.m==='h'&&outOn(c.o))setOut(c.o,false);saveBtns(false)});
+    del.addEventListener('click',()=>{btns.splice(k,1);saveBtns(true)});
+    r.append(name,mode,del,out);rows.appendChild(r);
+  });
+  $('addBtn').disabled=btns.length>=8;
+}
+function saveBtns(rows){store.set('buttons',btns);renderDrive();if(rows)renderRows()}
+$('addBtn').addEventListener('click',()=>{const o=(OUTS.find(d=>fitted(d.o))||OUTS[0]).o;btns.push({n:'Button '+(btns.length+1),o,m:'t'});saveBtns(true)});
+let defTimer=null;
+$('defBtn').addEventListener('click',()=>{const b=$('defBtn');
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again';defTimer=setTimeout(()=>{b.classList.remove('arm');b.textContent='Reset buttons'},3000);return}
+  clearTimeout(defTimer);b.classList.remove('arm');b.textContent='Reset buttons';btns=DEF_BTNS.map(x=>({...x}));saveBtns(true)});
+document.querySelectorAll('[data-b]').forEach(cb=>{cb.checked=!!build[cb.dataset.b];cb.addEventListener('change',()=>{
+  build[cb.dataset.b]=cb.checked;store.set('build',build);
+  if(!cb.checked)OUTS.filter(d=>[].concat(d.need||[]).includes(cb.dataset.b)).forEach(d=>{if(outOn(d.o))setOut(d.o,false)});   /* switch off what's no longer fitted */
+  renderDrive();renderRows();lastAlerts=null;draw();renderTemps();if(/^temp/.test(cb.dataset.b))sendLimits()})});
+renderDrive();renderRows();
+
+/* ---------- temperature probes: optional, set up under Settings > Board build ---------- */
+/* Each ticked probe has a label, an alert level (deg C) and a choice of capping the speed. With the cap on, the board
+   enforces it (H<i><deg>) and flags the probe; with it off, the board is told 0 (no cap) and the app alerts by itself. */
+st.temp=[null,null];st.tlim=[0,0];
+let tNames=store.get('tnames',['Motor','Battery']),tLims=store.get('tlims',[90,50]),tCaps=store.get('tcaps',[true,true]),demoT=[24,21];
+function tName(i){return (tNames[i]||'').trim()||('Probe '+(i+1))}
+function onTemp(d){
+  const a=d.getInt16(1,true),b=d.getInt16(3,true),f=d.getUint8(7);
+  st.temp=[a===0x7FFF||!(f&1)?null:a/10,b===0x7FFF||!(f&2)?null:b/10];st.tlim=[d.getUint8(5),d.getUint8(6)];
+}
+const tNow=i=>st.mode==='demo'?demoT[i]:st.temp[i];
+const tFmt=c=>c==null?'--':(st.km?c.toFixed(1)+'°C':(c*9/5+32).toFixed(0)+'°F');
+const limFmt=c=>st.km?c+'°C':Math.round(c*9/5+32)+'°F';
+let tHotApp=[false,false];
+function tempAlerts(w){
+  [0,1].forEach(i=>{
+    if(!build['temp'+(i+1)])return;
+    const t=tNow(i);                                  /* app-side alert with 3 degrees of hysteresis, as on the board */
+    if(t==null)tHotApp[i]=false;else if(t>=tLims[i])tHotApp[i]=true;else if(t<tLims[i]-3)tHotApp[i]=false;
+    if(tCaps[i]&&(st.mode==='demo'?tHotApp[i]:(st.w&(64<<i))))w.push(['red',tName(i)+' hot: speed limited']);
+    else if(tHotApp[i])w.push(['amb',tName(i)+' hot ('+tFmt(t)+')']);
+  });
+}
+function sendLimits(){[0,1].forEach(i=>send('H'+(i+1)+(build['temp'+(i+1)]&&tCaps[i]?tLims[i]:0)))}
+function renderTemps(){
+  const on=[build.temp1,build.temp2];
+  $('tempBox').hidden=!(on[0]||on[1]);
+  [0,1].forEach(i=>{
+    const n=i+1,t=tNow(i);$('tc'+n).hidden=!on[i];$('tRow'+n).hidden=!on[i];
+    $('tv'+n).textContent=tFmt(t);$('tn'+n).textContent=tName(i)+(st.mode==='ble'&&st.temp[i]==null?' · no probe':'');
+    $('tl'+n).textContent='alert at '+limFmt(tLims[i])+(tCaps[i]?' · caps speed':'');
+    $('tv'+n).classList.toggle('hot',t!=null&&t>=tLims[i]);
+    $('tLimV'+n).textContent=limFmt(tLims[i]);
+  });
+}
+[0,1].forEach(i=>{const n=i+1,nm=$('tName'+n),lim=$('tLim'+n),cap=$('tCap'+n);
+  nm.value=tNames[i];lim.value=tLims[i];cap.checked=tCaps[i];
+  nm.addEventListener('input',()=>{tNames[i]=nm.value;store.set('tnames',tNames);renderTemps();lastAlerts=null});
+  lim.addEventListener('input',()=>{tLims[i]=+lim.value;renderTemps();lastAlerts=null});
+  lim.addEventListener('change',()=>{store.set('tlims',tLims);sendLimits()});
+  cap.addEventListener('change',()=>{tCaps[i]=cap.checked;store.set('tcaps',tCaps);sendLimits();renderTemps();lastAlerts=null});
+});
+/* demo: the motor warms with load and cools when idle; the battery stays near room temperature */
+setInterval(()=>{if(st.mode!=='demo')return;
+  const load=Math.abs(st.cur)/100;demoT[0]+=((24+70*load*load)-demoT[0])*0.02;demoT[1]+=((21+4*load)-demoT[1])*0.005;
+},1000);
+setInterval(()=>{renderTemps();lastAlerts=null},1000);
+renderTemps();
+
+}
+</script>
+</body>
+</html>
