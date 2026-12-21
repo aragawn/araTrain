@@ -160,7 +160,7 @@ def fp_ra_female(n):
     pads = [(str(i + 1), 0, i * 2.54, "rect" if i == 0 else "oval", (1.7, 1.7), 1.0) for i in range(n)]
     L = (n - 1) * 2.54
     return dict(name=f"PinSocket_1x{n:02d}_P2.54mm_Horizontal", pads=pads,
-                silk=[(-9.76, -1.33, -1.26, -1.33), (-9.76, L + 1.33, -1.26, L + 1.33), (-9.76, -1.33, -9.76, L + 1.33), (-1.26, -1.33, -1.26, L + 1.33)],
+                silk=[(-9.46, -1.33, -1.26, -1.33), (-9.46, L + 1.33, -1.26, L + 1.33), (-9.46, -1.33, -9.46, L + 1.33), (-1.26, -1.33, -1.26, L + 1.33)],   # outline kept 0.3 mm inside the board edge
                 crt=(-10.26, -1.8, 1.2, L + 1.8))
 
 def fp_module_header_col(name, n, w, l):
@@ -613,7 +613,7 @@ for p in P:
         for i, txt in enumerate(J1LAB):
             silk(txt, bx + 1.5, by + i * 2.54, 0.8, "left", mirror=False)
 for i, t in enumerate(["GND", "3V3", "SDA", "SCL"]):
-    silk(t, _bx + 2.54 * i, _by - 2.3, 0.7, "", mirror=False)     # pin labels above each pin
+    silk(t, _bx + 2.54 * i, _by - 2.3, 0.8, "", mirror=False)     # pin labels above each pin
 for i, t in enumerate(["SCK", "BCK", "DIN", "LCK", "GND", "VIN"]):          # DAC header, beside each pin
     silk(t, 79.9 - 1.6, 46.75 - 2.54 * i, 0.8, "right", mirror=False)
 for i, t in enumerate(["5V", "3V", "GND", "CLK", "DO", "DI", "CS", "CD"]):     # microSD header, beside each pin

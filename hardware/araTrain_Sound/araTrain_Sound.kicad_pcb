@@ -461,8 +461,8 @@
 		(attr through_hole)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
-			(start -9.76 -1.33)
-			(end -9.76 19.11)
+			(start -9.46 -1.33)
+			(end -9.46 19.11)
 			(stroke
 				(width 0.12)
 				(type solid)
@@ -471,7 +471,7 @@
 			(uuid "cd438977-5b5b-4187-9d70-6d636d4b6aba")
 		)
 		(fp_line
-			(start -9.76 -1.33)
+			(start -9.46 -1.33)
 			(end -1.26 -1.33)
 			(stroke
 				(width 0.12)
@@ -481,7 +481,7 @@
 			(uuid "fdd3482b-0726-464c-9965-d4ef611fa78e")
 		)
 		(fp_line
-			(start -9.76 19.11)
+			(start -9.46 19.11)
 			(end -1.26 19.11)
 			(stroke
 				(width 0.12)
@@ -3928,8 +3928,8 @@
 		(uuid "48619cfc-3f65-4ce9-8c65-475ab187de0f")
 		(effects
 			(font
-				(size 0.7 0.7)
-				(thickness 0.105)
+				(size 0.8 0.8)
+				(thickness 0.12)
 			)
 		)
 	)
@@ -3939,8 +3939,8 @@
 		(uuid "c884d312-fd42-4a99-a942-82b78bb483d9")
 		(effects
 			(font
-				(size 0.7 0.7)
-				(thickness 0.105)
+				(size 0.8 0.8)
+				(thickness 0.12)
 			)
 		)
 	)
@@ -3950,8 +3950,8 @@
 		(uuid "daad09b3-34f8-452f-af74-92e7ab1e1a0d")
 		(effects
 			(font
-				(size 0.7 0.7)
-				(thickness 0.105)
+				(size 0.8 0.8)
+				(thickness 0.12)
 			)
 		)
 	)
@@ -3961,8 +3961,8 @@
 		(uuid "c7d99843-e0aa-40d1-8938-5b343eb106f2")
 		(effects
 			(font
-				(size 0.7 0.7)
-				(thickness 0.105)
+				(size 0.8 0.8)
+				(thickness 0.12)
 			)
 		)
 	)
