@@ -1,0 +1,4 @@
+(version 1)
+(rule "Solid GND on power connectors"
+   (constraint zone_connection solid)
+   (condition "A.Type == 'Pad' && A.NetName == 'GND' && (A.memberOfFootprint('J1') || A.memberOfFootprint('J2') || A.memberOfFootprint('J3') || A.memberOfFootprint('J5'))"))
