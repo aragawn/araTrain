@@ -1,7 +1,7 @@
 Qty,References,Value,Footprint,Notes
 1,"A1",Arduino Nano ESP32,Arduino_Nano_ESP32_Socket,"Plus 2 x 15-way 2.54 mm female headers"
 1,"C1",100nF,C_Disc_P5.08mm_AlongY,"Ceramic, 50 V"
-1,"C2",470uF 25V,CP_Radial_D10.0mm_P5.00mm,"Electrolytic, 25 V or more, 10 mm diameter, 5 mm lead spacing"
+1,"C2",470uF 25V,CP_Radial_D10.0mm_P5.00mm_PlusRight,"Electrolytic, 25 V or more, 10 mm diameter, 5 mm lead spacing (+ lead on the right)"
 1,"C3",100nF,C_Disc_P5.08mm,"Ceramic, 50 V"
 1,"F1",T500mA TR5,Fuse_TR5_Socket_P5.08mm,"TR5 fuse, 500 mA time-lag (e.g. Littelfuse 372 series), in a Littelfuse 560-series socket (5.08 mm pitch)"
 4,"H1 H2 H3 H4",M3,MountingHole_3.2mm_M3,"M3 standoffs"

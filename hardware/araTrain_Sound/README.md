@@ -16,10 +16,13 @@ or DRC yet. Route the board in KiCad, then run both checks.
 
 - **Left edge:** J2, the right-angle socket that takes the main board's J5. Above it, right by its 12 V pins, the
   12 V input filter: C1 by the edge, standing with its pads one above the other, and L1 beside it (labels inside its
-  ring). Below it, the supply capacitors C2 (470 µF) and C3.
-- **Top:** the sound Nano (A1) and the microSD breakout (M1), card slot facing the right-hand edge.
+  ring).
+- **Top:** J1 (the I²C header, lying along the top edge left of the Nano), the sound Nano (A1) and the microSD
+  breakout (M1), card slot facing the right-hand edge. Left of the Nano, C2 (470 µF, + lead on the right) and C3
+  (100 nF) stand in a column above F1.
 - **Middle:** the PCM5102A DAC (M2), header on the right (pin 1, SCK, at the bottom) and its 3.5 mm jack at the
-  top-left end, with a cable-tie slot just above and just below it. The board title and a drawing of the app's loco
+  top-left end, with a cable-tie slot just above and just below it. The 4.4 mm gap between the Nano and the DAC is
+  left clear for the DAC-to-amp audio cable. The board title and a drawing of the app's loco
   sit to its right.
 - **Bottom right:** the MAX9744 amplifier (M3) on its 14-way socket, with the licence line under it along the bottom
   edge.
