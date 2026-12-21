@@ -8,16 +8,16 @@ const store={get(k,d){try{const v=localStorage.getItem('ara-'+k);return v===null
  g.append(document.querySelector('#scene .bat'),document.querySelector('#scene .ro'));}
 /* status messages show in the strip under the rails for a few seconds (and stay while the connection is lost);
    on the other screens they show just above the tabs */
-$('scene').appendChild($('status'));document.body.dataset.pane='p-drive';
+$('scene').appendChild($('status'));document.body.dataset.screen='p-drive';
 let stTimer=null;
 setStatus=function(t){const e=$('status');e.textContent=t;e.classList.add('show');clearTimeout(stTimer);
   stTimer=setTimeout(()=>e.classList.remove('show'),5000)};
 $('status').classList.remove('show');
 /* screens: Drive, Gauges, Settings. STOP stays one tap away on every screen. */
-const panes=document.querySelectorAll('.pane'),tabsB=document.querySelectorAll('[data-pane]');
+const panes=document.querySelectorAll('.pane'),tabsB=document.querySelectorAll('.tabs [data-pane]');
 function showPane(id){
   panes.forEach(p=>p.classList.toggle('on',p.id===id));
-  const tab=id==='p-build'?'p-settings':id;document.body.dataset.pane=id;
+  const tab=id==='p-build'?'p-settings':id;document.body.dataset.screen=id;
   if(id==='p-drive')$('scene').appendChild($('status'));else document.querySelector('.tabs').before($('status'));                 /* Board build is a page inside Settings */
   tabsB.forEach(b=>b.setAttribute('aria-selected',b.dataset.pane===tab));
   $('stop2').hidden=id==='p-drive';$('main').scrollTop=0;

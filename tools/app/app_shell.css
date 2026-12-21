@@ -19,7 +19,7 @@ body[data-mode=ble] #bt,body[data-mode=lost] #bt{background:#3a414c;color:#fff}
 #gbar .ro small{display:inline;margin-left:4px;font-size:15px}
 #gbar .ro.nohall>#ro,#gbar .ro.nohall>#roUnit{display:none}
 #status{position:absolute;left:0;right:0;bottom:0;min-height:calc(22% - 2px);padding-top:3px!important;padding-bottom:3px!important;z-index:4;display:none;align-items:center;padding:0 10px;background:#2b2f36;color:#fff;font-size:13px;line-height:1.2}
-body:not([data-pane=p-drive]) #status{position:static;min-height:38px;padding:6px 12px}
+body:not([data-screen=p-drive]) #status{position:static;min-height:38px;padding:6px 12px}
 #status.show,body[data-mode=lost] #status{display:flex}
 body[data-mode=lost] #status{background:#f2b632;color:#15171c;font-weight:600}
 main{flex:1;overflow-y:auto;overscroll-behavior:contain}

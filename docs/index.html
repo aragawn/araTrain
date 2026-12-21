@@ -120,7 +120,7 @@ body[data-mode=ble] #bt,body[data-mode=lost] #bt{background:#3a414c;color:#fff}
 #gbar .ro small{display:inline;margin-left:4px;font-size:15px}
 #gbar .ro.nohall>#ro,#gbar .ro.nohall>#roUnit{display:none}
 #status{position:absolute;left:0;right:0;bottom:0;min-height:calc(22% - 2px);padding-top:3px!important;padding-bottom:3px!important;z-index:4;display:none;align-items:center;padding:0 10px;background:#2b2f36;color:#fff;font-size:13px;line-height:1.2}
-body:not([data-pane=p-drive]) #status{position:static;min-height:38px;padding:6px 12px}
+body:not([data-screen=p-drive]) #status{position:static;min-height:38px;padding:6px 12px}
 #status.show,body[data-mode=lost] #status{display:flex}
 body[data-mode=lost] #status{background:#f2b632;color:#15171c;font-weight:600}
 main{flex:1;overflow-y:auto;overscroll-behavior:contain}
@@ -415,7 +415,7 @@ label.ck2 small{color:var(--mute);font-size:13px}
         <p class="hint" id="wakeMsg">Stops the phone going to sleep mid-run. Closing or leaving the app still stops the train: the controller needs the app's keep-alive every half second.</p>
         <button id="installBtn" hidden>Install araTrain on this phone</button>
         <p class="hint" id="installMsg"></p>
-        <p class="hint">araTrain app v1.5.3 · works offline once installed · open source (MIT)</p>
+        <p class="hint">araTrain app v1.5.4 · works offline once installed · open source (MIT)</p>
       </div>
   </div>
 </section>
@@ -691,16 +691,16 @@ const store={get(k,d){try{const v=localStorage.getItem('ara-'+k);return v===null
  g.append(document.querySelector('#scene .bat'),document.querySelector('#scene .ro'));}
 /* status messages show in the strip under the rails for a few seconds (and stay while the connection is lost);
    on the other screens they show just above the tabs */
-$('scene').appendChild($('status'));document.body.dataset.pane='p-drive';
+$('scene').appendChild($('status'));document.body.dataset.screen='p-drive';
 let stTimer=null;
 setStatus=function(t){const e=$('status');e.textContent=t;e.classList.add('show');clearTimeout(stTimer);
   stTimer=setTimeout(()=>e.classList.remove('show'),5000)};
 $('status').classList.remove('show');
 /* screens: Drive, Gauges, Settings. STOP stays one tap away on every screen. */
-const panes=document.querySelectorAll('.pane'),tabsB=document.querySelectorAll('[data-pane]');
+const panes=document.querySelectorAll('.pane'),tabsB=document.querySelectorAll('.tabs [data-pane]');
 function showPane(id){
   panes.forEach(p=>p.classList.toggle('on',p.id===id));
-  const tab=id==='p-build'?'p-settings':id;document.body.dataset.pane=id;
+  const tab=id==='p-build'?'p-settings':id;document.body.dataset.screen=id;
   if(id==='p-drive')$('scene').appendChild($('status'));else document.querySelector('.tabs').before($('status'));                 /* Board build is a page inside Settings */
   tabsB.forEach(b=>b.setAttribute('aria-selected',b.dataset.pane===tab));
   $('stop2').hidden=id==='p-drive';$('main').scrollTop=0;
