@@ -43,8 +43,8 @@ Arduino IDE with the **Arduino ESP32 Boards** package (Nano ESP32), Pin Numberin
 
 ### Boards
 
-Open the KiCad projects in KiCad 10. Both boards are placed but not routed: route them, run DRC, then export
-Gerbers. Each board's README covers net classes, fusing and assembly notes.
+Open the KiCad projects in KiCad 10. Both boards are routed and pass DRC, and each board's `gerbers/` folder holds
+its fabrication files (2-layer, 1.6 mm, 100 × 100 mm). Each board's README covers net classes, fusing and assembly notes.
 
 ### Phone app
 

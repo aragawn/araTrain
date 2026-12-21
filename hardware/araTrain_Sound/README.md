@@ -9,8 +9,9 @@ radius, plus 0.3 to 0.5 mm clearance, for the inside corners of an enclosure.
 
 ## Status
 
-**Parts placed, nets assigned, not routed.** These files are written by a script, so they haven't been through ERC
-or DRC yet. Route the board in KiCad, then run both checks.
+**Routed, DRC clean.** Two-layer board with a GND fill on both sides. The fabrication files (Gerbers and drill
+files) are in `gerbers/`, and the DRC report is in `DRC.rpt`. If you change the board, refill the zones (**B**), run DRC
+again and re-plot the Gerbers.
 
 ## Layout
 
