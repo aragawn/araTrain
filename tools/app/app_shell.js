@@ -1,0 +1,170 @@
+/* ---------- app shell: screens, saved settings, screen wake lock, install, offline ---------- */
+function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+const store={get(k,d){try{const v=localStorage.getItem('ara-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
+             set(k,v){try{localStorage.setItem('ara-'+k,JSON.stringify(v))}catch(e){}}};
+
+/* screens: Drive, Gauges, Settings. STOP stays one tap away on every screen. */
+const panes=document.querySelectorAll('.pane'),tabsB=document.querySelectorAll('[data-pane]');
+function showPane(id){
+  panes.forEach(p=>p.classList.toggle('on',p.id===id));
+  tabsB.forEach(b=>b.setAttribute('aria-selected',b.dataset.pane===id));
+  $('stop2').hidden=id==='p-drive';$('main').scrollTop=0;
+}
+tabsB.forEach(b=>b.addEventListener('click',()=>showPane(b.dataset.pane)));
+$('stop2').addEventListener('click',()=>$('stop').click());
+$('stop').addEventListener('click',()=>buzz(80));
+
+/* settings are remembered between visits and sent to the train on every connect */
+[['ymax','ymax'],['mom','mom'],['vol','vol'],['pbr','bright'],['udim','dimPct']].forEach(([id,k])=>{
+  const el=$(id),v=store.get(k,null);
+  if(v!==null&&v>=+el.min&&v<=+el.max){el.value=v;el.dispatchEvent(new Event('input'))}
+  el.addEventListener('change',()=>store.set(k,+el.value));
+});
+
+/* keep the screen awake while connected */
+let wakeOn=store.get('wake',true),wl=null;
+function syncWakeBtn(){$('wakeT').setAttribute('aria-pressed',wakeOn)}
+async function syncWake(){
+  const want=wakeOn&&(st.mode==='ble'||st.mode==='lost')&&document.visibilityState==='visible';
+  if(want&&!wl&&'wakeLock' in navigator){try{wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}catch(e){}}
+  else if(!want&&wl){try{await wl.release()}catch(e){}wl=null}
+}
+if(!('wakeLock' in navigator))$('wakeMsg').textContent='This browser can\'t keep the screen on, so set the phone\'s screen timeout to a few minutes before driving.';
+$('wakeT').addEventListener('click',()=>{wakeOn=!wakeOn;store.set('wake',wakeOn);syncWakeBtn();syncWake()});
+document.addEventListener('visibilitychange',syncWake);
+syncWakeBtn();
+function afterMode(m){syncWake();document.body.dataset.mode=m;if(m==='ble')setTimeout(sendLimits,50)}
+document.body.dataset.mode=st.mode;
+
+/* install button (Chrome on Android offers this once the app is served over https) */
+let installEvt=null;
+const standalone=matchMedia('(display-mode: standalone)').matches;
+if(standalone)$('installMsg').textContent='Installed. Open araTrain from the home screen icon.';
+else $('installMsg').textContent='To install: open this page in Chrome, then use the Install button here or Chrome\'s menu, "Add to Home screen".';
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;$('installBtn').hidden=false});
+$('installBtn').addEventListener('click',async()=>{if(!installEvt)return;installEvt.prompt();await installEvt.userChoice.catch(()=>{});installEvt=null;$('installBtn').hidden=true});
+addEventListener('appinstalled',()=>{$('installBtn').hidden=true;$('installMsg').textContent='Installed. Open araTrain from the home screen icon.'});
+
+/* works offline: the service worker keeps a copy of the app */
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!navigator.bluetooth)setStatus('Demo mode. Bluetooth needs Chrome on Android; this browser can only run the demo.');
+
+/* ---------- board build and configurable output buttons ---------- */
+/* outputs on the main board: L0-L3 are the four lamp drivers, R0 is the relay */
+const OUTS=[{o:'L0',n:'Lamp driver 1 · front lamps (J14)'},{o:'L1',n:'Lamp driver 2 · rear lamps (J13)'},{o:'L2',n:'Lamp driver 3 · Aux 1 (J12)',need:'ldd3'},
+            {o:'L3',n:'Lamp driver 4 · Aux 2 (sound board J2)',need:['ldd4','sound']},{o:'R0',n:'Relay on / off (J15)',need:'relay'}];
+const DEF_BTNS=[{n:'Front',o:'L0',m:'t'},{n:'Rear',o:'L1',m:'t'},{n:'Aux 1',o:'L2',m:'t'},{n:'Aux 2',o:'L3',m:'t'},{n:'Relay',o:'R0',m:'t'}];
+let build=Object.assign({ldd3:true,ldd4:true,relay:true,sound:true,temp1:false,temp2:false},store.get('build',{}));
+let btns=store.get('buttons',null);if(!Array.isArray(btns))btns=DEF_BTNS.map(b=>({...b}));
+const fitted=o=>{const d=OUTS.find(x=>x.o===o);return !!d&&[].concat(d.need||[]).every(k=>build[k])};   /* need: one flag or a list */
+const outOn=o=>o[0]==='L'?!!st.lights[+o[1]]:!!st.relays[+o[1]];
+function setOut(o,on){
+  const i=+o[1];
+  if(o[0]==='L'){
+    if(i===1&&st.auto&&on){setAuto(false)}                 /* rear lamp: taking it over turns Follow direction off */
+    st.lights[i]=on;send('L'+i+(on?1:0));draw();
+  }else{st.relays[i]=on;st.relayAt=Date.now();send('J'+(i+1)+(on?1:0))}
+  syncOutputs();
+}
+function syncOutputs(){
+  document.querySelectorAll('#outBtns [data-o]').forEach(b=>{const o=b.dataset.o,auto=o==='L1'&&st.auto;
+    b.setAttribute('aria-pressed',!auto&&outOn(o));b.textContent=b.dataset.n+(auto?' · auto':'')+(b.dataset.m==='h'?' (hold)':'')});
+}
+function renderDrive(){
+  const box=$('outBtns');box.replaceChildren();
+  const list=btns.filter(b=>fitted(b.o));
+  list.forEach((c,k)=>{
+    const b=document.createElement('button');b.className='tog';b.dataset.o=c.o;b.dataset.m=c.m;b.dataset.n=c.n||'Button';
+    if(list.length%2&&k===list.length-1)b.classList.add('wide');
+    if(c.m==='h'){
+      const on=()=>{if(!outOn(c.o)||(c.o==='L1'&&st.auto))setOut(c.o,true)},off=()=>{if(outOn(c.o))setOut(c.o,false)};
+      b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}on()});
+      ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,off));
+      b.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();on()}});
+      b.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')off()});
+      b.addEventListener('contextmenu',e=>e.preventDefault());
+    }else b.addEventListener('click',()=>setOut(c.o,(c.o==='L1'&&st.auto)?true:!outOn(c.o)));
+    box.appendChild(b);
+  });
+  if(!list.length){const p=document.createElement('p');p.className='hint';p.textContent='No output buttons. Add some in Settings.';box.appendChild(p)}
+  $('soundSec').hidden=!build.sound;$('volRow').hidden=!build.sound;
+  syncOutputs();
+}
+function renderRows(){
+  const rows=$('btnRows');rows.replaceChildren();
+  btns.forEach((c,k)=>{
+    const r=document.createElement('div');r.className='brow';
+    const name=document.createElement('input');name.type='text';name.maxLength=14;name.value=c.n;name.setAttribute('aria-label','Button name');
+    const out=document.createElement('select');out.setAttribute('aria-label','Board output');
+    OUTS.forEach(d=>{if(fitted(d.o)||d.o===c.o){const op=document.createElement('option');op.value=d.o;op.textContent=d.n+(fitted(d.o)?'':' · not fitted');op.selected=d.o===c.o;out.appendChild(op)}});
+    const mode=document.createElement('select');mode.setAttribute('aria-label','Button type');
+    [['t','Toggle'],['h','Hold']].forEach(([v,tx])=>{const op=document.createElement('option');op.value=v;op.textContent=tx;op.selected=c.m===v;mode.appendChild(op)});
+    const del=document.createElement('button');del.textContent='✕';del.setAttribute('aria-label','Remove button '+c.n);del.className='del';
+    name.addEventListener('input',()=>{c.n=name.value.trim()||'Button';saveBtns(false)});
+    out.addEventListener('change',()=>{const was=c.o;c.o=out.value;if(outOn(was)&&!btns.some(x=>x!==c&&x.o===was))setOut(was,false);saveBtns(true)});
+    mode.addEventListener('change',()=>{c.m=mode.value;if(c.m==='h'&&outOn(c.o))setOut(c.o,false);saveBtns(false)});
+    del.addEventListener('click',()=>{btns.splice(k,1);saveBtns(true)});
+    r.append(name,mode,del,out);rows.appendChild(r);
+  });
+  $('addBtn').disabled=btns.length>=8;
+}
+function saveBtns(rows){store.set('buttons',btns);renderDrive();if(rows)renderRows()}
+$('addBtn').addEventListener('click',()=>{const o=(OUTS.find(d=>fitted(d.o))||OUTS[0]).o;btns.push({n:'Button '+(btns.length+1),o,m:'t'});saveBtns(true)});
+let defTimer=null;
+$('defBtn').addEventListener('click',()=>{const b=$('defBtn');
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again';defTimer=setTimeout(()=>{b.classList.remove('arm');b.textContent='Reset buttons'},3000);return}
+  clearTimeout(defTimer);b.classList.remove('arm');b.textContent='Reset buttons';btns=DEF_BTNS.map(x=>({...x}));saveBtns(true)});
+document.querySelectorAll('[data-b]').forEach(cb=>{cb.checked=!!build[cb.dataset.b];cb.addEventListener('change',()=>{
+  build[cb.dataset.b]=cb.checked;store.set('build',build);
+  if(!cb.checked)OUTS.filter(d=>[].concat(d.need||[]).includes(cb.dataset.b)).forEach(d=>{if(outOn(d.o))setOut(d.o,false)});   /* switch off what's no longer fitted */
+  renderDrive();renderRows();lastAlerts=null;draw();renderTemps();if(/^temp/.test(cb.dataset.b))sendLimits()})});
+renderDrive();renderRows();
+
+/* ---------- temperature probes: optional, set up under Settings > Board build ---------- */
+/* Each ticked probe has a label, an alert level (deg C) and a choice of capping the speed. With the cap on, the board
+   enforces it (H<i><deg>) and flags the probe; with it off, the board is told 0 (no cap) and the app alerts by itself. */
+st.temp=[null,null];st.tlim=[0,0];
+let tNames=store.get('tnames',['Motor','Battery']),tLims=store.get('tlims',[90,50]),tCaps=store.get('tcaps',[true,true]),demoT=[24,21];
+function tName(i){return (tNames[i]||'').trim()||('Probe '+(i+1))}
+function onTemp(d){
+  const a=d.getInt16(1,true),b=d.getInt16(3,true),f=d.getUint8(7);
+  st.temp=[a===0x7FFF||!(f&1)?null:a/10,b===0x7FFF||!(f&2)?null:b/10];st.tlim=[d.getUint8(5),d.getUint8(6)];
+}
+const tNow=i=>st.mode==='demo'?demoT[i]:st.temp[i];
+const tFmt=c=>c==null?'--':(st.km?c.toFixed(1)+'°C':(c*9/5+32).toFixed(0)+'°F');
+const limFmt=c=>st.km?c+'°C':Math.round(c*9/5+32)+'°F';
+let tHotApp=[false,false];
+function tempAlerts(w){
+  [0,1].forEach(i=>{
+    if(!build['temp'+(i+1)])return;
+    const t=tNow(i);                                  /* app-side alert with 3 degrees of hysteresis, as on the board */
+    if(t==null)tHotApp[i]=false;else if(t>=tLims[i])tHotApp[i]=true;else if(t<tLims[i]-3)tHotApp[i]=false;
+    if(tCaps[i]&&(st.mode==='demo'?tHotApp[i]:(st.w&(64<<i))))w.push(['red',tName(i)+' hot: speed limited']);
+    else if(tHotApp[i])w.push(['amb',tName(i)+' hot ('+tFmt(t)+')']);
+  });
+}
+function sendLimits(){[0,1].forEach(i=>send('H'+(i+1)+(build['temp'+(i+1)]&&tCaps[i]?tLims[i]:0)))}
+function renderTemps(){
+  const on=[build.temp1,build.temp2];
+  $('tempBox').hidden=!(on[0]||on[1]);
+  [0,1].forEach(i=>{
+    const n=i+1,t=tNow(i);$('tc'+n).hidden=!on[i];$('tRow'+n).hidden=!on[i];
+    $('tv'+n).textContent=tFmt(t);$('tn'+n).textContent=tName(i)+(st.mode==='ble'&&st.temp[i]==null?' · no probe':'');
+    $('tl'+n).textContent='alert at '+limFmt(tLims[i])+(tCaps[i]?' · caps speed':'');
+    $('tv'+n).classList.toggle('hot',t!=null&&t>=tLims[i]);
+    $('tLimV'+n).textContent=limFmt(tLims[i]);
+  });
+}
+[0,1].forEach(i=>{const n=i+1,nm=$('tName'+n),lim=$('tLim'+n),cap=$('tCap'+n);
+  nm.value=tNames[i];lim.value=tLims[i];cap.checked=tCaps[i];
+  nm.addEventListener('input',()=>{tNames[i]=nm.value;store.set('tnames',tNames);renderTemps();lastAlerts=null});
+  lim.addEventListener('input',()=>{tLims[i]=+lim.value;renderTemps();lastAlerts=null});
+  lim.addEventListener('change',()=>{store.set('tlims',tLims);sendLimits()});
+  cap.addEventListener('change',()=>{tCaps[i]=cap.checked;store.set('tcaps',tCaps);sendLimits();renderTemps();lastAlerts=null});
+});
+/* demo: the motor warms with load and cools when idle; the battery stays near room temperature */
+setInterval(()=>{if(st.mode!=='demo')return;
+  const load=Math.abs(st.cur)/100;demoT[0]+=((24+70*load*load)-demoT[0])*0.02;demoT[1]+=((21+4*load)-demoT[1])*0.005;
+},1000);
+setInterval(()=>{renderTemps();lastAlerts=null},1000);
+renderTemps();

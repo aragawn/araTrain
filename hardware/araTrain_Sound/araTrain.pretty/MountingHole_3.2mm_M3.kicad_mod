@@ -1,0 +1,13 @@
+(footprint "MountingHole_3.2mm_M3"
+  (version 20240108)
+  (generator "aratrain_gen")
+  (generator_version "1.0")
+  (layer "F.Cu")
+  (descr "MountingHole_3.2mm_M3")
+  (attr through_hole)
+  (property "Reference" "REF**" (at 0 -3 0) (layer "F.SilkS") (uuid "e6a243ee-8718-4a4b-a967-fa5006ff9787") (effects (font (size 1 1) (thickness 0.15))))
+  (property "Value" "MountingHole_3.2mm_M3" (at 0 3 0) (layer "F.Fab") (uuid "8ee93947-926b-4366-a807-83e0be914ff5") (effects (font (size 1 1) (thickness 0.15))))
+  (fp_circle (center 0 0) (end 3 0) (stroke (width 0.12) (type solid)) (fill none) (layer "F.SilkS") (uuid "95dac999-6c1b-41a4-a41e-fea884399098"))
+  (fp_rect (start -3.5 -3.5) (end 3.5 3.5) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd") (uuid "4114d38b-2b19-4d8f-aa47-7c77489b5760"))
+  (pad "" np_thru_hole circle (at 0 0) (size 3.2 3.2) (drill 3.2) (layers "*.Cu" "*.Mask") (uuid "5c464f30-0855-4f20-acb7-a22e8e994667"))
+)

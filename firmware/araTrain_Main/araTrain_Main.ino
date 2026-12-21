@@ -1,0 +1,813 @@
+/*
+  araTrain Main Controller - firmware v1.4 (7.25" gauge ride-on, SyRen 25)
+  -------------------------------------------------------------------------
+  Arduino Nano ESP32. Handles everything that moves or must be safe:
+    - Bluetooth Low Energy link to the phone app
+    - traction motor through a Dimension Engineering SyRen 25 (packetized serial),
+      plus an OPTIONAL second SyRen 25 for a second motor (address 129, same
+      signal line). Set SYREN2_FITTED below.
+    - momentum, speed limit, hold-to-brake, controlled STOP
+    - up to 4 lamp circuits (front, rear, aux 1, aux 2), each a Mean Well
+      LDD-350L constant-current driver. A transistor or MOSFET module shorts the
+      driver's DIM pin, so the Nano controls on/off and brightness with 500 Hz
+      PWM: dim/bright switch and smooth fades. Unused channels can be left empty.
+      From carrier board v2.3, aux 2 lives on the sound board (v1.4): its level is
+      sent over I2C (command 08), and the sound Nano does the PWM and the fade.
+      D5 still carries aux 2's PWM too, for v2.2 carrier boards.
+    - battery monitor: INA228 on I2C (address 0x40) with a 50 A / 75 mV shunt.
+      Volts, amps, watts and state of charge. State of charge counts amp-hours
+      with a Peukert correction for heavy loads, is saved in flash so it survives
+      switching off, and is re-checked against resting voltage after 8+ hours of
+      rest (the app sends the phone's clock, since the board has none).
+      Low-battery speed limit from the voltage.
+    - ground speed and odometer from an A3144E hall-effect switch on D6, with
+      magnets on an axle (8 per turn, 5" wheel by default). Speed is timed
+      between pulses, so it stays steady at a crawl. Wheel size can be
+      calibrated from the app by rolling a measured distance.
+    - a general-purpose relay (carrier board K1, 2 A at 30 V DC), switched from
+      the app. It keeps its state if the phone disconnects and is off at power-up.
+    - two OPTIONAL DS18B20 temperature probes (e.g. motor and battery), each on
+      its own 1-Wire bus (D9 and D11, 4.7k pull-ups on the carrier board). Each
+      has a warning limit set from the app; above it the speed is capped at
+      TEMP_HOT_MAX % until it cools by TEMP_HYST degrees. A missing probe is
+      simply reported as missing.
+    - failsafes: phone disconnect, missing keep-alive, or wired e-stop -> stop
+    - the electronics are powered from BEFORE the contactor, so this board stays
+      awake when the e-stop drops traction power. It holds the throttle at zero
+      and re-initialises the SyRen (autobaud) when traction power returns.
+    - OPTIONAL sound module on I2C (address 0x42). If it is missing, unplugged
+      or hangs, driving is unaffected: all I2C traffic runs in its own task.
+
+  THIS IS A SOFTWARE STOP ONLY. A ride-on locomotive also needs a hardware
+  e-stop that removes power independently of this code, a main fuse and
+  mechanical brakes. Test every failsafe with the wheels off the ground first.
+
+  Board:      Arduino Nano ESP32. Tools > Pin Numbering > "By GPIO number (legacy)".
+  Libraries:  OneWire (Paul Stoffregen) and DallasTemperature (Miles Burton), from the
+              Library Manager. Everything else is in the ESP32 core.
+  SyRen DIP:  packetized serial, address 128 (Dimension Engineering DIP wizard).
+              Second SyRen (optional): address 129. Both S1 inputs get the same
+              packets; each SyRen only obeys its own address.
+  License:    MIT
+
+  BLE protocol (text written to the COMMAND characteristic):
+    T<n>    throttle, -100..100 (sign = direction)        T45, T-30
+    X       STOP: controlled stop over STOP_SECONDS
+    B<b>    brake on (1) / off (0)
+    M<n>    momentum 0..10
+    Y<n>    speed limit 10..100 %
+    L<i><b> lamp i (0 front, 1 rear, 2 aux 1, 3 aux 2) on/off   L11, L21
+    D<b>    dim the lamps (1) / full brightness (0)
+    P<n>    lamp brightness 5..100 %
+    U<n>    dimmed brightness 5..100 %
+    A<b>    headlights follow direction
+    E<b>    engine sound on/off              -> sound module
+    S<n>    play sound clip n (2 horn, 4 coupler, 9..32 your own) -> sound module
+    G<b>    bell ringing on/off              -> sound module
+    V<n>    volume 0..30                     -> sound module
+    R       reset the gauge to 100% (after a full charge)
+    Z<n>    phone's clock, Unix seconds (sent on connect, used to measure rest time)
+    O       reset the trip distance
+    Q       start wheel calibration (counts pulses from now)
+    W<n>    finish wheel calibration: n = distance rolled in inches
+    J1<b>   relay on (1) / off (0)                             J11, J10
+    H<i><n> temperature warning limit for probe i (1 or 2), deg C, 0 = off   H190, H250
+    K       keep-alive (app sends every 500 ms)
+  STATUS notifies 17 bytes, little-endian (fits one BLE packet):
+    [0] format 1   [1] speed % (int8)   [2] target (int8)   [3] warning bits
+    [4-5] battery centivolts (0xFFFF unknown)   [6-7] battery deciamps, + = discharge (0x7FFF unknown)
+    [8-9] watts (int16)   [10-11] amp-hours used x100, load-corrected (0xFFFF unknown)
+    [12] battery capacity Ah   [13] state of charge % (0xFF unknown)   [14] bit 0: checked against resting voltage, bit 1: relay on
+    [15-16] ground speed, mm/s
+  ODOMETER notifies 13 bytes every second, on the same characteristic:
+    [0] format 2   [1-4] total metres (uint32)   [5-8] trip metres (uint32)
+    [9-10] wheel calibration x10000   [11] magnets per turn
+    [12] bit 0: calibrating, bit 1: last calibration rejected
+  TEMPERATURE notifies 8 bytes every second, on the same characteristic:
+    [0] format 3   [1-2] probe 1, deci-degrees C (int16, 0x7FFF = no probe)   [3-4] probe 2
+    [5] probe 1 limit, deg C (0 = off)   [6] probe 2 limit   [7] bit 0/1: probe 1/2 found, bit 2/3: probe 1/2 over its limit
+    warning bits: 1 low battery, 2 e-stop open, 4 no sound module, 8 stopping,
+                  16 no battery monitor, 32 state of charge at or below 50%,
+                  64 probe 1 over its limit, 128 probe 2 over its limit
+*/
+
+#include <BLEDevice.h>
+#include <BLEServer.h>
+#include <BLEUtils.h>
+#include <BLE2902.h>
+#include <Wire.h>
+#include <Preferences.h>
+#include <OneWire.h>
+#include <DallasTemperature.h>
+#if __has_include("esp_arduino_version.h")
+#include "esp_arduino_version.h"
+#endif
+#ifndef ESP_ARDUINO_VERSION_MAJOR
+#define ESP_ARDUINO_VERSION_MAJOR 2
+#endif
+
+// ---------------- Pins ----------------
+const int PIN_SYREN_TX = D8;                   // -> 74AHCT125 -> SyRen S1 (10k pull-up on D8)
+const int NUM_LAMPS    = 4;
+const int PIN_LAMP[NUM_LAMPS] = { D2, D3, D4, D5 };   // front, rear, aux 1, aux 2 -> switch -> LDD-350L DIM pin
+// The switch shorts DIM to -Vin when its input is HIGH, which turns the driver OFF.
+// So these outputs are inverted: 100% duty = lamp dark, 0% duty = full brightness.
+const int PIN_ESTOP    = D10;                  // NC e-stop contact to GND. Open = stop.
+const int PIN_VBAT     = A0;                   // optional fallback: 100k / 10k divider (not fitted with the INA228)
+const int PIN_SDA      = A4;                   // I2C to the sound module
+const int PIN_SCL      = A5;
+const int PIN_HALL     = D6;                   // A3144E output (10k pull-up to 3.3 V; sensor powered from 12 V)
+const int NUM_RELAYS   = 1;
+const int PIN_RELAY[NUM_RELAYS] = { D7 };      // HIGH = relay on (2N3904 driver on the carrier board)
+const int NUM_TEMPS    = 2;
+const int PIN_TEMP[NUM_TEMPS] = { D9, D11 };    // DS18B20 data (DQ), one probe per bus, 4.7k pull-up to 3.3 V
+
+// ---------------- Settings ----------------
+const char*   DEVICE_NAME    = "araTrain-725";  // change per locomotive
+const uint8_t SYREN_ADDR     = 128;
+const bool    SYREN2_FITTED  = false;  // true if a second SyRen 25 drives a second motor
+const uint8_t SYREN2_ADDR    = 129;    // its DIP switches: packetized serial, address 129
+const bool    SYREN2_REVERSED = false; // true if motor 2 faces the other way (or swap its M1/M2 wires)
+const uint8_t SOUND_ADDR     = 0x42;             // must match the sound module
+const float   STOP_SECONDS   = 2.0;    // full speed -> 0 on STOP or a failsafe
+const float   BRAKE_SECONDS  = 3.0;    // full speed -> 0 while brake is held
+const unsigned long KEEPALIVE_TIMEOUT = 1500;   // ms without commands -> stop
+const bool    USE_ESTOP_INPUT = true;  // bench testing without the button: jumper D10 to GND
+const bool    RGB_SWAP_GREEN_BLUE = false; // a few early Nano ESP32 boards have the RGB LED's green and blue swapped
+const float   VBAT_LOW       = 23.0;   // 2 x 12 V AGM under load (~11.5 V each)
+const uint8_t INA_ADDR       = 0x40;   // INA228, A0 and A1 to GND
+const float   SHUNT_OHMS     = 0.0015; // 50 A / 75 mV shunt = 1.5 milliohm
+const float   MAX_AMPS       = 50.0;   // sets the INA228's current resolution
+const float   BATTERY_AH     = 70.0;   // 2 x 12 V 70 Ah in series = 70 Ah at 24 V
+const float   AUTO_RESET_FULL_V = 25.6;// at switch-on, a resting battery at or above this resets the gauge (0 = off)
+const float   PEUKERT        = 1.10;   // typical AGM; 1.00 turns the heavy-load correction off
+const float   CHARGE_EFF     = 0.90;   // share of regenerated amp-hours credited back (lead-acid is not 100% efficient)
+const uint32_t REST_SECONDS  = 8UL * 3600;   // rest needed before resting voltage is trusted
+// Resting voltage of ONE 12 V AGM at 100%, 90% ... 10% (Fullriver table, 80 F, 8 h rest). Use your battery's own table if it has one.
+const float   OCV_TABLE[10]  = { 12.83, 12.72, 12.60, 12.47, 12.34, 12.20, 12.06, 11.91, 11.76, 11.61 };
+const bool    USE_A0_FALLBACK = false; // true only if the A0 divider is fitted
+const float   VBAT_DIVIDER   = 11.0;   // fallback divider (100k + 10k) / 10k
+const float   VBAT_CAL       = 1.00;   // fallback divider calibration
+const float   CURRENT_LSB    = MAX_AMPS / 524288.0;   // INA228: max current / 2^19
+const float   WHEEL_DIAMETER_IN = 5.0; // rolling diameter of the wheel on the sensed axle
+const int     MAGNETS        = 8;      // magnets per turn (every 45 degrees)
+const uint32_t HALL_DEBOUNCE_US = 1500;   // ignore pulses closer than this (about 20 mph with 8 magnets on 5")
+const uint32_t HALL_TIMEOUT_US  = 1500000;// no pulse for 1.5 s = stopped
+const int     LOW_BATT_MAX   = 30;     // max speed % when battery is low
+const int     TEMP_LIMIT_DEFAULT[2] = { 90, 50 };   // deg C, until the app sends its own (probe 1 motor, probe 2 battery)
+const int     TEMP_HYST      = 3;      // a hot probe must cool this far below its limit to clear
+const int     TEMP_HOT_MAX   = 50;     // max speed % while a probe is over its limit
+
+// ---------------- BLE UUIDs (same values are in the app) ----------------
+#define SERVICE_UUID "6e7a0001-5c2b-4f1a-9d3e-0b7a1c2d3e4f"
+#define CMD_UUID     "6e7a0002-5c2b-4f1a-9d3e-0b7a1c2d3e4f"
+#define STATUS_UUID  "6e7a0003-5c2b-4f1a-9d3e-0b7a1c2d3e4f"
+
+// ---------------- Sound module I2C protocol (see araTrain_Sound.ino) ----------------
+// Each command is 3 bytes: [cmd, a, b]. Several may be sent in one transaction.
+enum : uint8_t { SND_ENGINE = 0x01, SND_SPEED = 0x02, SND_PLAY = 0x03, SND_LOOP = 0x04,
+                 SND_VOLUME = 0x05, SND_STOP_ALL = 0x06, SND_BRAKE = 0x07, SND_LAMP = 0x08 };
+const uint8_t CLIP_BELL = 3;
+struct SndMsg { uint8_t c, a, b; };
+
+// ---------------- State ----------------
+BLECharacteristic* statusChar = nullptr;
+QueueHandle_t cmdQueue, sndQueue;
+volatile bool connected = false;
+volatile bool justDisconnected = false;
+volatile bool soundOk = false;
+
+int   targetSpeed = 0;      // -100..100 from the throttle
+float currentSpeed = 0;     // -100..100 actually sent to the SyRen
+int   lastDir = 1;
+int   momentum = 3;
+int   maxSpeed = 60;
+bool  braking = false, stopping = false, estop = false, lowBatt = false;
+bool  linkFault = false;            // phone link lost while moving; cleared by the next command
+unsigned long cmdFlashAt = 0;       // when the last command (other than keep-alive) arrived
+bool  syrenReady = false;          // SyRen has had its autobaud byte since it last powered up
+unsigned long syrenInitAt = 2000;  // when to send it (ms); pushed back while traction power is off
+bool  lights[NUM_LAMPS] = { true, false, false, false };
+bool  lampsDimmed = false;
+bool  relayOn[NUM_RELAYS] = { false };
+int   brightPct = 100, dimPct = 25;
+float lampLevel[NUM_LAMPS] = { 0, 0, 0, 0 };         // current brightness 0..1, fades toward its target
+bool  autoHeadlights = true;
+bool  engineOn = false, bellOn = false;
+int   volume = 20;
+int   lastSentSpeed = -1;
+int   lastSentAux2 = -1;                       // aux 2 brightness last sent to the sound board (-1 = resend)
+float vbat = 0;
+volatile bool  inaOk = false;          // battery monitor answering
+volatile float inaV = 0, inaA = 0;     // volts, amps (+ = discharge)
+volatile float ahUsed = 0;             // amp-hours used since the last reset (saved in flash)
+volatile bool  ahKnown = false;
+volatile bool  inaResetReq = false;
+volatile float socPct = -1;            // state of charge, -1 = unknown
+volatile bool  socRested = false;      // checked against resting voltage this session
+volatile uint32_t phoneUnix = 0;       // phone clock at phoneUnixMs (0 = not received)
+volatile unsigned long phoneUnixMs = 0;
+
+// Wheel sensor (hall pulses counted in an interrupt)
+portMUX_TYPE hallMux = portMUX_INITIALIZER_UNLOCKED;
+volatile uint32_t hallCount = 0, hallLastUs = 0, hallPeriodUs = 0;
+volatile float wheelCal = 1.0;         // calibration factor, saved in flash
+volatile float odoMetres = 0, tripMetres = 0;
+volatile bool  tripResetReq = false, calSaveReq = false;
+bool     calActive = false, calRejected = false;
+uint32_t calStartCount = 0;
+float    groundIps = 0;                // ground speed, inches per second
+unsigned long lastOdoMsg = 0;
+OneWire owBus[NUM_TEMPS] = { OneWire(PIN_TEMP[0]), OneWire(PIN_TEMP[1]) };
+DallasTemperature tempSens[NUM_TEMPS] = { DallasTemperature(&owBus[0]), DallasTemperature(&owBus[1]) };
+bool  tempFound[NUM_TEMPS] = { false, false };
+float tempC[NUM_TEMPS] = { NAN, NAN };
+int   tempLimit[NUM_TEMPS] = { TEMP_LIMIT_DEFAULT[0], TEMP_LIMIT_DEFAULT[1] };
+bool  tempHot[NUM_TEMPS] = { false, false };
+unsigned long lastTempRead = 0, lastTempMsg = 0, tempRescanAt = 0;
+
+// Start (or restart) one probe: non-blocking conversions, 11-bit (0.125 C, 375 ms)
+void tempStart(int i) {
+  tempSens[i].begin();
+  tempFound[i] = tempSens[i].getDeviceCount() > 0;
+  if (tempFound[i]) {
+    tempSens[i].setResolution(11);
+    tempSens[i].setWaitForConversion(false);
+    tempSens[i].requestTemperatures();
+  }
+}
+
+// Once a second: read each probe's last conversion and start the next. Probes can be plugged in later.
+void tempUpdate(unsigned long now) {
+  if (now - lastTempRead < 1000) return;
+  lastTempRead = now;
+  bool rescan = (long)(now - tempRescanAt) >= 0;
+  if (rescan) tempRescanAt = now + 5000;
+  for (int i = 0; i < NUM_TEMPS; i++) {
+    if (!tempFound[i]) {
+      tempC[i] = NAN; tempHot[i] = false;
+      if (rescan) tempStart(i);
+      continue;
+    }
+    float t = tempSens[i].getTempCByIndex(0);
+    if (t == DEVICE_DISCONNECTED_C || t < -55 || t > 125) { tempFound[i] = false; tempC[i] = NAN; tempHot[i] = false; continue; }
+    tempC[i] = t;
+    if (tempLimit[i] <= 0) tempHot[i] = false;
+    else if (t >= tempLimit[i]) tempHot[i] = true;
+    else if (t < tempLimit[i] - TEMP_HYST) tempHot[i] = false;
+    tempSens[i].requestTemperatures();
+  }
+}
+
+float inchesPerPulse() { return PI * WHEEL_DIAMETER_IN / MAGNETS * wheelCal; }
+
+void IRAM_ATTR hallISR() {
+  uint32_t t = micros();
+  portENTER_CRITICAL_ISR(&hallMux);
+  uint32_t dt = t - hallLastUs;
+  if (hallCount == 0 || dt >= HALL_DEBOUNCE_US) {
+    hallPeriodUs = hallCount ? dt : 0;
+    hallLastUs = t;
+    hallCount++;
+  }
+  portEXIT_CRITICAL_ISR(&hallMux);
+}
+unsigned long lastCmd = 0, lastStep = 0, lastStatus = 0, lowSince = 0, lastSpeedMsg = 0;
+
+// ---------------- SyRen packetized serial ----------------
+// Packet: address, command, value (0..127), checksum = (address + command + value) & 0x7F
+void syrenSend(uint8_t addr, uint8_t cmd, uint8_t val) {
+  uint8_t pkt[4] = { addr, cmd, val, (uint8_t)((addr + cmd + val) & 0x7F) };
+  Serial1.write(pkt, 4);
+}
+
+void syrenDrive(float speedPct) {        // -100..100
+  int p = (int)round(fabs(speedPct) * 127.0 / 100.0);
+  if (p > 127) p = 127;
+  bool fwd = speedPct >= 0;
+  syrenSend(SYREN_ADDR, fwd ? 0 : 1, p);   // command 0 = forward, 1 = backward
+  if (SYREN2_FITTED) {                      // 4 ms per packet at 9600 baud: both fit easily in 50 ms
+    bool fwd2 = SYREN2_REVERSED ? !fwd : fwd;
+    syrenSend(SYREN2_ADDR, fwd2 ? 0 : 1, p);
+  }
+}
+
+// ---------------- Outputs ----------------
+// ---------------- Lamp PWM (works on ESP32 core 2.x and 3.x) ----------------
+const uint32_t LAMP_PWM_HZ = 500;      // LDD-L DIM input accepts 100 Hz - 1 kHz
+const uint8_t  LAMP_PWM_BITS = 10;     // duty 0..1023
+
+void lampPwmSetup() {
+  for (int i = 0; i < NUM_LAMPS; i++) {
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+    ledcAttach(PIN_LAMP[i], LAMP_PWM_HZ, LAMP_PWM_BITS);
+#else
+    ledcSetup(i, LAMP_PWM_HZ, LAMP_PWM_BITS);
+    ledcAttachPin(PIN_LAMP[i], i);
+#endif
+  }
+}
+
+void lampWrite(int i, float level) {   // level 0..1 = perceived brightness
+  float lin = powf(level, 2.2f);       // gamma: equal slider steps look like equal brightness steps
+  uint32_t off = (uint32_t)round((1.0f - lin) * 1023);   // inverted: HIGH = DIM shorted = dark
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcWrite(PIN_LAMP[i], off);
+#else
+  ledcWrite(i, off);
+#endif
+}
+
+void sound(uint8_t c, uint8_t a, uint8_t b);   // defined below, with the sound-module code
+
+void applyLights() {                   // called every 50 ms
+  bool on[NUM_LAMPS];
+  for (int i = 0; i < NUM_LAMPS; i++) on[i] = lights[i];
+  if (autoHeadlights) {                // headlight switch follows direction of travel (aux lamps are always manual)
+    on[0] = lights[0] && lastDir > 0;
+    on[1] = lights[0] && lastDir < 0;
+  }
+  float target = (lampsDimmed ? dimPct : brightPct) / 100.0f;
+  for (int i = 0; i < NUM_LAMPS; i++) {
+    float t = on[i] ? target : 0;
+    float step = 0.1f;                 // fade: full change in about half a second
+    lampLevel[i] += constrain(t - lampLevel[i], -step, step);
+    lampWrite(i, lampLevel[i]);
+  }
+  // aux 2 on the sound board: send its target brightness when it changes; the sound Nano fades to it
+  int aux2 = on[3] ? (int)round(target * 100) : 0;
+  if (aux2 != lastSentAux2) { sound(SND_LAMP, 0, (uint8_t)aux2); lastSentAux2 = aux2; }
+}
+
+// ---------------- Sound module (optional) ----------------
+void sound(uint8_t c, uint8_t a = 0, uint8_t b = 0) {
+  SndMsg m = { c, a, b };
+  xQueueSend(sndQueue, &m, 0);           // never blocks the control loop
+}
+
+void soundResendState() {
+  sound(SND_VOLUME, volume);
+  sound(SND_ENGINE, engineOn);
+  sound(SND_LOOP, CLIP_BELL, bellOn);
+  lastSentSpeed = -1;
+  lastSentAux2 = -1;                     // applyLights() sends aux 2's level again
+}
+
+// ---------------- INA228 battery monitor (called only from the I2C task) ----------------
+bool inaWrite16(uint8_t reg, uint16_t v) {
+  Wire.beginTransmission(INA_ADDR);
+  Wire.write(reg); Wire.write((uint8_t)(v >> 8)); Wire.write((uint8_t)(v & 0xFF));
+  return Wire.endTransmission() == 0;
+}
+
+bool inaRead(uint8_t reg, uint8_t n, uint8_t* out) {
+  Wire.beginTransmission(INA_ADDR);
+  Wire.write(reg);
+  if (Wire.endTransmission(false) != 0) return false;     // repeated start
+  if (Wire.requestFrom((int)INA_ADDR, (int)n) != n) return false;
+  for (int i = 0; i < n; i++) out[i] = Wire.read();
+  return true;
+}
+
+bool inaInit() {
+  uint8_t id[2];
+  if (!inaRead(0x3E, 2, id) || id[0] != 0x54 || id[1] != 0x49) return false;   // "TI"
+  inaWrite16(0x00, 0x8000);            // CONFIG: reset
+  delay(3);
+  inaWrite16(0x00, 0x0000);            // CONFIG: ADCRANGE 0 = +/-163.84 mV shunt range
+  inaWrite16(0x01, 0xFB6A);            // ADC_CONFIG: continuous V+I+T, 1052 us each, 16x average
+  uint16_t cal = (uint16_t)round(13107.2e6 * CURRENT_LSB * SHUNT_OHMS);   // 1875 for 1.5 mohm / 50 A
+  return inaWrite16(0x02, cal);        // SHUNT_CAL
+}
+
+// Reads volts, amps and charge. chargeAh returns the INA228's own count since its last reset.
+bool inaPoll(float& volts, float& amps, float& chargeAh) {
+  uint8_t b[5];
+  if (!inaRead(0x05, 3, b)) return false;                       // VBUS: 20 bits in 23..4
+  volts = (((uint32_t)b[0] << 16 | (uint32_t)b[1] << 8 | b[2]) >> 4) * 195.3125e-6;
+  if (!inaRead(0x07, 3, b)) return false;                       // CURRENT: signed 20 bits
+  int32_t ci = (int32_t)((uint32_t)b[0] << 24 | (uint32_t)b[1] << 16 | (uint32_t)b[2] << 8) >> 12;
+  amps = ci * CURRENT_LSB;
+  if (!inaRead(0x0A, 5, b)) return false;                       // CHARGE: signed 40 bits, coulombs
+  int64_t q = (int64_t)((uint64_t)b[0] << 56 | (uint64_t)b[1] << 48 | (uint64_t)b[2] << 40 |
+                        (uint64_t)b[3] << 32 | (uint64_t)b[4] << 24) >> 24;
+  chargeAh = q * CURRENT_LSB / 3600.0;
+  return true;
+}
+
+// State of charge (%) from the resting voltage of one 12 V battery, by interpolating OCV_TABLE.
+float socFromRestingVolts(float v12) {
+  if (v12 >= OCV_TABLE[0]) return 100;
+  for (int i = 0; i < 9; i++)
+    if (v12 >= OCV_TABLE[i + 1])
+      return 100 - 10 * i - 10 * (OCV_TABLE[i] - v12) / (OCV_TABLE[i] - OCV_TABLE[i + 1]);
+  float s = 10 - 10 * (OCV_TABLE[9] - v12) / (OCV_TABLE[8] - OCV_TABLE[9]);   // below 10%: extend the last step
+  return s < 0 ? 0 : s;
+}
+
+// Runs as its own FreeRTOS task: a slow or missing module can't stall driving.
+// Owns the I2C bus: sound module (optional) and INA228 battery monitor (optional).
+void soundTask(void*) {
+  Wire.begin(PIN_SDA, PIN_SCL, 100000);  // 100 kHz: more tolerant of cable noise
+  Wire.setTimeOut(20);
+  unsigned long lastProbe = 0, lastIna = 0, lastInaProbe = 0;
+
+  Preferences prefs;                     // state of charge survives switching off
+  prefs.begin("aratrain", false);
+  float effAh = prefs.getFloat("ah", 0); // load-corrected amp-hours used, saved
+  float lastSaved = effAh, qPrev = 0, drawnSinceBoot = 0;
+  uint32_t savedOff = prefs.getUInt("off", 0);   // phone clock when last running (0 = unknown)
+  unsigned long lastPoll = 0, lastTimeSave = 0;
+  bool firstReading = true, restChecked = false, staleCleared = false;
+  const float I20 = BATTERY_AH / 20.0;   // the 20-hour rate the capacity is quoted at
+  ahUsed = effAh; ahKnown = true;
+  socPct = constrain(100.0f * (1 - effAh / BATTERY_AH), 0.0f, 100.0f);
+
+  float odoM = prefs.getFloat("odo", 0), tripM = prefs.getFloat("trip", 0), lastOdoSave = odoM;
+  float cal = prefs.getFloat("cal", 1.0);
+  wheelCal = (cal > 0.8 && cal < 1.25) ? cal : 1.0;
+  odoMetres = odoM; tripMetres = tripM;
+  uint32_t lastHallCount = hallCount;
+
+  for (;;) {
+    // ----- odometer: runs at least 10 times a second -----
+    uint32_t hc = hallCount, dp = hc - lastHallCount;
+    lastHallCount = hc;
+    if (dp) { float d = dp * inchesPerPulse() * 0.0254; odoM += d; tripM += d; }
+    if (tripResetReq) { tripResetReq = false; tripM = 0; prefs.putFloat("trip", 0); }
+    if (calSaveReq)   { calSaveReq = false; prefs.putFloat("cal", wheelCal); }
+    if (odoM - lastOdoSave >= 25) {      // save every 25 m (about 65 writes per mile)
+      prefs.putFloat("odo", odoM); prefs.putFloat("trip", tripM); lastOdoSave = odoM;
+    }
+    odoMetres = odoM; tripMetres = tripM;
+
+    SndMsg m;
+    if (xQueueReceive(sndQueue, &m, pdMS_TO_TICKS(100)) == pdTRUE) {
+      uint8_t buf[24]; int n = 0;
+      do { buf[n++] = m.c; buf[n++] = m.a; buf[n++] = m.b; }
+      while (n < 24 && xQueueReceive(sndQueue, &m, 0) == pdTRUE);
+      if (soundOk) {
+        Wire.beginTransmission(SOUND_ADDR);
+        Wire.write(buf, n);
+        if (Wire.endTransmission() != 0) soundOk = false;
+      }
+    }
+    if (millis() - lastProbe > 2000) {     // is the module there?
+      lastProbe = millis();
+      bool ok = false;
+      if (Wire.requestFrom((int)SOUND_ADDR, 4) == 4) {
+        uint8_t magic = Wire.read();
+        while (Wire.available()) Wire.read();
+        ok = (magic == 0xA5);
+      }
+      if (ok && !soundOk) { soundOk = true; soundResendState(); Serial.println("Sound module found"); }
+      if (!ok && soundOk) { soundOk = false; Serial.println("Sound module lost"); }
+    }
+
+    // ----- battery monitor -----
+    if (!inaOk && millis() - lastInaProbe > 2000) {
+      lastInaProbe = millis();
+      if (inaInit()) {                     // the INA228's own count starts again from 0
+        qPrev = 0; lastPoll = millis();
+        inaOk = true; Serial.println("INA228 battery monitor found");
+      }
+    }
+    if (inaOk && millis() - lastIna >= 250) {
+      lastIna = millis();
+      float v, a, q;
+      if (inaPoll(v, a, q)) {
+        inaV = v; inaA = a;
+        float dt = (millis() - lastPoll) / 1000.0; lastPoll = millis();
+        float dq = q - qPrev; qPrev = q;   // amp-hours since the last reading (+ = discharge)
+        if (dq > 0) {
+          float amps = dt > 0 ? dq * 3600 / dt : 0;
+          float k = (PEUKERT > 1 && amps > I20) ? powf(amps / I20, PEUKERT - 1) : 1;   // heavy loads cost more
+          effAh += dq * k;
+          drawnSinceBoot += dq;
+        } else {
+          effAh += dq * CHARGE_EFF;        // regenerative braking puts some back
+        }
+
+        if (firstReading) {                // freshly charged battery at switch-on: start at 100%
+          firstReading = false;
+          if (AUTO_RESET_FULL_V > 0 && v >= AUTO_RESET_FULL_V && fabs(a) < 2.0 && effAh > 0.5) {
+            inaResetReq = true; Serial.println("Battery looks fully charged - gauge reset");
+          }
+        }
+        if (inaResetReq) { inaResetReq = false; effAh = 0; }
+
+        // Rest check: once the phone has sent its clock, see how long the loco was off.
+        uint32_t pu = phoneUnix;
+        if (pu && !restChecked) {
+          restChecked = true;
+          uint32_t now = pu + (millis() - phoneUnixMs) / 1000;
+          if (savedOff && now > savedOff && now - savedOff >= REST_SECONDS && fabs(a) < 1.0 && drawnSinceBoot < 0.2) {
+            float s = socFromRestingVolts(v / 2);         // two 12 V batteries in series
+            effAh = BATTERY_AH * (1 - s / 100);
+            socRested = true;
+            Serial.printf("Rested %lu h: resting voltage %.2f V -> %.0f%%\n", (unsigned long)((now - savedOff) / 3600), v, s);
+          }
+        }
+        if (pu && millis() - lastTimeSave > 60000) {      // remember when we were last running
+          lastTimeSave = millis();
+          prefs.putUInt("off", pu + (millis() - phoneUnixMs) / 1000);
+        }
+        if (!pu && !staleCleared && drawnSinceBoot > 0.2) {  // driven without a clock: old timestamp is no longer valid
+          staleCleared = true; prefs.putUInt("off", 0); savedOff = 0;
+        }
+
+        if (effAh < 0) effAh = 0;
+        if (effAh > BATTERY_AH * 1.2) effAh = BATTERY_AH * 1.2;
+        ahUsed = effAh;
+        socPct = constrain(100.0f * (1 - effAh / BATTERY_AH), 0.0f, 100.0f);
+        if (fabs(effAh - lastSaved) >= 0.1 || (effAh == 0 && lastSaved != 0)) {
+          prefs.putFloat("ah", effAh); lastSaved = effAh;  // about 700 writes per full discharge
+        }
+      } else {
+        inaOk = false; Serial.println("INA228 battery monitor lost");
+      }
+    } else if (!inaOk && inaResetReq) {    // reset requested with no monitor: clear the saved figure
+      inaResetReq = false; effAh = 0; ahUsed = 0; socPct = 100;
+      prefs.putFloat("ah", 0); lastSaved = 0;
+    }
+  }
+}
+
+// ---------------- Commands ----------------
+void handleCommand(const char* c) {
+  lastCmd = millis();
+  linkFault = false;
+  if (c[0] != 'K') cmdFlashAt = lastCmd;
+  int n = atoi(c + 1);
+  switch (c[0]) {
+    case 'T': targetSpeed = constrain(n, -100, 100);
+              if (n != 0) lastDir = n > 0 ? 1 : -1;
+              stopping = false;
+              break;
+    case 'X': targetSpeed = 0; stopping = true; break;
+    case 'B': braking = (n == 1); sound(SND_BRAKE, braking); break;
+    case 'M': momentum = constrain(n, 0, 10); break;
+    case 'Y': maxSpeed = constrain(n, 10, 100); break;
+    case 'L': { int i = c[1] - '0'; if (i >= 0 && i < NUM_LAMPS) lights[i] = (c[2] == '1'); } break;
+    case 'D': lampsDimmed = (n == 1); break;
+    case 'P': brightPct = constrain(n, 5, 100); break;
+    case 'U': dimPct = constrain(n, 5, 100); break;
+    case 'A': autoHeadlights = (n == 1); break;
+    case 'E': engineOn = (n == 1); sound(SND_ENGINE, engineOn); break;
+    case 'S': if (n >= 1 && n <= 32) sound(SND_PLAY, n); break;
+    case 'G': bellOn = (n == 1); sound(SND_LOOP, CLIP_BELL, bellOn); break;
+    case 'V': volume = constrain(n, 0, 30); sound(SND_VOLUME, volume); break;
+    case 'R': inaResetReq = true; break;
+    case 'Z': phoneUnixMs = millis(); phoneUnix = strtoul(c + 1, nullptr, 10); break;
+    case 'O': tripResetReq = true; break;
+    case 'Q': calStartCount = hallCount; calActive = true; calRejected = false; break;
+    case 'W': if (calActive) {
+                calActive = false;
+                uint32_t pulses = hallCount - calStartCount;
+                float nominal = PI * WHEEL_DIAMETER_IN / MAGNETS;
+                float c2 = (pulses >= 20 && n > 0) ? n / (pulses * nominal) : 0;
+                if (c2 > 0.8 && c2 < 1.25) { wheelCal = c2; calSaveReq = true; calRejected = false; }
+                else calRejected = true;       // too few pulses or a wheel size more than 20% off
+              }
+              break;
+    case 'J': { int i = c[1] - '1'; if (i >= 0 && i < NUM_RELAYS) { relayOn[i] = (c[2] == '1'); digitalWrite(PIN_RELAY[i], relayOn[i] ? HIGH : LOW); } } break;
+    case 'H': { int i = c[1] - '1'; if (i >= 0 && i < NUM_TEMPS) tempLimit[i] = constrain(atoi(c + 2), 0, 150); } break;
+    case 'K': break;
+  }
+}
+
+class ServerCB : public BLEServerCallbacks {
+  void onConnect(BLEServer*) override { connected = true; }
+  void onDisconnect(BLEServer*) override { connected = false; justDisconnected = true; }
+};
+
+class CmdCB : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic* ch) override {
+    String v = String(ch->getValue().c_str());   // core 2.x and 3.x
+    char buf[24] = { 0 };
+    v.toCharArray(buf, sizeof(buf));
+    xQueueSend(cmdQueue, buf, 0);
+  }
+};
+
+// ---------------- Setup ----------------
+// ---------------- Status LEDs (on the Nano itself) ----------------
+//   RGB LED:  green slow blink  powered, waiting for a phone
+//             green steady      phone connected
+//             red steady        e-stop open
+//             red fast blink    low battery, or the phone link dropped while moving
+//             amber             brake on
+//             blue flash        a command arrived (keep-alives don't flash)
+//   Yellow L LED: short blink once a second while the firmware runs. If it stops, the sketch has hung.
+// The RGB LED is lit by pulling its pins LOW.
+void rgbSet(bool r, bool g, bool b) {
+  if (RGB_SWAP_GREEN_BLUE) { bool t = g; g = b; b = t; }
+  digitalWrite(LED_RED, r ? LOW : HIGH);
+  digitalWrite(LED_GREEN, g ? LOW : HIGH);
+  digitalWrite(LED_BLUE, b ? LOW : HIGH);
+}
+
+void statusLedInit() {
+  pinMode(LED_RED, OUTPUT); pinMode(LED_GREEN, OUTPUT); pinMode(LED_BLUE, OUTPUT);
+  pinMode(LED_BUILTIN, OUTPUT);
+  rgbSet(false, false, false);
+  digitalWrite(LED_BUILTIN, LOW);
+}
+
+void updateStatusLeds(unsigned long now) {
+  static unsigned long last = 0;
+  if (now - last < 20) return;
+  last = now;
+  bool r = false, g = false, b = false;
+  bool fault = lowBatt || linkFault;
+  if (estop)                 r = true;
+  else if (fault)            r = (now / 125) % 2;          // 4 flashes a second
+  else if (braking)          { r = true; g = true; }       // amber
+  else if (connected)        g = true;
+  else                       g = (now / 1000) % 2;         // 1 s on, 1 s off
+  if (!estop && !fault && now - cmdFlashAt < 60) { r = false; g = false; b = true; }
+  rgbSet(r, g, b);
+  digitalWrite(LED_BUILTIN, (now % 1000) < 80 ? HIGH : LOW);
+}
+
+void setup() {
+  lampPwmSetup();                        // first thing: lamps dark (they are ON while DIM is open)
+  for (int i = 0; i < NUM_LAMPS; i++) lampWrite(i, 0);
+  statusLedInit();
+  for (int i = 0; i < NUM_RELAYS; i++) { digitalWrite(PIN_RELAY[i], LOW); pinMode(PIN_RELAY[i], OUTPUT); }   // relays off
+  Serial.begin(115200);
+  pinMode(PIN_ESTOP, INPUT_PULLUP);
+  pinMode(PIN_HALL, INPUT_PULLUP);       // the external 10k pull-up does the real work
+  attachInterrupt(digitalPinToInterrupt(PIN_HALL), hallISR, FALLING);   // A3144 pulls low at each magnet
+  applyLights();
+
+  // SyRen serial. The autobaud byte is sent from loop() once traction power is on.
+  Serial1.begin(9600, SERIAL_8N1, -1, PIN_SYREN_TX);
+
+  analogReadResolution(12);
+  for (int i = 0; i < NUM_TEMPS; i++) tempStart(i);
+  tempRescanAt = millis() + 5000;
+
+  cmdQueue = xQueueCreate(16, 24);
+  sndQueue = xQueueCreate(32, sizeof(SndMsg));
+  xTaskCreatePinnedToCore(soundTask, "sound-i2c", 4096, nullptr, 1, nullptr, 0);
+
+  BLEDevice::init(DEVICE_NAME);
+  BLEServer* server = BLEDevice::createServer();
+  server->setCallbacks(new ServerCB());
+  BLEService* svc = server->createService(SERVICE_UUID);
+  BLECharacteristic* cmd = svc->createCharacteristic(
+      CMD_UUID, BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR);
+  cmd->setCallbacks(new CmdCB());
+  statusChar = svc->createCharacteristic(
+      STATUS_UUID, BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_NOTIFY);
+  statusChar->addDescriptor(new BLE2902());
+  svc->start();
+  BLEAdvertising* adv = BLEDevice::getAdvertising();
+  adv->addServiceUUID(SERVICE_UUID);
+  adv->setScanResponse(true);
+  BLEDevice::startAdvertising();
+  Serial.printf("Advertising as %s\n", DEVICE_NAME);
+}
+
+// ---------------- Loop ----------------
+void loop() {
+  unsigned long now = millis();
+  updateStatusLeds(now);
+
+  char buf[24];
+  while (xQueueReceive(cmdQueue, buf, 0) == pdTRUE) handleCommand(buf);
+
+  // Failsafes -> controlled stop
+  if (justDisconnected) {
+    justDisconnected = false;
+    if (targetSpeed != 0 || fabs(currentSpeed) > 0.5) linkFault = true;
+    targetSpeed = 0; stopping = true; braking = false;
+    bellOn = false; sound(SND_LOOP, CLIP_BELL, 0);
+    delay(100);
+    BLEDevice::startAdvertising();
+    Serial.println("Phone disconnected - stopping");
+  }
+  if (targetSpeed != 0 && now - lastCmd > KEEPALIVE_TIMEOUT) {
+    targetSpeed = 0; stopping = true; linkFault = true;
+    Serial.println("No keep-alive - stopping");
+  }
+  estop = USE_ESTOP_INPUT && digitalRead(PIN_ESTOP) == HIGH;  // contact open
+  if (estop) {
+    // Traction power is off (contactor open). Hold everything at zero; the
+    // driver has to move the throttle again after the e-stop is released.
+    targetSpeed = 0; stopping = true; currentSpeed = 0;
+    if (syrenReady) Serial.println("E-stop open - traction power off");
+    syrenReady = false;
+    syrenInitAt = now + 2000;          // SyRen reboots when power returns: give it 2 s
+  }
+  if (!syrenReady && !estop && (long)(now - syrenInitAt) >= 0) {
+    Serial1.write(0xAA);               // autobaud: every SyRen on the line locks onto our 9600 baud
+    syrenReady = true;
+    Serial.println("SyRen initialised");
+  }
+
+  // Battery: smoothed reading, low for 10 s -> limit speed
+  // INA228 if present, else the optional A0 divider, else unknown (no low-battery limit)
+  bool vbatValid = inaOk || USE_A0_FALLBACK;
+  if (inaOk) vbat = inaV;
+  else if (USE_A0_FALLBACK) vbat += (analogReadMilliVolts(PIN_VBAT) / 1000.0 * VBAT_DIVIDER * VBAT_CAL - vbat) * 0.02;
+  if (vbatValid && vbat < VBAT_LOW) { if (!lowSince) lowSince = now; if (now - lowSince > 10000) lowBatt = true; }
+  else { lowSince = 0; lowBatt = false; }
+
+  tempUpdate(now);
+  bool tooHot = tempHot[0] || tempHot[1];
+
+  // Speed control every 50 ms (also refreshes the SyRen command)
+  if (now - lastStep >= 50) {
+    float dt = (now - lastStep) / 1000.0;
+    if (dt > 0.2) dt = 0.05;
+    lastStep = now;
+    int limit = lowBatt ? min(maxSpeed, LOW_BATT_MAX) : maxSpeed;
+    if (tooHot) limit = min(limit, TEMP_HOT_MAX);
+    float tgt = targetSpeed * limit / 100.0;
+    if (braking || stopping) tgt = 0;
+    if (!syrenReady) { tgt = 0; currentSpeed = 0; }   // never start moving the instant power returns
+
+    bool slowing = fabs(tgt) < fabs(currentSpeed) || tgt * currentSpeed < 0;
+    float secs = momentum * 1.5;                     // 0 -> full in momentum * 1.5 s
+    if (slowing) {
+      if (stopping)     secs = STOP_SECONDS;
+      else if (braking) secs = BRAKE_SECONDS;
+      else if (secs < 1.0) secs = 1.0;               // never slam to a halt with riders on
+    } else if (secs < 1.0) secs = 1.0;
+    float step = 100.0 * dt / secs;
+    currentSpeed += constrain(tgt - currentSpeed, -step, step);
+    if (fabs(currentSpeed) < 0.5 && tgt == 0) currentSpeed = 0;
+
+    if (syrenReady) syrenDrive(currentSpeed);   // nothing is sent to an unpowered SyRen
+    applyLights();
+  }
+
+  // Engine pitch on the sound module follows speed (max 10 updates/s)
+  int sp = (int)round(fabs(currentSpeed));
+  if (sp != lastSentSpeed && now - lastSpeedMsg >= 100) {
+    lastSpeedMsg = now; lastSentSpeed = sp;
+    sound(SND_SPEED, sp);
+  }
+
+  // Ground speed from the time between wheel pulses
+  {
+    uint32_t last, period, count;
+    portENTER_CRITICAL(&hallMux);
+    last = hallLastUs; period = hallPeriodUs; count = hallCount;
+    portEXIT_CRITICAL(&hallMux);
+    uint32_t since = micros() - last;
+    float ips = 0;
+    if (count >= 2 && period > 0 && since < HALL_TIMEOUT_US) {
+      uint32_t p = since > period ? since : period;   // slowing down: don't wait for the next pulse
+      ips = inchesPerPulse() * 1e6 / p;
+    }
+    groundIps += (ips - groundIps) * (ips == 0 ? 1.0f : 0.3f);
+  }
+
+  if (connected && now - lastOdoMsg >= 1000) {
+    lastOdoMsg = now;
+    uint32_t tot = (uint32_t)odoMetres, trip = (uint32_t)tripMetres;
+    uint16_t cal = (uint16_t)round(wheelCal * 10000);
+    uint8_t o[13] = { 2, (uint8_t)tot, (uint8_t)(tot >> 8), (uint8_t)(tot >> 16), (uint8_t)(tot >> 24),
+                      (uint8_t)trip, (uint8_t)(trip >> 8), (uint8_t)(trip >> 16), (uint8_t)(trip >> 24),
+                      (uint8_t)cal, (uint8_t)(cal >> 8), (uint8_t)MAGNETS,
+                      (uint8_t)((calActive ? 1 : 0) | (calRejected ? 2 : 0)) };
+    statusChar->setValue(o, sizeof(o));
+    statusChar->notify();
+  }
+
+  if (connected && now - lastTempMsg >= 1000) {
+    lastTempMsg = now;
+    int16_t t1 = isnan(tempC[0]) ? 0x7FFF : (int16_t)round(tempC[0] * 10);
+    int16_t t2 = isnan(tempC[1]) ? 0x7FFF : (int16_t)round(tempC[1] * 10);
+    uint8_t t[8] = { 3, (uint8_t)(t1 & 0xFF), (uint8_t)((uint16_t)t1 >> 8), (uint8_t)(t2 & 0xFF), (uint8_t)((uint16_t)t2 >> 8),
+                     (uint8_t)tempLimit[0], (uint8_t)tempLimit[1],
+                     (uint8_t)((tempFound[0] ? 1 : 0) | (tempFound[1] ? 2 : 0) | (tempHot[0] ? 4 : 0) | (tempHot[1] ? 8 : 0)) };
+    statusChar->setValue(t, sizeof(t));
+    statusChar->notify();
+  }
+
+  if (connected && now - lastStatus >= 250) {
+    lastStatus = now;
+    bool ina = inaOk;
+    float ah = ahUsed;
+    int w = (lowBatt ? 1 : 0) | (estop ? 2 : 0) | (soundOk ? 0 : 4) | (stopping && currentSpeed != 0 ? 8 : 0)
+          | (ina ? 0 : 16) | (ahKnown && socPct >= 0 && socPct <= 50 ? 32 : 0)
+          | (tempHot[0] ? 64 : 0) | (tempHot[1] ? 128 : 0);
+    uint16_t cv = vbatValid ? (uint16_t)constrain((int)round(vbat * 100), 0, 65000) : 0xFFFF;
+    int16_t  da = ina ? (int16_t)constrain((int)round(inaA * 10), -32000, 32000) : 0x7FFF;
+    int16_t  wt = ina ? (int16_t)constrain((int)round(inaV * inaA), -32000, 32000) : 0x7FFF;
+    uint16_t ac = ahKnown ? (uint16_t)constrain((int)round(ah * 100), 0, 65000) : 0xFFFF;
+    float sp = socPct;
+    uint16_t mms = (uint16_t)constrain((int)round(groundIps * 25.4), 0, 65000);
+    uint8_t b[17] = { 1, (uint8_t)(int8_t)round(currentSpeed), (uint8_t)(int8_t)targetSpeed, (uint8_t)w,
+                      (uint8_t)(cv & 0xFF), (uint8_t)(cv >> 8), (uint8_t)(da & 0xFF), (uint8_t)((uint16_t)da >> 8),
+                      (uint8_t)(wt & 0xFF), (uint8_t)((uint16_t)wt >> 8), (uint8_t)(ac & 0xFF), (uint8_t)(ac >> 8),
+                      (uint8_t)BATTERY_AH, (uint8_t)(ahKnown && sp >= 0 ? (int)round(sp) : 0xFF),
+                      (uint8_t)((socRested ? 1 : 0) | (relayOn[0] ? 2 : 0)), (uint8_t)(mms & 0xFF), (uint8_t)(mms >> 8) };
+    statusChar->setValue(b, sizeof(b));
+    statusChar->notify();
+  }
+}

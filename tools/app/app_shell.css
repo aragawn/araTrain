@@ -1,0 +1,75 @@
+/* ---------- app shell ---------- */
+html,body{height:100%}
+body{display:flex;flex-direction:column;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+input,#log{-webkit-user-select:text;user-select:text}
+.appbar{display:flex;align-items:center;gap:6px;background:var(--sky);color:#fff;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px}
+.appbar h1{flex:1;margin:0;font-size:26px}
+.appbar button{min-height:40px;padding:0 11px;border:0;background:#fff;color:#15171c}
+.appbar button.on{background:#e8eef7;color:#15171c;box-shadow:inset 0 0 0 2px #fff}
+#bt{background:#fff}
+body[data-mode=ble] #bt,body[data-mode=lost] #bt{background:#3a414c;color:#fff}
+#demo.on{background:#f2b632}
+#stop2{background:var(--red);color:#fff;font:700 20px "Barlow Condensed","Roboto Condensed",sans-serif-condensed,Roboto,sans-serif;letter-spacing:.04em;padding:0 18px}
+#status{background:var(--sky);color:#d6e2f2;font-size:13px;padding:0 12px 8px;border-bottom:1px solid rgba(255,255,255,.12)}
+body[data-mode=lost] #status{background:#f2b632;color:#15171c;padding-top:6px;font-weight:600}
+main{flex:1;overflow-y:auto;overscroll-behavior:contain}
+.pane{display:none;padding:0;border:0}.pane.on{display:block}
+.pane .wrap{padding-top:14px;padding-bottom:24px}
+.side{display:flex;flex-direction:column;gap:14px}
+
+
+.drivegrid{padding:14px 0 20px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{border:0;border-radius:0;background:none;min-height:56px;color:var(--mute);font-size:16px}
+.tabs button[aria-selected=true]{color:var(--blue);box-shadow:inset 0 3px 0 var(--blue)}
+#installBtn{width:100%;margin-top:12px;background:var(--blue);color:#fff;border:0}
+#wakeT{width:100%}
+.sb{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sb #stop,.sb #brake{min-height:84px;width:100%}
+.sb #stop{font-size:26px}.sb #brake{font-size:17px}
+/* notices sit in the ground strip under the rails, so nothing moves when one appears */
+.scene{height:196px}
+.scene .alerts{position:absolute;left:0;right:0;bottom:0;height:calc(22% - 2px);display:flex;flex-wrap:nowrap;align-items:center;gap:6px;padding:0 10px;background:none;overflow-x:auto;scrollbar-width:none;z-index:3}
+.scene .alerts span{flex:none;padding:4px 10px;font-size:13px;white-space:nowrap}
+#loco{width:min(300px,44vw)}
+label.ck{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;min-height:44px;padding:6px 0;border-top:1px solid var(--line)}
+label.ck input{width:20px;height:20px;accent-color:var(--blue);transform:translateY(3px)}
+label.ck small{flex-basis:100%;padding-left:30px;color:var(--mute);font-size:13px}
+.brow{display:grid;grid-template-columns:minmax(0,1fr) 104px 44px;gap:6px;margin-bottom:10px;padding:8px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.brow select[aria-label='Board output']{grid-column:1/-1;grid-row:2}
+.brow input,.brow select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 8px;font-size:15px}
+.brow .del{padding:0}
+#defBtn.arm{background:#f0a400;color:#15171c;border-color:#f0a400}
+/* the Drive screen fits the phone: the scene and controls take what they need, the throttle fills the rest */
+#p-drive.on{display:flex;flex-direction:column;height:100%}
+#p-drive .scene{flex:none;height:clamp(118px,21vh,180px)}
+#p-drive .wrap{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;padding:10px 10px}
+#p-drive .drivegrid{flex:1;min-height:0;display:flex;padding:0}
+#p-drive .cab{flex:1;min-height:0;padding:10px;gap:10px;grid-template-columns:minmax(0,1fr) clamp(92px,26vw,150px)}
+#p-drive .ctl{gap:7px;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#p-drive .ctl h3{font-size:15px;margin:2px 0 4px}
+#p-drive .ctl button{min-height:40px;font-size:15px;line-height:1.15}
+#p-drive .grid2{gap:6px}
+#p-drive .sb #stop,#p-drive .sb #brake{min-height:62px}
+#p-drive .sb #stop{font-size:26px}
+#p-drive .thrcol{min-height:0;gap:4px}
+#p-drive .thrcol .big{font-size:34px}
+#p-drive #thr{min-height:0;flex:1}
+@media (max-height:820px){
+  #p-drive .scene{height:clamp(110px,18vh,150px)}
+  #p-drive .ctl{gap:5px}
+  #p-drive .ctl h3{font-size:14px;margin:0 0 3px}
+  #p-drive .ctl button{min-height:36px;font-size:14px}
+  #p-drive .sb #stop,#p-drive .sb #brake{min-height:54px}
+  #p-drive .wrap{padding:8px}
+  #p-drive .cab{padding:8px}
+}
+.temps{grid-template-columns:repeat(2,minmax(0,1fr))}
+.temps small{display:block}.temps .lim{font-size:12px}
+.temps b.hot{color:var(--red)}
+.trow{display:grid;gap:4px;padding:8px 0;border-top:1px solid var(--line)}
+.trow input[type=text]{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;font-size:16px}
+.tset{padding:4px 0 10px 30px;display:grid;gap:2px}
+.tset input[type=text]{display:block;width:100%;min-height:44px;margin-top:4px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;font-size:16px}
+label.ck2{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}
+label.ck2 input{width:20px;height:20px;accent-color:var(--blue)}

@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "araTrain")(type "KiCad")(uri "${KIPRJMOD}/araTrain.kicad_sym")(options "")(descr "araTrain parts"))
+)
