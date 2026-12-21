@@ -14,14 +14,18 @@ Apple's browsers don't support Web Bluetooth.
 - **Gauges** screen: speed, trip and total distance, wheel calibration, battery state of charge, volts, amps
   and watts.
 - **Settings** screen:
-  - **Board build**: tick what's fitted: lamp driver 3 (aux 1), lamp driver 4 (aux 2, on the sound board), the
-    relay, the sound board. Lamp drivers 1 and 2 are always fitted; the Aux 2 button needs both lamp driver 4 and
-    the sound board ticked. Anything not ticked disappears from the Drive screen, and
-    without a sound board the sound buttons, volume and "No sound module" notice are hidden too.
+  - **Board build**: its own page, opened from Settings (the phone's back button returns). The basic main board
+    (SyRen 1 and lamp driver 1, front lamps) is always fitted. Tick the main board options you've fitted: lamp
+    driver 2 (rear lamps), lamp driver 3 (Aux 1), SyRen 2, the relay, temperature probes 1 and 2, the Hall effect
+    speed sensor, the INA228 voltage and current monitor, and the sound board connector. With the sound board
+    connector ticked, a sound board list appears: the DAC output is always fitted, with lamp driver 4 (Aux 2) and
+    the amplifier as options. What isn't fitted is hidden elsewhere: its output buttons, Follow direction (no rear
+    lamps), speed and distance (no speed sensor), the Battery gauge and battery alerts (no INA228), and the sound
+    controls (no sound board). Without the amplifier, Volume sets the DAC's line level.
   - **Drive screen buttons**: up to 8 buttons, each with your own name, linked to one board output
     (lamp driver 1 to 4, or the relay), as a toggle (tap on, tap off) or hold (on only while pressed).
     A button on lamp driver 2 shows "auto" while Follow direction is on; tapping it takes manual control.
-  - **Temperature probes (optional)**: tick probe 1 and/or 2 under Board build if fitted (DS18B20 on TEMP 1 / TEMP 2). Each ticked probe gets a label (Motor, Battery by default), an alert level, and a choice to also
+  - **Temperature probes (optional)**: tick probe 1 and/or 2 on the Board build page if fitted (DS18B20 on TEMP 1 / TEMP 2). Each ticked probe gets a label (Motor, Battery by default), an alert level, and a choice to also
     cap the speed at 50% while it's hot. With the cap on the board enforces it and the alert is red; with it off the
     app just shows an amber alert. Readings appear on the Gauges screen in °F or °C (following mph / km/h).
   - Volume, speed limit, lamp brightness, momentum, the command log, and app options.

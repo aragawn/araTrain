@@ -174,6 +174,16 @@ label.ck small{flex-basis:100%;padding-left:30px;color:var(--mute);font-size:13p
 .tset input[type=text]{display:block;width:100%;min-height:44px;margin-top:4px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;font-size:16px}
 label.ck2{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}
 label.ck2 input{width:20px;height:20px;accent-color:var(--blue)}
+/* Board build page */
+button.go{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px}
+button.go span{font-size:24px;line-height:1}
+button.back{align-self:flex-start;min-height:44px;padding:0 14px}
+button.back span{font-size:20px;margin-right:2px}
+ul.basic{list-style:none;margin:0 0 6px;padding:0}
+ul.basic li{padding:8px 0 8px 30px;border-top:1px solid var(--line);position:relative}
+ul.basic li::before{content:"✓";position:absolute;left:4px;color:var(--blue);font-weight:700}
+ul.basic small{display:block;color:var(--mute);font-size:13px}
+#dimBtn.wide{grid-column:1/-1}
 
 </style>
 </head>
@@ -318,23 +328,8 @@ label.ck2 input{width:20px;height:20px;accent-color:var(--blue)}
   <div class="wrap side">
       <div class="box">
         <h3>Board build</h3>
-        <p class="hint" style="margin-top:0">Tick what's fitted on your main board. Lamp drivers 1 and 2 (front and rear) are always fitted. Outputs that aren't ticked are hidden from the Drive screen.</p>
-        <label class="ck"><input type="checkbox" data-b="ldd3"> Lamp driver 3 <small>LDD-350L, Aux 1 output (J12)</small></label>
-        <label class="ck"><input type="checkbox" data-b="ldd4"> Lamp driver 4 <small>LDD-350L, Aux 2 output on the sound board (J3); needs the sound board</small></label>
-        <label class="ck"><input type="checkbox" data-b="relay"> Relay <small>G5V-2, relay output (J15)</small></label>
-        <label class="ck"><input type="checkbox" data-b="sound"> Sound board <small>second Nano ESP32, DAC and amplifier</small></label>
-        <label class="ck"><input type="checkbox" data-b="temp1"> Temperature probe 1 <small>optional · DS18B20 on TEMP 1 (J7)</small></label>
-        <div class="tset" id="tRow1">
-          <label class="sl">Label<input type="text" id="tName1" maxlength="12" value="Motor"></label>
-          <label class="sl">Alert at <span id="tLimV1">90</span><input id="tLim1" type="range" min="20" max="120" step="5" value="90"></label>
-          <label class="ck2"><input type="checkbox" id="tCap1" checked> Also cap the speed at 50% while it's hot</label>
-        </div>
-        <label class="ck"><input type="checkbox" data-b="temp2"> Temperature probe 2 <small>optional · DS18B20 on TEMP 2 (J9)</small></label>
-        <div class="tset" id="tRow2">
-          <label class="sl">Label<input type="text" id="tName2" maxlength="12" value="Battery"></label>
-          <label class="sl">Alert at <span id="tLimV2">50</span><input id="tLim2" type="range" min="20" max="120" step="5" value="50"></label>
-          <label class="ck2"><input type="checkbox" id="tCap2" checked> Also cap the speed at 50% while it's hot</label>
-        </div>
+        <p class="hint" style="margin-top:0" id="buildSum"></p>
+        <button class="go" id="buildGo">Board build<span aria-hidden="true">›</span></button>
       </div>
       <div class="box">
         <h3>Drive screen buttons</h3>
@@ -344,7 +339,7 @@ label.ck2 input{width:20px;height:20px;accent-color:var(--blue)}
       </div>
       <div class="box">
         <h3>Settings</h3>
-        <label class="sl" id="volRow">Volume <span id="vv">20</span>/30<input id="vol" type="range" min="0" max="30" value="20"></label>
+        <label class="sl" id="volRow">Volume<span id="volNote"></span> <span id="vv">20</span>/30<input id="vol" type="range" min="0" max="30" value="20"></label>
         <label class="sl">Speed limit <span id="yv">60</span>% (start low with passengers)<input id="ymax" type="range" min="10" max="100" step="5" value="60"></label>
         <label class="sl">Lamp brightness <span id="pv">100</span>%<input id="pbr" type="range" min="5" max="100" step="5" value="100"></label>
         <label class="sl">Dimmed brightness <span id="uv">25</span>%<input id="udim" type="range" min="5" max="100" step="5" value="25"></label>
@@ -359,7 +354,50 @@ label.ck2 input{width:20px;height:20px;accent-color:var(--blue)}
         <p class="hint" id="wakeMsg">Stops the phone going to sleep mid-run. Closing or leaving the app still stops the train: the controller needs the app's keep-alive every half second.</p>
         <button id="installBtn" hidden>Install araTrain on this phone</button>
         <p class="hint" id="installMsg"></p>
-        <p class="hint">araTrain app v1.4.4 · works offline once installed · open source (MIT)</p>
+        <p class="hint">araTrain app v1.5.0 · works offline once installed · open source (MIT)</p>
+      </div>
+  </div>
+</section>
+<section class="pane" id="p-build" aria-label="Board build">
+  <div class="wrap side">
+      <button class="back" id="buildBack"><span aria-hidden="true">‹</span> Settings</button>
+      <div class="box">
+        <h3>Main board</h3>
+        <p class="hint" style="margin-top:0">Basic build, always fitted:</p>
+        <ul class="basic">
+          <li>SyRen 1 motor driver <small>SYREN 1 (J4)</small></li>
+          <li>Lamp driver 1 · front lamps <small>LDD-350L, FRONT LEDS (J14)</small></li>
+        </ul>
+        <p class="hint">Options: tick what's fitted. Outputs and readings that aren't fitted are hidden from the other screens.</p>
+        <label class="ck"><input type="checkbox" data-b="ldd2"> Lamp driver 2 · rear lamps <small>LDD-350L, REAR LEDS (J13). Without it, "Follow direction" is hidden and the front lamp stays on in reverse.</small></label>
+        <label class="ck"><input type="checkbox" data-b="ldd3"> Lamp driver 3 · Aux 1 <small>LDD-350L, AUX 1 LEDS (J12)</small></label>
+        <label class="ck"><input type="checkbox" data-b="syren2"> SyRen 2 <small>second motor driver, SYREN 2 (J6), set to address 129. The board drives both together; this is for your records.</small></label>
+        <label class="ck"><input type="checkbox" data-b="relay"> Relay <small>G5V-2, RELAY (J15)</small></label>
+        <label class="ck"><input type="checkbox" data-b="temp1"> Temperature probe 1 <small>DS18B20 on TEMP 1 (J7)</small></label>
+        <div class="tset" id="tRow1">
+          <label class="sl">Label<input type="text" id="tName1" maxlength="12" value="Motor"></label>
+          <label class="sl">Alert at <span id="tLimV1">90</span><input id="tLim1" type="range" min="20" max="120" step="5" value="90"></label>
+          <label class="ck2"><input type="checkbox" id="tCap1" checked> Also cap the speed at 50% while it's hot</label>
+        </div>
+        <label class="ck"><input type="checkbox" data-b="temp2"> Temperature probe 2 <small>DS18B20 on TEMP 2 (J9)</small></label>
+        <div class="tset" id="tRow2">
+          <label class="sl">Label<input type="text" id="tName2" maxlength="12" value="Battery"></label>
+          <label class="sl">Alert at <span id="tLimV2">50</span><input id="tLim2" type="range" min="20" max="120" step="5" value="50"></label>
+          <label class="ck2"><input type="checkbox" id="tCap2" checked> Also cap the speed at 50% while it's hot</label>
+        </div>
+        <label class="ck"><input type="checkbox" data-b="hall"> Hall effect speed sensor <small>A3144E on WHEEL SENSOR (J10). Without it there's no speed or distance, only motor output.</small></label>
+        <label class="ck"><input type="checkbox" data-b="ina"> INA228 voltage and current monitor <small>on INA228 (J8). Without it the Battery gauge and battery alerts are hidden.</small></label>
+        <label class="ck"><input type="checkbox" data-b="sound"> Sound board connector <small>TO SOUND BOARD (J5), with the sound board plugged in</small></label>
+      </div>
+      <div class="box" id="sndBuild">
+        <h3>Sound board</h3>
+        <p class="hint" style="margin-top:0">Basic build, always fitted:</p>
+        <ul class="basic">
+          <li>DAC output <small>second Nano ESP32, microSD card and PCM5102A DAC, line out on its 3.5 mm jack</small></li>
+        </ul>
+        <p class="hint">Options:</p>
+        <label class="ck"><input type="checkbox" data-b="ldd4"> Lamp driver 4 · Aux 2 <small>LDD-350L, AUX 2 LEDS (sound board J3)</small></label>
+        <label class="ck"><input type="checkbox" data-b="amp"> Amplifier <small>Adafruit MAX9744, drives speakers directly. Without it, Volume sets the DAC's line level.</small></label>
       </div>
   </div>
 </section>
@@ -460,7 +498,7 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function draw(){
   const s=st.cur,dirNow=s!==0?Math.sign(s):st.dir;
   const mph=st.ips*0.0568182,spd=st.km?mph*1.609344:mph,u=st.km?'km/h':'mph';
-  $('ro').textContent=spd.toFixed(spd<10?1:0);$('roUnit').textContent=u+' · motor '+Math.round(Math.abs(s))+'%';
+  if(!window.BUILD||BUILD.hall){$('ro').textContent=spd.toFixed(spd<10?1:0);$('roUnit').textContent=u+' · motor '+Math.round(Math.abs(s))+'%'}else{$('ro').textContent=Math.round(Math.abs(s));$('roUnit').textContent='% motor · no speed sensor'}
   $('gSpd').textContent=spd.toFixed(1);$('gUnit').textContent=u;$('gMotor').textContent=Math.round(Math.abs(s));
   const dk=st.km?1000:1609.344;$('gTrip').textContent=(st.trip/dk).toFixed(2);$('gTot').textContent=(st.odo/dk).toFixed(st.odo/dk<100?1:0);
   $('gTripL').textContent='trip, '+(st.km?'km':'miles');$('gTotL').textContent='total, '+(st.km?'km':'miles');
@@ -477,7 +515,7 @@ function draw(){
     $('bSrc').textContent=st.rested?'checked against resting voltage':'counted from amp-hours used';
     $('bAh').textContent=(has(st.ah)?st.ah.toFixed(1):'--')+' Ah used of '+st.cap+' Ah';$('gauge').setAttribute('aria-label','State of charge '+p+'%')}
   else{$('bFill').style.width='0';$('bSoc').textContent='--';$('socTop').textContent='';$('bSrc').textContent='no battery monitor';$('bAh').textContent='-- Ah used of '+st.cap+' Ah'}
-  const w=[];if(st.w&2)w.push(['red','E-stop open: traction power off']);if(st.w&8)w.push(['red','Stopping']);if(st.w&1)w.push(['red','Low battery: speed limited']);if(st.brake)w.push(['amb','Brake on']);if(st.w&32)w.push(['amb','Battery at 50% or less: recharge soon']);if((st.w&4)&&build.sound)w.push(['info','No sound module']);tempAlerts(w);if(st.w&16)w.push(['info','No battery monitor']);
+  const w=[];if(st.w&2)w.push(['red','E-stop open: traction power off']);if(st.w&8)w.push(['red','Stopping']);if(st.w&1)w.push(['red','Low battery: speed limited']);if(st.brake)w.push(['amb','Brake on']);if((st.w&32)&&BUILD.ina)w.push(['amb','Battery at 50% or less: recharge soon']);if((st.w&4)&&build.sound)w.push(['info','No sound module']);tempAlerts(w);if((st.w&16)&&BUILD.ina)w.push(['info','No battery monitor']);
   const wk=w.map(x=>x.join(':')).join('|');
   if(wk!==lastAlerts){lastAlerts=wk;const box=$('alerts');box.replaceChildren(...w.map(([c,t])=>{const e=document.createElement('span');e.className='al-'+c;e.textContent=t;return e}))}
   $('loco').classList.toggle('rev',false);
@@ -601,10 +639,16 @@ const store={get(k,d){try{const v=localStorage.getItem('ara-'+k);return v===null
 const panes=document.querySelectorAll('.pane'),tabsB=document.querySelectorAll('[data-pane]');
 function showPane(id){
   panes.forEach(p=>p.classList.toggle('on',p.id===id));
-  tabsB.forEach(b=>b.setAttribute('aria-selected',b.dataset.pane===id));
+  const tab=id==='p-build'?'p-settings':id;                 /* Board build is a page inside Settings */
+  tabsB.forEach(b=>b.setAttribute('aria-selected',b.dataset.pane===tab));
   $('stop2').hidden=id==='p-drive';$('main').scrollTop=0;
 }
-tabsB.forEach(b=>b.addEventListener('click',()=>showPane(b.dataset.pane)));
+tabsB.forEach(b=>b.addEventListener('click',()=>{if(onBuild)history.back();showPane(b.dataset.pane)}));
+/* Board build page: opened from Settings; the phone's back button returns to Settings */
+let onBuild=false;
+$('buildGo').addEventListener('click',()=>{onBuild=true;history.pushState({build:1},'');showPane('p-build')});
+$('buildBack').addEventListener('click',()=>history.back());
+addEventListener('popstate',()=>{if(onBuild){onBuild=false;if($('p-build').classList.contains('on'))showPane('p-settings')}});
 $('stop2').addEventListener('click',()=>$('stop').click());
 $('stop').addEventListener('click',()=>buzz(80));
 
@@ -645,10 +689,11 @@ if(!navigator.bluetooth)setStatus('Demo mode. Bluetooth needs Chrome on Android;
 
 /* ---------- board build and configurable output buttons ---------- */
 /* outputs on the main board: L0-L3 are the four lamp drivers, R0 is the relay */
-const OUTS=[{o:'L0',n:'Lamp driver 1 · front lamps (J14)'},{o:'L1',n:'Lamp driver 2 · rear lamps (J13)'},{o:'L2',n:'Lamp driver 3 · Aux 1 (J12)',need:'ldd3'},
+const OUTS=[{o:'L0',n:'Lamp driver 1 · front lamps (J14)'},{o:'L1',n:'Lamp driver 2 · rear lamps (J13)',need:'ldd2'},{o:'L2',n:'Lamp driver 3 · Aux 1 (J12)',need:'ldd3'},
             {o:'L3',n:'Lamp driver 4 · Aux 2 (sound board J3)',need:['ldd4','sound']},{o:'R0',n:'Relay on / off (J15)',need:'relay'}];
 const DEF_BTNS=[{n:'Front',o:'L0',m:'t'},{n:'Rear',o:'L1',m:'t'},{n:'Aux 1',o:'L2',m:'t'},{n:'Aux 2',o:'L3',m:'t'},{n:'Relay',o:'R0',m:'t'}];
-let build=Object.assign({ldd3:true,ldd4:true,relay:true,sound:true,temp1:false,temp2:false},store.get('build',{}));
+let build=Object.assign({ldd2:true,ldd3:true,syren2:true,relay:true,temp1:false,temp2:false,hall:true,ina:true,sound:true,ldd4:true,amp:true},store.get('build',{}));
+window.BUILD=build;                                       /* read by the driving code (speed readout, battery alerts) */
 let btns=store.get('buttons',null);if(!Array.isArray(btns))btns=DEF_BTNS.map(b=>({...b}));
 const fitted=o=>{const d=OUTS.find(x=>x.o===o);return !!d&&[].concat(d.need||[]).every(k=>build[k])};   /* need: one flag or a list */
 const outOn=o=>o[0]==='L'?!!st.lights[+o[1]]:!!st.relays[+o[1]];
@@ -682,7 +727,25 @@ function renderDrive(){
   });
   if(!list.length){const p=document.createElement('p');p.className='hint';p.textContent='No output buttons. Add some in Settings.';box.appendChild(p)}
   $('soundSec').hidden=!build.sound;$('volRow').hidden=!build.sound;
+  $('volNote').textContent=build.amp?'':' (line level)';
+  /* no rear lamp: Follow direction would leave the loco dark in reverse, so it goes off and is hidden */
+  if(!build.ldd2&&st.auto)setAuto(false);
+  $('auto').hidden=!build.ldd2;$('dimBtn').classList.toggle('wide',!build.ldd2);
   syncOutputs();
+}
+/* readings that need optional parts: speed and distance (Hall sensor), Battery (INA228) */
+function renderGauges(){
+  const h=!build.hall;
+  [$('gSpd').closest('.soc'),$('gTrip').parentElement,$('gTot').parentElement,$('gTripReset'),document.querySelector('details.cal')]
+    .forEach(e=>e.style.display=h?'none':'');             /* style, not hidden: these have their own display rules */
+  $('gSpd').closest('.box').querySelector('h3').textContent=h?'Motor':'Speed and distance';
+  $('bSoc').closest('.box').hidden=!build.ina;
+  $('sndBuild').hidden=!build.sound;
+  const main=[['ldd2','rear lamps'],['ldd3','Aux 1'],['syren2','SyRen 2'],['relay','relay'],['temp1','temp probe 1'],['temp2','temp probe 2'],
+              ['hall','speed sensor'],['ina','battery monitor'],['sound','sound board']].filter(([k])=>build[k]).map(([,n])=>n);
+  const snd=[['ldd4','Aux 2'],['amp','amplifier']].filter(([k])=>build[k]).map(([,n])=>n);
+  $('buildSum').textContent='Main board: SyRen 1, front lamps'+(main.length?', '+main.join(', '):'')+'.'+
+    (build.sound?' Sound board: DAC output'+(snd.length?', '+snd.join(', '):'')+'.':'');
 }
 function renderRows(){
   const rows=$('btnRows');rows.replaceChildren();
@@ -711,8 +774,8 @@ $('defBtn').addEventListener('click',()=>{const b=$('defBtn');
 document.querySelectorAll('[data-b]').forEach(cb=>{cb.checked=!!build[cb.dataset.b];cb.addEventListener('change',()=>{
   build[cb.dataset.b]=cb.checked;store.set('build',build);
   if(!cb.checked)OUTS.filter(d=>[].concat(d.need||[]).includes(cb.dataset.b)).forEach(d=>{if(outOn(d.o))setOut(d.o,false)});   /* switch off what's no longer fitted */
-  renderDrive();renderRows();lastAlerts=null;draw();renderTemps();if(/^temp/.test(cb.dataset.b))sendLimits()})});
-renderDrive();renderRows();
+  renderDrive();renderRows();renderGauges();lastAlerts=null;draw();renderTemps();if(/^temp/.test(cb.dataset.b))sendLimits()})});
+renderDrive();renderRows();renderGauges();
 
 /* ---------- temperature probes: optional, set up under Settings > Board build ---------- */
 /* Each ticked probe has a label, an alert level (deg C) and a choice of capping the speed. With the cap on, the board
