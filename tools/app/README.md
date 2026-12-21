@@ -9,6 +9,10 @@ Apple's browsers don't support Web Bluetooth.
 
 ## What's in it
 
+- A **readouts bar** under the title on every screen: battery volts and charge on the left, speed on the right, with
+  temperature probe 1 under the battery and probe 2 under the speed if you choose to show them. Connection messages
+  appear in the strip under the rails on the Drive screen (just above the tabs on the other screens) for a few
+  seconds, and stay, in amber, while a lost connection is being retried.
 - **Drive** screen (fits the screen, no scrolling): STOP and brake side by side, direction, throttle, your light and output buttons, and sound.
   Notices (no sound module, low battery, e-stop) appear in the strip under the rails, so the screen never jumps.
 - **Gauges** screen: speed, trip and total distance, wheel calibration, battery state of charge, volts, amps
@@ -25,9 +29,11 @@ Apple's browsers don't support Web Bluetooth.
   - **Drive screen buttons**: up to 8 buttons, each with your own name, linked to one board output
     (lamp driver 1 to 4, or the relay), as a toggle (tap on, tap off) or hold (on only while pressed).
     A button on lamp driver 2 shows "auto" while Follow direction is on; tapping it takes manual control.
-  - **Temperature probes (optional)**: tick probe 1 and/or 2 on the Board build page if fitted (DS18B20 on TEMP 1 / TEMP 2). Each ticked probe gets a label (Motor, Battery by default), an alert level, and a choice to also
-    cap the speed at 50% while it's hot. With the cap on the board enforces it and the alert is red; with it off the
-    app just shows an amber alert. Readings appear on the Gauges screen in °F or °C (following mph / km/h).
+  - **Temperature probes (optional)**: tick probe 1 and/or 2 on the Board build page if fitted (DS18B20 on TEMP 1 / TEMP 2).
+    Each ticked probe is then set up in Settings: a label (Motor, Battery by default), an alert level, a choice to also
+    cap the speed at 50% while it's hot, and a choice to also show it on the Drive screen (probe 1 on the left under the
+    battery, probe 2 on the right under the speed, in the readouts bar). With the cap on the board enforces it and the alert is red; with it
+    off the app just shows an amber alert. Readings always appear on the Gauges screen, in °F or °C (following mph / km/h).
   - Volume, speed limit, lamp brightness, momentum, the command log, and app options.
 - A **STOP** button in the top bar on the Gauges and Settings screens, so the train is always one tap from stopping.
 - **Keeps the screen on** while connected (can be turned off in Settings).
