@@ -73,3 +73,13 @@ label.ck small{flex-basis:100%;padding-left:30px;color:var(--mute);font-size:13p
 .tset input[type=text]{display:block;width:100%;min-height:44px;margin-top:4px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;font-size:16px}
 label.ck2{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}
 label.ck2 input{width:20px;height:20px;accent-color:var(--blue)}
+/* Board build page */
+button.go{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px}
+button.go span{font-size:24px;line-height:1}
+button.back{align-self:flex-start;min-height:44px;padding:0 14px}
+button.back span{font-size:20px;margin-right:2px}
+ul.basic{list-style:none;margin:0 0 6px;padding:0}
+ul.basic li{padding:8px 0 8px 30px;border-top:1px solid var(--line);position:relative}
+ul.basic li::before{content:"✓";position:absolute;left:4px;color:var(--blue);font-weight:700}
+ul.basic small{display:block;color:var(--mute);font-size:13px}
+#dimBtn.wide{grid-column:1/-1}

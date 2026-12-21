@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.4.4"
+APP_VERSION = "1.5.0"
 SRC = "template.html"
 OUT = "app"
 
@@ -97,7 +97,7 @@ boxes = ['<div class="box">' + p.rstrip() for p in t[i_side + len('<div class="s
 assert len(boxes) == 3, len(boxes)
 speed_box, battery_box, settings_box = boxes
 assert settings_box.count('<label class="sl">Volume') == 1
-settings_box = settings_box.replace('<label class="sl">Volume', '<label class="sl" id="volRow">Volume')
+settings_box = settings_box.replace('<label class="sl">Volume', '<label class="sl" id="volRow">Volume<span id="volNote"></span>')
 
 # ---------- script ----------
 js, _, _ = between(t, "<script>\n{\n", "\n}\n</script>")
@@ -121,6 +121,11 @@ js = rep(js, "  demoEngine();\n}", "  demoEngine();afterMode(m);\n}")
 js = rep(js, "function syncRear(){const b=$('rearBtn');b.textContent=st.auto?'Rear · auto':'Rear';b.setAttribute('aria-pressed',!st.auto&&st.lights[1])}", "function syncRear(){syncOutputs()}")
 js = rep(js, "function syncRelays(){document.querySelectorAll('.tog[data-r]').forEach(b=>b.setAttribute('aria-pressed',st.relays[+b.dataset.r]))}", "function syncRelays(){syncOutputs()}")
 js = rep(js, "if(st.w&4)w.push(['info','No sound module'])", "if((st.w&4)&&build.sound)w.push(['info','No sound module']);tempAlerts(w)")
+# optional parts (Settings > Board build): battery alerts need the INA228, the speed readout needs the Hall sensor
+js = rep(js, "if(st.w&32)w.push(", "if((st.w&32)&&BUILD.ina)w.push(")
+js = rep(js, "if(st.w&16)w.push(", "if((st.w&16)&&BUILD.ina)w.push(")
+js = rep(js, "$('ro').textContent=spd.toFixed(spd<10?1:0);$('roUnit').textContent=u+' · motor '+Math.round(Math.abs(s))+'%';",
+         "if(!window.BUILD||BUILD.hall){$('ro').textContent=spd.toFixed(spd<10?1:0);$('roUnit').textContent=u+' · motor '+Math.round(Math.abs(s))+'%'}else{$('ro').textContent=Math.round(Math.abs(s));$('roUnit').textContent='% motor · no speed sensor'}")
 # temperature packets (format 3) from firmware v1.3
 js = rep(js, "if(d.byteLength<13||d.getUint8(0)!==1)return;", "if(d.byteLength>=8&&d.getUint8(0)===3){onTemp(d);return}if(d.byteLength<13||d.getUint8(0)!==1)return;")
 js = rep(js, "if(dev&&dev.gatt.connected)dev.gatt.disconnect();setMode('demo')",
@@ -228,23 +233,8 @@ page = f"""<!DOCTYPE html>
   <div class="wrap side">
       <div class="box">
         <h3>Board build</h3>
-        <p class="hint" style="margin-top:0">Tick what's fitted on your main board. Lamp drivers 1 and 2 (front and rear) are always fitted. Outputs that aren't ticked are hidden from the Drive screen.</p>
-        <label class="ck"><input type="checkbox" data-b="ldd3"> Lamp driver 3 <small>LDD-350L, Aux 1 output (J12)</small></label>
-        <label class="ck"><input type="checkbox" data-b="ldd4"> Lamp driver 4 <small>LDD-350L, Aux 2 output on the sound board (J3); needs the sound board</small></label>
-        <label class="ck"><input type="checkbox" data-b="relay"> Relay <small>G5V-2, relay output (J15)</small></label>
-        <label class="ck"><input type="checkbox" data-b="sound"> Sound board <small>second Nano ESP32, DAC and amplifier</small></label>
-        <label class="ck"><input type="checkbox" data-b="temp1"> Temperature probe 1 <small>optional · DS18B20 on TEMP 1 (J7)</small></label>
-        <div class="tset" id="tRow1">
-          <label class="sl">Label<input type="text" id="tName1" maxlength="12" value="Motor"></label>
-          <label class="sl">Alert at <span id="tLimV1">90</span><input id="tLim1" type="range" min="20" max="120" step="5" value="90"></label>
-          <label class="ck2"><input type="checkbox" id="tCap1" checked> Also cap the speed at 50% while it's hot</label>
-        </div>
-        <label class="ck"><input type="checkbox" data-b="temp2"> Temperature probe 2 <small>optional · DS18B20 on TEMP 2 (J9)</small></label>
-        <div class="tset" id="tRow2">
-          <label class="sl">Label<input type="text" id="tName2" maxlength="12" value="Battery"></label>
-          <label class="sl">Alert at <span id="tLimV2">50</span><input id="tLim2" type="range" min="20" max="120" step="5" value="50"></label>
-          <label class="ck2"><input type="checkbox" id="tCap2" checked> Also cap the speed at 50% while it's hot</label>
-        </div>
+        <p class="hint" style="margin-top:0" id="buildSum"></p>
+        <button class="go" id="buildGo">Board build<span aria-hidden="true">›</span></button>
       </div>
       <div class="box">
         <h3>Drive screen buttons</h3>
@@ -260,6 +250,49 @@ page = f"""<!DOCTYPE html>
         <button id="installBtn" hidden>Install araTrain on this phone</button>
         <p class="hint" id="installMsg"></p>
         <p class="hint">araTrain app v{APP_VERSION} · works offline once installed · open source (MIT)</p>
+      </div>
+  </div>
+</section>
+<section class="pane" id="p-build" aria-label="Board build">
+  <div class="wrap side">
+      <button class="back" id="buildBack"><span aria-hidden="true">‹</span> Settings</button>
+      <div class="box">
+        <h3>Main board</h3>
+        <p class="hint" style="margin-top:0">Basic build, always fitted:</p>
+        <ul class="basic">
+          <li>SyRen 1 motor driver <small>SYREN 1 (J4)</small></li>
+          <li>Lamp driver 1 · front lamps <small>LDD-350L, FRONT LEDS (J14)</small></li>
+        </ul>
+        <p class="hint">Options: tick what's fitted. Outputs and readings that aren't fitted are hidden from the other screens.</p>
+        <label class="ck"><input type="checkbox" data-b="ldd2"> Lamp driver 2 · rear lamps <small>LDD-350L, REAR LEDS (J13). Without it, "Follow direction" is hidden and the front lamp stays on in reverse.</small></label>
+        <label class="ck"><input type="checkbox" data-b="ldd3"> Lamp driver 3 · Aux 1 <small>LDD-350L, AUX 1 LEDS (J12)</small></label>
+        <label class="ck"><input type="checkbox" data-b="syren2"> SyRen 2 <small>second motor driver, SYREN 2 (J6), set to address 129. The board drives both together; this is for your records.</small></label>
+        <label class="ck"><input type="checkbox" data-b="relay"> Relay <small>G5V-2, RELAY (J15)</small></label>
+        <label class="ck"><input type="checkbox" data-b="temp1"> Temperature probe 1 <small>DS18B20 on TEMP 1 (J7)</small></label>
+        <div class="tset" id="tRow1">
+          <label class="sl">Label<input type="text" id="tName1" maxlength="12" value="Motor"></label>
+          <label class="sl">Alert at <span id="tLimV1">90</span><input id="tLim1" type="range" min="20" max="120" step="5" value="90"></label>
+          <label class="ck2"><input type="checkbox" id="tCap1" checked> Also cap the speed at 50% while it's hot</label>
+        </div>
+        <label class="ck"><input type="checkbox" data-b="temp2"> Temperature probe 2 <small>DS18B20 on TEMP 2 (J9)</small></label>
+        <div class="tset" id="tRow2">
+          <label class="sl">Label<input type="text" id="tName2" maxlength="12" value="Battery"></label>
+          <label class="sl">Alert at <span id="tLimV2">50</span><input id="tLim2" type="range" min="20" max="120" step="5" value="50"></label>
+          <label class="ck2"><input type="checkbox" id="tCap2" checked> Also cap the speed at 50% while it's hot</label>
+        </div>
+        <label class="ck"><input type="checkbox" data-b="hall"> Hall effect speed sensor <small>A3144E on WHEEL SENSOR (J10). Without it there's no speed or distance, only motor output.</small></label>
+        <label class="ck"><input type="checkbox" data-b="ina"> INA228 voltage and current monitor <small>on INA228 (J8). Without it the Battery gauge and battery alerts are hidden.</small></label>
+        <label class="ck"><input type="checkbox" data-b="sound"> Sound board connector <small>TO SOUND BOARD (J5), with the sound board plugged in</small></label>
+      </div>
+      <div class="box" id="sndBuild">
+        <h3>Sound board</h3>
+        <p class="hint" style="margin-top:0">Basic build, always fitted:</p>
+        <ul class="basic">
+          <li>DAC output <small>second Nano ESP32, microSD card and PCM5102A DAC, line out on its 3.5 mm jack</small></li>
+        </ul>
+        <p class="hint">Options:</p>
+        <label class="ck"><input type="checkbox" data-b="ldd4"> Lamp driver 4 · Aux 2 <small>LDD-350L, AUX 2 LEDS (sound board J3)</small></label>
+        <label class="ck"><input type="checkbox" data-b="amp"> Amplifier <small>Adafruit MAX9744, drives speakers directly. Without it, Volume sets the DAC's line level.</small></label>
       </div>
   </div>
 </section>

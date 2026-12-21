@@ -7,10 +7,16 @@ const store={get(k,d){try{const v=localStorage.getItem('ara-'+k);return v===null
 const panes=document.querySelectorAll('.pane'),tabsB=document.querySelectorAll('[data-pane]');
 function showPane(id){
   panes.forEach(p=>p.classList.toggle('on',p.id===id));
-  tabsB.forEach(b=>b.setAttribute('aria-selected',b.dataset.pane===id));
+  const tab=id==='p-build'?'p-settings':id;                 /* Board build is a page inside Settings */
+  tabsB.forEach(b=>b.setAttribute('aria-selected',b.dataset.pane===tab));
   $('stop2').hidden=id==='p-drive';$('main').scrollTop=0;
 }
-tabsB.forEach(b=>b.addEventListener('click',()=>showPane(b.dataset.pane)));
+tabsB.forEach(b=>b.addEventListener('click',()=>{if(onBuild)history.back();showPane(b.dataset.pane)}));
+/* Board build page: opened from Settings; the phone's back button returns to Settings */
+let onBuild=false;
+$('buildGo').addEventListener('click',()=>{onBuild=true;history.pushState({build:1},'');showPane('p-build')});
+$('buildBack').addEventListener('click',()=>history.back());
+addEventListener('popstate',()=>{if(onBuild){onBuild=false;if($('p-build').classList.contains('on'))showPane('p-settings')}});
 $('stop2').addEventListener('click',()=>$('stop').click());
 $('stop').addEventListener('click',()=>buzz(80));
 
@@ -51,10 +57,11 @@ if(!navigator.bluetooth)setStatus('Demo mode. Bluetooth needs Chrome on Android;
 
 /* ---------- board build and configurable output buttons ---------- */
 /* outputs on the main board: L0-L3 are the four lamp drivers, R0 is the relay */
-const OUTS=[{o:'L0',n:'Lamp driver 1 · front lamps (J14)'},{o:'L1',n:'Lamp driver 2 · rear lamps (J13)'},{o:'L2',n:'Lamp driver 3 · Aux 1 (J12)',need:'ldd3'},
+const OUTS=[{o:'L0',n:'Lamp driver 1 · front lamps (J14)'},{o:'L1',n:'Lamp driver 2 · rear lamps (J13)',need:'ldd2'},{o:'L2',n:'Lamp driver 3 · Aux 1 (J12)',need:'ldd3'},
             {o:'L3',n:'Lamp driver 4 · Aux 2 (sound board J3)',need:['ldd4','sound']},{o:'R0',n:'Relay on / off (J15)',need:'relay'}];
 const DEF_BTNS=[{n:'Front',o:'L0',m:'t'},{n:'Rear',o:'L1',m:'t'},{n:'Aux 1',o:'L2',m:'t'},{n:'Aux 2',o:'L3',m:'t'},{n:'Relay',o:'R0',m:'t'}];
-let build=Object.assign({ldd3:true,ldd4:true,relay:true,sound:true,temp1:false,temp2:false},store.get('build',{}));
+let build=Object.assign({ldd2:true,ldd3:true,syren2:true,relay:true,temp1:false,temp2:false,hall:true,ina:true,sound:true,ldd4:true,amp:true},store.get('build',{}));
+window.BUILD=build;                                       /* read by the driving code (speed readout, battery alerts) */
 let btns=store.get('buttons',null);if(!Array.isArray(btns))btns=DEF_BTNS.map(b=>({...b}));
 const fitted=o=>{const d=OUTS.find(x=>x.o===o);return !!d&&[].concat(d.need||[]).every(k=>build[k])};   /* need: one flag or a list */
 const outOn=o=>o[0]==='L'?!!st.lights[+o[1]]:!!st.relays[+o[1]];
@@ -88,7 +95,25 @@ function renderDrive(){
   });
   if(!list.length){const p=document.createElement('p');p.className='hint';p.textContent='No output buttons. Add some in Settings.';box.appendChild(p)}
   $('soundSec').hidden=!build.sound;$('volRow').hidden=!build.sound;
+  $('volNote').textContent=build.amp?'':' (line level)';
+  /* no rear lamp: Follow direction would leave the loco dark in reverse, so it goes off and is hidden */
+  if(!build.ldd2&&st.auto)setAuto(false);
+  $('auto').hidden=!build.ldd2;$('dimBtn').classList.toggle('wide',!build.ldd2);
   syncOutputs();
+}
+/* readings that need optional parts: speed and distance (Hall sensor), Battery (INA228) */
+function renderGauges(){
+  const h=!build.hall;
+  [$('gSpd').closest('.soc'),$('gTrip').parentElement,$('gTot').parentElement,$('gTripReset'),document.querySelector('details.cal')]
+    .forEach(e=>e.style.display=h?'none':'');             /* style, not hidden: these have their own display rules */
+  $('gSpd').closest('.box').querySelector('h3').textContent=h?'Motor':'Speed and distance';
+  $('bSoc').closest('.box').hidden=!build.ina;
+  $('sndBuild').hidden=!build.sound;
+  const main=[['ldd2','rear lamps'],['ldd3','Aux 1'],['syren2','SyRen 2'],['relay','relay'],['temp1','temp probe 1'],['temp2','temp probe 2'],
+              ['hall','speed sensor'],['ina','battery monitor'],['sound','sound board']].filter(([k])=>build[k]).map(([,n])=>n);
+  const snd=[['ldd4','Aux 2'],['amp','amplifier']].filter(([k])=>build[k]).map(([,n])=>n);
+  $('buildSum').textContent='Main board: SyRen 1, front lamps'+(main.length?', '+main.join(', '):'')+'.'+
+    (build.sound?' Sound board: DAC output'+(snd.length?', '+snd.join(', '):'')+'.':'');
 }
 function renderRows(){
   const rows=$('btnRows');rows.replaceChildren();
@@ -117,8 +142,8 @@ $('defBtn').addEventListener('click',()=>{const b=$('defBtn');
 document.querySelectorAll('[data-b]').forEach(cb=>{cb.checked=!!build[cb.dataset.b];cb.addEventListener('change',()=>{
   build[cb.dataset.b]=cb.checked;store.set('build',build);
   if(!cb.checked)OUTS.filter(d=>[].concat(d.need||[]).includes(cb.dataset.b)).forEach(d=>{if(outOn(d.o))setOut(d.o,false)});   /* switch off what's no longer fitted */
-  renderDrive();renderRows();lastAlerts=null;draw();renderTemps();if(/^temp/.test(cb.dataset.b))sendLimits()})});
-renderDrive();renderRows();
+  renderDrive();renderRows();renderGauges();lastAlerts=null;draw();renderTemps();if(/^temp/.test(cb.dataset.b))sendLimits()})});
+renderDrive();renderRows();renderGauges();
 
 /* ---------- temperature probes: optional, set up under Settings > Board build ---------- */
 /* Each ticked probe has a label, an alert level (deg C) and a choice of capping the speed. With the cap on, the board
