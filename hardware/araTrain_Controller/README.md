@@ -27,7 +27,8 @@ The schematic is written by a script and hasn't been through ERC. Run it if you 
   and pull-down. Under them, the relay driver (R18, R19, Q4) in one row, with K1 on the right.
 - **Right:** the Nano (A1) with the level shifter (U4) below it, J8 INA228 on the edge with R8 under it, and J5
   (to the sound board) on the edge.
-- **Bottom edge:** J11 E-STOP, J12 AUX 1, J13 REAR, J14 FRONT and J15 RELAY.
+- **Bottom edge:** J11 E-STOP, J12 AUX 1, J13 REAR, J14 FRONT and J15 RELAY. The licence sits in the bottom-left corner, between H3
+  and J11.
 
 Silkscreen: terminal names outside each block and pin labels inside; resistor and capacitor numbers inside the part
 with the value centred above; transistor numbers top left with the type reading up on the right; all text at least

@@ -304,8 +304,8 @@ note(1060, 294, "gate 2 → S1", "middle", cls="n")
 # ---------- row 3: sound module ----------
 wire("i2c", [(510, 750), (510, 910)])
 wire("i2c", [(570, 750), (570, 910)])
-# edge connector: main board J5 plugs into the sound board's J1 (I2C, 12 V from the main board's F4, GND)
-box(470, 842, 230, 40, "J5 → J1 edge connector", "or cable: J4 (I²C), 12 V to J1")
+# edge connector: main board J5 plugs into the sound board's J2 (I2C, 12 V from the main board's F4, GND)
+box(470, 842, 230, 40, "J5 → J2 edge connector", "or cable: J1 (I²C), 12 V to J2")
 note(460, 856, "I²C on a cable: under 30 cm, twisted with GND", "end", cls="n")
 note(460, 872, "4.7 kΩ pull-ups on the main board only", "end", cls="n")
 # sound board 12 V rail: fed through the connector from the main board's F4 (3 A)
@@ -313,7 +313,7 @@ wire("v12", [(700, 862), (1005, 862)])
 note(708, 850, "12 V from main board F4 (5 A), through L1 1 µH filter", cls="n")
 A('<rect class="bx" x="712" y="856" width="26" height="12" rx="5"/>')
 wire("v12", [(620, 882), (620, 910)])
-for x, lab, val in ((760, "C1", "470 µF 25 V"), (880, "C2", "100 nF")):
+for x, lab, val in ((760, "C2", "470 µF 25 V"), (880, "C3", "100 nF")):
     dot(x, 862, "v12"); wire("v12", [(x, 862), (x, 876)]); cap(x, 876)
     note(x + 12, 886, f"{lab} {val}", cls="n")
 note(749, 874, "+", "end", cls="p")
@@ -344,7 +344,7 @@ for y, p_, x in ((826, "A0", 960), (839, "A1", 1000), (852, "D2", 1040)):
     wire("i2c" if p_ != "D2" else "sig", [(640, y), (x, y), (x, 788)])
 for x, lab in ((960, "SDA"), (1000, "SCL"), (1040, "SHDN")):
     pin(x, 788, lab, "b")
-note(660, 878, "A0 / A1: R1, R2 4.7 kΩ to 3.3 V", cls="n")
+note(660, 878, "A0 / A1: R3, R4 4.7 kΩ to 3.3 V", cls="n")
 wire("aud", [(880, 750), (940, 750)])
 note(910, 742, "line", "middle", cls="n")
 wire("g", [(880, 772), (940, 772)])            # dedicated audio ground: DAC GND to the amp's AGND pin

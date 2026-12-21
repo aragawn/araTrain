@@ -660,10 +660,14 @@ def silk(text, x, y, size=1.0, just="left", mirror=True, angle=0):
 def silk_back(text, x, y, size=1.0):
     pcb.append(f'  (gr_text {q(text)} (at {f(OX + x)} {f(OY + y)} 0) (layer "B.SilkS") (uuid {q(U())}) (effects (font (size {f(size)} {f(size)}) (thickness {f(size * 0.15)})) (justify mirror)))')
 
-silk("open source - MIT / CERN-OHL-P", 68.9, 33.6, 0.8, "", mirror=False, angle=90)   # front, reading up the gap right of the lamp boxes
+# licence: two lines in the bottom-left space between H3, J10 WHEEL SENSOR and J11 E-STOP
+silk("open source", 16.6, 94.1, 0.8, "", mirror=False)
+silk("MIT / CERN-OHL-P", 16.6, 95.4, 0.8, "", mirror=False)   # front, reading up the gap right of the lamp boxes
 # v2.3: board title in the open space right of J4 / J6 (SYREN 1 / SYREN 2)
-silk("araTrain", 21.3, 31.6, 2.2, "", mirror=False)          # centred under the loco (x 15.05-27.55)
-silk("controller v2.3", 21.3, 34.6, 1.15, "", mirror=False)
+# loco and title centred in the space between the SYREN labels (x 13.6), the lamp box (x 28.69),
+# "SENSOR 1 A" (bottom y 20.93) and the TEMP 1 outline (y 40.2)
+silk("araTrain", 21.15, 33.43, 2.2, "", mirror=False)
+silk("controller v2.3", 21.15, 36.43, 1.15, "", mirror=False)
 
 # v2.3: the app's loco (red Plymouth-style shunter) as front silkscreen line art above the title. Drawn from the app's
 # 300 x 162 SVG: solid where the icon is dark (frame, wheels, buffers, roof, dome, stack), outlined for the red body.
@@ -695,7 +699,7 @@ def loco_silk(x0, y0, width):
     poly([(178, 42)] + [(190 - 12 * _m.cos(a / 8 * _m.pi), 36 - 12 * _m.sin(a / 8 * _m.pi)) for a in range(9)] + [(202, 42)], True)
     rect(228, 12, 239, 42, True); rect(226, 11, 241, 15, True)      # exhaust stack and cap
     circ(263, 60, 5, False)                                         # headlamp
-loco_silk(15.05, 22.3, 12.5)
+loco_silk(21.15 - 6.25, 24.13, 12.5)
 PINLAB = {"J6": ["IN", "GND"], "J7": ["+12V", "GND", "OUT"], "J3": ["S1", "0V", "5V"],
           "J2": ["+24V", "GND"], "J4": ["F+", "F-"], "J5": ["R+", "R-"],
           "J10": ["S1", "0V"], "J11": ["A1+", "A1-"], "J12": ["A2+", "A2-"], "J15": ["+12V", "GND"], "J17": ["COM", "NC", "NO"], "J19": ["3V3", "GND", "DQ"], "J20": ["3V3", "GND", "DQ"], "J18": ["+24V", "GND"]}

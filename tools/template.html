@@ -780,8 +780,8 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
 <path class="w i2c" d="M510,750 L510,910"/>
 <path class="w i2c" d="M570,750 L570,910"/>
 <rect class="bx" x="470" y="842" width="230" height="40" rx="8"/>
-<text class="t" x="585.0" y="858.0" text-anchor="middle">J5 → J1 edge connector</text>
-<text class="s" x="585.0" y="873.0" text-anchor="middle">or cable: J4 (I²C), 12 V to J1</text>
+<text class="t" x="585.0" y="858.0" text-anchor="middle">J5 → J2 edge connector</text>
+<text class="s" x="585.0" y="873.0" text-anchor="middle">or cable: J1 (I²C), 12 V to J2</text>
 <text class="n" x="460" y="856" text-anchor="end">I²C on a cable: under 30 cm, twisted with GND</text>
 <text class="n" x="460" y="872" text-anchor="end">4.7 kΩ pull-ups on the main board only</text>
 <path class="w v12" d="M700,862 L1005,862"/>
@@ -792,12 +792,12 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
 <path class="w v12" d="M760,862 L760,876"/>
 <path class="w g" d="M751,876 H769 M751,882 H769 M760,882 V890"/>
 <path class="w g" d="M760,890 L760,900 M751,900 L769,900 M754,904 L766,904 M757,908 L763,908"/>
-<text class="n" x="772" y="886" text-anchor="start">C1 470 µF 25 V</text>
+<text class="n" x="772" y="886" text-anchor="start">C2 470 µF 25 V</text>
 <circle class="dot v12" cx="880" cy="862" r="4"/>
 <path class="w v12" d="M880,862 L880,876"/>
 <path class="w g" d="M871,876 H889 M871,882 H889 M880,882 V890"/>
 <path class="w g" d="M880,890 L880,900 M871,900 L889,900 M874,904 L886,904 M877,908 L883,908"/>
-<text class="n" x="892" y="886" text-anchor="start">C2 100 nF</text>
+<text class="n" x="892" y="886" text-anchor="start">C3 100 nF</text>
 <text class="p" x="749" y="874" text-anchor="end">+</text>
 <path class="w v12" d="M1005,862 L1005,932"/>
 <text class="n" x="1012" y="905" text-anchor="start">VDD (amp socket)</text>
@@ -840,7 +840,7 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
 <text class="p" x="960" y="781" text-anchor="middle">SDA</text>
 <text class="p" x="1000" y="781" text-anchor="middle">SCL</text>
 <text class="p" x="1040" y="781" text-anchor="middle">SHDN</text>
-<text class="n" x="660" y="878" text-anchor="start">A0 / A1: R1, R2 4.7 kΩ to 3.3 V</text>
+<text class="n" x="660" y="878" text-anchor="start">A0 / A1: R3, R4 4.7 kΩ to 3.3 V</text>
 <path class="w aud" d="M880,750 L940,750"/>
 <text class="n" x="910" y="742" text-anchor="middle">line</text>
 <path class="w g" d="M880,772 L940,772"/>
@@ -1053,7 +1053,7 @@ const wires=[
  ['Nano D5 / D6 / D7','PCM5102A BCK / LCK / DIN','PCM5102A VIN to 3.3 V or 5 V (check your board), SCK to GND'],
  ['Nano D10 / D11 / D12 / D13','microSD CS / MOSI / MISO / SCK','Use a 3.3 V microSD breakout'],
  ['PCM5102A 3.5 mm jack','MAX9744 3.5 mm audio jack','Short stereo cable'],
- ['Nano D3','Aux 2 lamp: 4.7 kΩ to a 2N3904 base (100 kΩ to GND), collector to the LDD-350L DIM pin','Built into sound board v1.4 (F1, U1, Q1, R3, R4, LEDs on J2). The driver runs from 12 V through a 500 mA fuse: up to about 9 V of LEDs.'],
+ ['Nano D3','Aux 2 lamp: 4.7 kΩ to a 2N3904 base (100 kΩ to GND), collector to the LDD-350L DIM pin','Built into sound board v1.4 (F1, U1, Q1, R1, R2, LEDs on J3). The driver runs from 12 V through a 500 mA fuse: up to about 9 V of LEDs.'],
  ['Nano A0 (SDA) / A1 (SCL) / D2','MAX9744 SDA / SCL / SHDN','Its own I²C bus (address 0x4B), 4.7 kΩ pull-ups to 3.3 V. MAX9744 Vi2c to 3.3 V, VDD to 12 V.'],
  ['MAX9744 Left / Right screw terminals','Speakers','Bridge-tied outputs: never join them to each other or to ground. One speaker on Left is fine.']];
 const steps=[
