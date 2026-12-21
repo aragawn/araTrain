@@ -58,7 +58,7 @@ top left with its type reading up on the right; all text at least 0.8 mm.
 
 **Aux 2 lamp.** The driver runs from 12 V, taken before L1 so its switching stays out of the amplifier's filtered
 supply. 12 V drives up to about 9 V of LEDs: two 1 W white LEDs in series (about 6.5 V) are fine; three or more need
-24 V. It draws about 0.2 A, through the main board's F4. The main controller (firmware v1.4) sends the target
+24 V. It draws about 0.2 A, through the main board's F4. The main controller (firmware v1.4 or later) sends the target
 brightness over I²C (command 08), and the sound Nano fades to it with the same 500 Hz inverted PWM as the main board.
 In the app, tick both "Lamp driver 4" and "Sound board" in Board build to get the Aux 2 button.
 

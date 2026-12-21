@@ -1020,7 +1020,7 @@ const parts=[
  ['spk','Weatherproof 8 Ω speaker, 20–40 W','Marine or horn speaker.',25],
  ['cab','4-wire cable, under 30 cm (or 2 × PCA9615 extenders)','SDA, SCL, GND, GND. Twist each signal with a ground.',3],
  ['#','Second motor (optional)'],
- ['syren2','Second SyRen 25','One SyRen per motor; set this one to address 129 and SYREN2_FITTED = true in the sketch.',90],
+ ['syren2','Second SyRen 25','One SyRen per motor; set this one to address 129 and tick SyRen 2 on the app's Board build page.',90],
  ['fuse2','40 A main fuse and 10 AWG battery leads','Replace the 30 A fuse: two 350 W motors can draw about 30 A together. Check the shunt and contactor ratings too (50 A each is fine).',15]];
 const wires=[
  ['#','Power and traction'],
@@ -1034,7 +1034,7 @@ const wires=[
  ['Carrier board lamp fuses F5–F7 (fed from J1)','LDD-350L +Vin (pin 1, red wire on the W version)','Without the carrier board: a 2 A fuse from the key isolator to every driver\'s +Vin. −Vin (pin 4, black) to ground.'],
  ['#','Main controller'],
  ['Nano D8','74AHCT125 input → output → SyRen S1','10 kΩ from D8 to 3.3 V. OE to GND. SyRen 0V to GND.'],
- ['74AHCT125 gate 2 output (2Y, pin 6)','Second SyRen S1 (optional)','2A (pin 5) to D8 as well, 2OE (pin 4) to GND. Second SyRen 0V to GND. Don\'t connect its 5V terminal. Set SYREN2_FITTED = true in the sketch.'],
+ ['74AHCT125 gate 2 output (2Y, pin 6)','Second SyRen S1 (optional)','2A (pin 5) to D8 as well, 2OE (pin 4) to GND. Second SyRen 0V to GND. Don\'t connect its 5V terminal. Tick SyRen 2 on the app\'s Board build page.'],
  ['Contactor output','Second SyRen B+ (optional)','Both SyRens are in parallel after the contactor, so the e-stop cuts both. B− to battery −, M1/M2 to motor 2.'],
  ['SyRen 5V terminal','74AHCT125 VCC','Nothing else on this terminal: on a 24 V battery it supplies only 10 mA. The shifter needs a few mA at most. With two SyRens, take 5 V from the first one only.'],
  ['Nano D2 / D3 / D4 / D5','MOSFET module inputs: front / rear / aux 1 / aux 2','500 Hz PWM. Module ON = lamp off, so the firmware inverts it. Leave out the channels you don\'t use.'],

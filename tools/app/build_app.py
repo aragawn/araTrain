@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.5.4"
+APP_VERSION = "1.6.0"
 SRC = "template.html"
 OUT = "app"
 
@@ -148,9 +148,13 @@ async function attach(){
   const sc=await svc.getCharacteristic(STAT);
   sc.addEventListener('characteristicvaluechanged',onStatus);
   await sc.startNotifications();
+  cfgCh=null;boardInfo=null;                        /* firmware v1.5+: settings kept on the board */
+  try{cfgCh=await svc.getCharacteristic(CFG)}catch(e){}
+  if(cfgCh){try{await syncCfg()}catch(e){log('! settings: '+e.message)}}
   retry=0;setMode('ble');setStatus('Connected to '+dev.name+'.');
   send('Z'+Math.floor(Date.now()/1000));
   """ + resend + """.forEach(c=>send(c));
+  send('I'+(build.syren2?1:0));
 }
 /* after a dropout the throttle is put back to zero, so a reconnect can never set the train off again */
 function onDisconnect(){
@@ -235,6 +239,15 @@ page = f"""<!DOCTYPE html>
         <h3>Board build</h3>
         <p class="hint" style="margin-top:0" id="buildSum"></p>
         <button class="go" id="buildGo">Board build<span aria-hidden="true">›</span></button>
+      </div>
+      <div class="box" id="btBox">
+        <h3>Bluetooth</h3>
+        <p class="hint" style="margin-top:0" id="btMsg">Connect to the locomotive to change its Bluetooth name and PIN.</p>
+        <label class="sl">Name<input type="text" id="btName" maxlength="20" autocomplete="off" spellcheck="false"></label>
+        <label class="ck2"><input type="checkbox" id="btUsePin"> Ask for a PIN when a phone pairs</label>
+        <label class="sl" id="btPinRow">PIN, 6 digits<input type="text" id="btPin" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="unchanged"></label>
+        <button class="tog wide" id="btSave">Save to the locomotive</button>
+        <p class="hint">The locomotive restarts to use a new name or PIN (only while it's stopped) and the app reconnects. After changing the PIN, remove the locomotive in the phone's own Bluetooth settings (Forget or Unpair) so the phone asks for the new one. Forgotten the PIN? Plug the main board into a computer by USB, open the Arduino Serial Monitor at 115200 baud and send <b>reset ble</b>.</p>
       </div>
       <div class="box">
         <h3>Units</h3>

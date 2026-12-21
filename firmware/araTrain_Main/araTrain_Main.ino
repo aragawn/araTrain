@@ -1,5 +1,5 @@
 /*
-  araTrain Main Controller - firmware v1.4 (7.25" gauge ride-on, SyRen 25)
+  araTrain Main Controller - firmware v1.5 (7.25" gauge ride-on, SyRen 25)
   -------------------------------------------------------------------------
   Arduino Nano ESP32. Handles everything that moves or must be safe:
     - Bluetooth Low Energy link to the phone app
@@ -35,6 +35,14 @@
     - the electronics are powered from BEFORE the contactor, so this board stays
       awake when the e-stop drops traction power. It holds the throttle at zero
       and re-initialises the SyRen (autobaud) when traction power returns.
+    - settings kept in flash (v1.5): speed limit, momentum, lamp brightness, dimmed
+      brightness, volume, temperature limits and whether SyRen 2 is fitted are saved
+      when the app changes them and used from power-up, before any phone connects.
+      The app's own settings (board build, buttons, probe labels, units) are kept
+      here too, so a new phone picks them up. All of it survives firmware updates.
+    - Bluetooth name and PIN set from the app (v1.5). With a PIN, the phone must pair
+      (enter the PIN once) before it can connect. To clear a forgotten name or PIN,
+      open the Serial Monitor at 115200 baud and send:  reset ble
     - OPTIONAL sound module on I2C (address 0x42). If it is missing, unplugged
       or hangs, driving is unaffected: all I2C traffic runs in its own task.
 
@@ -72,7 +80,15 @@
     W<n>    finish wheel calibration: n = distance rolled in inches
     J1<b>   relay on (1) / off (0)                             J11, J10
     H<i><n> temperature warning limit for probe i (1 or 2), deg C, 0 = off   H190, H250
+    I<b>    SyRen 2 fitted (1) / not fitted (0), saved                 (v1.5)
+    N<name> Bluetooth name, 1..20 letters, digits, space, - or _, saved (v1.5)
+    C<pin>  Bluetooth PIN, 6 digits; C alone removes the PIN, saved       (v1.5)
+            N and C restart the board to apply them, but only while it is stopped;
+            otherwise they apply at the next power-up.
     K       keep-alive (app sends every 500 ms)
+  CONFIG characteristic (v1.5), read / write, up to 512 bytes:
+    read:   {"fw":"1.5","n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
+    write:  the app's settings JSON (up to 440 bytes). Stored as-is; the board doesn't read it.
   STATUS notifies 17 bytes, little-endian (fits one BLE packet):
     [0] format 1   [1] speed % (int8)   [2] target (int8)   [3] warning bits
     [4-5] battery centivolts (0xFFFF unknown)   [6-7] battery deciamps, + = discharge (0x7FFF unknown)
@@ -95,6 +111,8 @@
 #include <BLEServer.h>
 #include <BLEUtils.h>
 #include <BLE2902.h>
+#include <BLESecurity.h>
+#include <esp_gap_ble_api.h>
 #include <Wire.h>
 #include <Preferences.h>
 #include <OneWire.h>
@@ -123,9 +141,9 @@ const int NUM_TEMPS    = 2;
 const int PIN_TEMP[NUM_TEMPS] = { D9, D11 };    // DS18B20 data (DQ), one probe per bus, 4.7k pull-up to 3.3 V
 
 // ---------------- Settings ----------------
-const char*   DEVICE_NAME    = "araTrain-725";  // change per locomotive
+const char*   DEVICE_NAME    = "araTrain-725";  // default name; set your own from the app (Settings > Bluetooth)
 const uint8_t SYREN_ADDR     = 128;
-const bool    SYREN2_FITTED  = false;  // true if a second SyRen 25 drives a second motor
+const bool    SYREN2_FITTED  = false;  // default only: the app's Board build page sets this (saved in flash)
 const uint8_t SYREN2_ADDR    = 129;    // its DIP switches: packetized serial, address 129
 const bool    SYREN2_REVERSED = false; // true if motor 2 faces the other way (or swap its M1/M2 wires)
 const uint8_t SOUND_ADDR     = 0x42;             // must match the sound module
@@ -162,6 +180,7 @@ const int     TEMP_HOT_MAX   = 50;     // max speed % while a probe is over its 
 #define SERVICE_UUID "6e7a0001-5c2b-4f1a-9d3e-0b7a1c2d3e4f"
 #define CMD_UUID     "6e7a0002-5c2b-4f1a-9d3e-0b7a1c2d3e4f"
 #define STATUS_UUID  "6e7a0003-5c2b-4f1a-9d3e-0b7a1c2d3e4f"
+#define CONFIG_UUID  "6e7a0004-5c2b-4f1a-9d3e-0b7a1c2d3e4f"   // v1.5: settings, name, PIN state
 
 // ---------------- Sound module I2C protocol (see araTrain_Sound.ino) ----------------
 // Each command is 3 bytes: [cmd, a, b]. Several may be sent in one transaction.
@@ -226,6 +245,78 @@ int   tempLimit[NUM_TEMPS] = { TEMP_LIMIT_DEFAULT[0], TEMP_LIMIT_DEFAULT[1] };
 bool  tempHot[NUM_TEMPS] = { false, false };
 unsigned long lastTempRead = 0, lastTempMsg = 0, tempRescanAt = 0;
 
+// ---------------- Settings kept in flash (v1.5) ----------------
+// Namespace "settings" (the battery and odometer counts use "aratrain"). Saved 2 s after the last change, so dragging
+// a slider costs one write, not dozens.
+Preferences setPrefs;
+BLECharacteristic* configChar = nullptr;
+bool  syren2Fitted = SYREN2_FITTED;
+String bleName, appCfg;                // Bluetooth name; the app's settings JSON (stored as-is)
+uint32_t blePin = 0;                   // the 6-digit PIN (stored in flash as pin + 1, so 0 means none and 000000 works)
+bool  pinSet = false;
+bool  setDirty = false;
+unsigned long setDirtyAt = 0, restartAt = 0;
+volatile bool cfgWritten = false;      // the app wrote new settings (BLE task); saved from loop()
+char  cfgIncoming[441];                // fixed buffer: no memory allocation inside the critical section
+size_t cfgIncomingLen = 0;
+portMUX_TYPE cfgMux = portMUX_INITIALIZER_UNLOCKED;
+
+void settingsLoad() {
+  setPrefs.begin("settings", false);
+  maxSpeed     = constrain(setPrefs.getInt("ymax", maxSpeed), 10, 100);
+  momentum     = constrain(setPrefs.getInt("mom", momentum), 0, 10);
+  brightPct    = constrain(setPrefs.getInt("bright", brightPct), 5, 100);
+  dimPct       = constrain(setPrefs.getInt("dim", dimPct), 5, 100);
+  volume       = constrain(setPrefs.getInt("vol", volume), 0, 30);
+  tempLimit[0] = constrain(setPrefs.getInt("tlim1", tempLimit[0]), 0, 150);
+  tempLimit[1] = constrain(setPrefs.getInt("tlim2", tempLimit[1]), 0, 150);
+  syren2Fitted = setPrefs.getBool("syren2", SYREN2_FITTED);
+  bleName      = setPrefs.getString("name", DEVICE_NAME);
+  uint32_t p   = setPrefs.getUInt("pin", 0);
+  pinSet       = p != 0;
+  blePin       = pinSet ? p - 1 : 0;
+  appCfg       = setPrefs.getString("cfg", "");
+  if (bleName.length() == 0) bleName = DEVICE_NAME;
+}
+
+void settingsChanged() { setDirty = true; setDirtyAt = millis(); }
+
+void settingsSave() {
+  setPrefs.putInt("ymax", maxSpeed);  setPrefs.putInt("mom", momentum);
+  setPrefs.putInt("bright", brightPct); setPrefs.putInt("dim", dimPct);
+  setPrefs.putInt("vol", volume);
+  setPrefs.putInt("tlim1", tempLimit[0]); setPrefs.putInt("tlim2", tempLimit[1]);
+  setPrefs.putBool("syren2", syren2Fitted);   // Preferences skips the write when a value hasn't changed
+  setDirty = false;
+}
+
+// What the app reads from the CONFIG characteristic
+void configPublish() {
+  if (!configChar) return;
+  String j = "{\"fw\":\"1.5\",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
+             ",\"c\":" + (appCfg.length() ? appCfg : String("0")) + "}";
+  configChar->setValue((uint8_t*)j.c_str(), j.length());
+}
+
+bool nameOk(const String& n) {
+  if (n.length() < 1 || n.length() > 20) return false;
+  for (size_t i = 0; i < n.length(); i++) { char ch = n[i]; if (!(isalnum(ch) || ch == ' ' || ch == '-' || ch == '_')) return false; }
+  return true;
+}
+
+// Name or PIN changed: restart to apply, but never while the loco is moving or being driven
+void requestRestart() { if (targetSpeed == 0 && fabs(currentSpeed) < 0.5) restartAt = millis() + 800; }
+
+void clearBonds() {                    // a new PIN means every phone has to pair again
+  int n = esp_ble_get_bond_device_num();
+  if (n <= 0) return;
+  esp_ble_bond_dev_t* list = (esp_ble_bond_dev_t*)malloc(sizeof(esp_ble_bond_dev_t) * n);
+  if (!list) return;
+  esp_ble_get_bond_device_list(&n, list);
+  for (int i = 0; i < n; i++) esp_ble_remove_bond_device(list[i].bd_addr);
+  free(list);
+}
+
 // Start (or restart) one probe: non-blocking conversions, 11-bit (0.125 C, 375 ms)
 void tempStart(int i) {
   tempSens[i].begin();
@@ -286,7 +377,7 @@ void syrenDrive(float speedPct) {        // -100..100
   if (p > 127) p = 127;
   bool fwd = speedPct >= 0;
   syrenSend(SYREN_ADDR, fwd ? 0 : 1, p);   // command 0 = forward, 1 = backward
-  if (SYREN2_FITTED) {                      // 4 ms per packet at 9600 baud: both fit easily in 50 ms
+  if (syren2Fitted) {                       // 4 ms per packet at 9600 baud: both fit easily in 50 ms
     bool fwd2 = SYREN2_REVERSED ? !fwd : fwd;
     syrenSend(SYREN2_ADDR, fwd2 ? 0 : 1, p);
   }
@@ -546,17 +637,17 @@ void handleCommand(const char* c) {
               break;
     case 'X': targetSpeed = 0; stopping = true; break;
     case 'B': braking = (n == 1); sound(SND_BRAKE, braking); break;
-    case 'M': momentum = constrain(n, 0, 10); break;
-    case 'Y': maxSpeed = constrain(n, 10, 100); break;
+    case 'M': momentum = constrain(n, 0, 10); settingsChanged(); break;
+    case 'Y': maxSpeed = constrain(n, 10, 100); settingsChanged(); break;
     case 'L': { int i = c[1] - '0'; if (i >= 0 && i < NUM_LAMPS) lights[i] = (c[2] == '1'); } break;
     case 'D': lampsDimmed = (n == 1); break;
-    case 'P': brightPct = constrain(n, 5, 100); break;
-    case 'U': dimPct = constrain(n, 5, 100); break;
+    case 'P': brightPct = constrain(n, 5, 100); settingsChanged(); break;
+    case 'U': dimPct = constrain(n, 5, 100); settingsChanged(); break;
     case 'A': autoHeadlights = (n == 1); break;
     case 'E': engineOn = (n == 1); sound(SND_ENGINE, engineOn); break;
     case 'S': if (n >= 1 && n <= 32) sound(SND_PLAY, n); break;
     case 'G': bellOn = (n == 1); sound(SND_LOOP, CLIP_BELL, bellOn); break;
-    case 'V': volume = constrain(n, 0, 30); sound(SND_VOLUME, volume); break;
+    case 'V': volume = constrain(n, 0, 30); sound(SND_VOLUME, volume); settingsChanged(); break;
     case 'R': inaResetReq = true; break;
     case 'Z': phoneUnixMs = millis(); phoneUnix = strtoul(c + 1, nullptr, 10); break;
     case 'O': tripResetReq = true; break;
@@ -571,10 +662,29 @@ void handleCommand(const char* c) {
               }
               break;
     case 'J': { int i = c[1] - '1'; if (i >= 0 && i < NUM_RELAYS) { relayOn[i] = (c[2] == '1'); digitalWrite(PIN_RELAY[i], relayOn[i] ? HIGH : LOW); } } break;
-    case 'H': { int i = c[1] - '1'; if (i >= 0 && i < NUM_TEMPS) tempLimit[i] = constrain(atoi(c + 2), 0, 150); } break;
+    case 'H': { int i = c[1] - '1'; if (i >= 0 && i < NUM_TEMPS) { tempLimit[i] = constrain(atoi(c + 2), 0, 150); settingsChanged(); } } break;
+    case 'I': syren2Fitted = (n == 1); settingsChanged(); break;
+    case 'N': { String nm = String(c + 1); nm.trim();
+                if (nameOk(nm) && nm != bleName) { bleName = nm; setPrefs.putString("name", nm); configPublish(); requestRestart(); } } break;
+    case 'C': { String pn = String(c + 1); pn.trim();
+                bool ok = pn.length() == 0 || (pn.length() == 6 && pn.toInt() >= 0 && strspn(pn.c_str(), "0123456789") == 6);
+                if (ok) { uint32_t p = pn.length() ? (uint32_t)pn.toInt() + 1 : 0;
+                          if (p != setPrefs.getUInt("pin", 0)) { setPrefs.putUInt("pin", p); pinSet = p != 0; blePin = pinSet ? p - 1 : 0;
+                                                                  clearBonds(); configPublish(); requestRestart(); } } } break;
     case 'K': break;
   }
 }
+
+// The app's settings JSON, written to the CONFIG characteristic (long writes are put together by the BLE stack)
+class CfgCB : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic* ch) override {
+    String v = String(ch->getValue().c_str());
+    if (v.length() < 2 || v.length() > 440 || v[0] != '{') { configPublish(); return; }   // not ours: put the reply back
+    portENTER_CRITICAL(&cfgMux);
+    memcpy(cfgIncoming, v.c_str(), v.length()); cfgIncoming[v.length()] = 0; cfgIncomingLen = v.length(); cfgWritten = true;
+    portEXIT_CRITICAL(&cfgMux);
+  }
+};
 
 class ServerCB : public BLEServerCallbacks {
   void onConnect(BLEServer*) override { connected = true; }
@@ -644,6 +754,7 @@ void setup() {
   // SyRen serial. The autobaud byte is sent from loop() once traction power is on.
   Serial1.begin(9600, SERIAL_8N1, -1, PIN_SYREN_TX);
 
+  settingsLoad();                        // speed limit, momentum, lamps, volume, temp limits from flash
   analogReadResolution(12);
   for (int i = 0; i < NUM_TEMPS; i++) tempStart(i);
   tempRescanAt = millis() + 5000;
@@ -652,7 +763,11 @@ void setup() {
   sndQueue = xQueueCreate(32, sizeof(SndMsg));
   xTaskCreatePinnedToCore(soundTask, "sound-i2c", 4096, nullptr, 1, nullptr, 0);
 
-  BLEDevice::init(DEVICE_NAME);
+  BLEDevice::init(bleName.c_str());
+  if (pinSet) {                          // with a PIN the phone must pair, and every characteristic needs it
+    BLESecurity* sec = new BLESecurity();
+    sec->setStaticPIN(blePin);
+  }
   BLEServer* server = BLEDevice::createServer();
   server->setCallbacks(new ServerCB());
   BLEService* svc = server->createService(SERVICE_UUID);
@@ -661,13 +776,24 @@ void setup() {
   cmd->setCallbacks(new CmdCB());
   statusChar = svc->createCharacteristic(
       STATUS_UUID, BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_NOTIFY);
-  statusChar->addDescriptor(new BLE2902());
+  BLE2902* cccd = new BLE2902();
+  statusChar->addDescriptor(cccd);
+  configChar = svc->createCharacteristic(
+      CONFIG_UUID, BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  configChar->setCallbacks(new CfgCB());
+  if (pinSet) {
+    const uint16_t enc = ESP_GATT_PERM_READ_ENC_MITM | ESP_GATT_PERM_WRITE_ENC_MITM;
+    cmd->setAccessPermissions(enc); statusChar->setAccessPermissions(enc);
+    cccd->setAccessPermissions(enc); configChar->setAccessPermissions(enc);
+  }
+  configPublish();
   svc->start();
   BLEAdvertising* adv = BLEDevice::getAdvertising();
   adv->addServiceUUID(SERVICE_UUID);
   adv->setScanResponse(true);
   BLEDevice::startAdvertising();
-  Serial.printf("Advertising as %s\n", DEVICE_NAME);
+  Serial.printf("Advertising as %s%s\n", bleName.c_str(), pinSet ? " (PIN set)" : "");
+  Serial.println("To clear the Bluetooth name and PIN, send: reset ble");
 }
 
 // ---------------- Loop ----------------
@@ -677,6 +803,36 @@ void loop() {
 
   char buf[24];
   while (xQueueReceive(cmdQueue, buf, 0) == pdTRUE) handleCommand(buf);
+
+  // v1.5: settings to flash, the app's settings JSON, restarts for a new name or PIN, recovery over USB
+  if (setDirty && now - setDirtyAt > 2000) settingsSave();
+  if (cfgWritten) {
+    static char tmp[441];
+    portENTER_CRITICAL(&cfgMux); memcpy(tmp, cfgIncoming, cfgIncomingLen + 1); cfgWritten = false; portEXIT_CRITICAL(&cfgMux);
+    String v(tmp);
+    if (v != appCfg) { appCfg = v; setPrefs.putString("cfg", v); }
+    configPublish();
+  }
+  if (restartAt && (long)(now - restartAt) >= 0) {
+    if (setDirty) settingsSave();
+    Serial.println("Restarting to apply the new Bluetooth name or PIN");
+    delay(50); ESP.restart();
+  }
+  if (Serial.available()) {
+    static String line;
+    while (Serial.available()) {
+      char ch = Serial.read();
+      if (ch == '\n' || ch == '\r') {
+        line.trim();
+        if (line.equalsIgnoreCase("reset ble")) {
+          setPrefs.remove("name"); setPrefs.remove("pin"); clearBonds();
+          Serial.printf("Bluetooth name and PIN cleared: back to %s with no PIN. Restarting.\n", DEVICE_NAME);
+          delay(100); ESP.restart();
+        }
+        line = "";
+      } else if (line.length() < 32) line += ch;
+    }
+  }
 
   // Failsafes -> controlled stop
   if (justDisconnected) {
