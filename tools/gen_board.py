@@ -687,7 +687,9 @@ def loco_silk(x0, y0, width):
     rect(28, 4, 132, 96, False)                                     # cab
     rect(23, -3, 137, 6, True)                                      # cab roof
     rect(40, 17, 66, 57, False)                                     # door window
-    rect(78, 14, 126, 60, False); poly([(102, 14), (102, 60)], False)   # front windows, split
+    rect(78, 14, 126, 60, False)                                    # front windows,
+    pcb.append(f'  (gr_line (start {f(X(102))} {f(Y(14))}) (end {f(X(102))} {f(Y(60))}) (stroke (width {sw}) (type solid)) '
+               f'(layer "F.SilkS") (uuid {q(U())}))')                # split by a bar (a line: KiCad drops 2-point polygons)
     poly([(132, 42), (258, 42), (268, 52), (268, 96), (132, 96)], False)  # hood, rounded nose
     import math as _m                                               # sand dome
     poly([(178, 42)] + [(190 - 12 * _m.cos(a / 8 * _m.pi), 36 - 12 * _m.sin(a / 8 * _m.pi)) for a in range(9)] + [(202, 42)], True)
