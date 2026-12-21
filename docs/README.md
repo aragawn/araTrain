@@ -33,7 +33,9 @@ Apple's browsers don't support Web Bluetooth.
     Each ticked probe is then set up in Settings: a label (Motor, Battery by default), an alert level, a choice to also
     cap the speed at 50% while it's hot, and a choice to also show it on the Drive screen (probe 1 on the left under the
     battery, probe 2 on the right under the speed, in the readouts bar). With the cap on the board enforces it and the alert is red; with it
-    off the app just shows an amber alert. Readings always appear on the Gauges screen, in °F or °C (following mph / km/h).
+    off the app just shows an amber alert. Readings always appear on the Gauges screen in °F or °C (set under Units).
+  - **Units**: speed and distance in mph or km/h (also switchable on the Gauges screen), and temperature in °F or °C,
+    each set on its own.
   - Volume, speed limit, lamp brightness, momentum, the command log, and app options.
 - A **STOP** button in the top bar on the Gauges and Settings screens, so the train is always one tap from stopping.
 - **Keeps the screen on** while connected (can be turned off in Settings).

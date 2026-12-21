@@ -115,3 +115,9 @@ label.ck2 small{color:var(--mute);font-size:13px}
 #gbar .bat.noina .tdrv{margin-top:0}
 #gbar .tdrv b{font-size:20px}
 #sceneNote{display:none}   /* the Demo button already shows which mode is on */
+/* Settings > Units */
+.unit{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;border-top:1px solid var(--line)}
+.unit:first-of-type{border-top:0}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:42px;min-width:64px;padding:0 12px;background:var(--bg);color:var(--ink);font-size:15px}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}

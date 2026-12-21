@@ -172,8 +172,10 @@ function onTemp(d){
   st.temp=[a===0x7FFF||!(f&1)?null:a/10,b===0x7FFF||!(f&2)?null:b/10];st.tlim=[d.getUint8(5),d.getUint8(6)];
 }
 const tNow=i=>st.mode==='demo'?demoT[i]:st.temp[i];
-const tFmt=c=>c==null?'--':(st.km?c.toFixed(1)+'°C':(c*9/5+32).toFixed(0)+'°F');
-const limFmt=c=>st.km?c+'°C':Math.round(c*9/5+32)+'°F';
+/* temperature units are set on their own in Settings > Units (first time: same as the speed units) */
+let tempC=store.get('tempc',st.km);
+const tFmt=c=>c==null?'--':(tempC?c.toFixed(1)+'°C':(c*9/5+32).toFixed(0)+'°F');
+const limFmt=c=>tempC?c+'°C':Math.round(c*9/5+32)+'°F';
 let tHotApp=[false,false];
 function tempAlerts(w){
   [0,1].forEach(i=>{
@@ -212,3 +214,13 @@ setInterval(()=>{if(st.mode!=='demo')return;
 },1000);
 setInterval(()=>{renderTemps();lastAlerts=null},1000);
 renderTemps();
+
+/* ---------- Settings > Units ---------- */
+function syncUnits(){
+  document.querySelectorAll('[data-u]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.u==='km')===!!st.km));
+  document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.t==='c')===!!tempC));
+}
+document.querySelectorAll('[data-u]').forEach(b=>b.addEventListener('click',()=>{if((b.dataset.u==='km')!==!!st.km)$('gUnits').click();syncUnits()}));
+document.querySelectorAll('[data-t]').forEach(b=>b.addEventListener('click',()=>{tempC=b.dataset.t==='c';store.set('tempc',tempC);syncUnits();renderTemps();lastAlerts=null}));
+$('gUnits').addEventListener('click',()=>setTimeout(syncUnits));   /* the Gauges button changes the speed units too */
+syncUnits();

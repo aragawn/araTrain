@@ -216,6 +216,12 @@ label.ck2 small{color:var(--mute);font-size:13px}
 #gbar .bat.noina .tdrv{margin-top:0}
 #gbar .tdrv b{font-size:20px}
 #sceneNote{display:none}   /* the Demo button already shows which mode is on */
+/* Settings > Units */
+.unit{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;border-top:1px solid var(--line)}
+.unit:first-of-type{border-top:0}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:42px;min-width:64px;padding:0 12px;background:var(--bg);color:var(--ink);font-size:15px}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
 
 </style>
 </head>
@@ -363,6 +369,11 @@ label.ck2 small{color:var(--mute);font-size:13px}
         <p class="hint" style="margin-top:0" id="buildSum"></p>
         <button class="go" id="buildGo">Board build<span aria-hidden="true">›</span></button>
       </div>
+      <div class="box">
+        <h3>Units</h3>
+        <div class="unit"><span>Speed and distance</span><div class="seg" role="group" aria-label="Speed units"><button data-u="mi">mph</button><button data-u="km">km/h</button></div></div>
+        <div class="unit"><span>Temperature</span><div class="seg" role="group" aria-label="Temperature units"><button data-t="f">°F</button><button data-t="c">°C</button></div></div>
+      </div>
       <div class="box" id="tempSet">
         <h3>Temperature probes</h3>
         <p class="hint" style="margin-top:0" id="tNone">No probes fitted. Tick temperature probe 1 or 2 on the Board build page to set them up here.</p>
@@ -404,7 +415,7 @@ label.ck2 small{color:var(--mute);font-size:13px}
         <p class="hint" id="wakeMsg">Stops the phone going to sleep mid-run. Closing or leaving the app still stops the train: the controller needs the app's keep-alive every half second.</p>
         <button id="installBtn" hidden>Install araTrain on this phone</button>
         <p class="hint" id="installMsg"></p>
-        <p class="hint">araTrain app v1.5.2 · works offline once installed · open source (MIT)</p>
+        <p class="hint">araTrain app v1.5.3 · works offline once installed · open source (MIT)</p>
       </div>
   </div>
 </section>
@@ -844,8 +855,10 @@ function onTemp(d){
   st.temp=[a===0x7FFF||!(f&1)?null:a/10,b===0x7FFF||!(f&2)?null:b/10];st.tlim=[d.getUint8(5),d.getUint8(6)];
 }
 const tNow=i=>st.mode==='demo'?demoT[i]:st.temp[i];
-const tFmt=c=>c==null?'--':(st.km?c.toFixed(1)+'°C':(c*9/5+32).toFixed(0)+'°F');
-const limFmt=c=>st.km?c+'°C':Math.round(c*9/5+32)+'°F';
+/* temperature units are set on their own in Settings > Units (first time: same as the speed units) */
+let tempC=store.get('tempc',st.km);
+const tFmt=c=>c==null?'--':(tempC?c.toFixed(1)+'°C':(c*9/5+32).toFixed(0)+'°F');
+const limFmt=c=>tempC?c+'°C':Math.round(c*9/5+32)+'°F';
 let tHotApp=[false,false];
 function tempAlerts(w){
   [0,1].forEach(i=>{
@@ -884,6 +897,16 @@ setInterval(()=>{if(st.mode!=='demo')return;
 },1000);
 setInterval(()=>{renderTemps();lastAlerts=null},1000);
 renderTemps();
+
+/* ---------- Settings > Units ---------- */
+function syncUnits(){
+  document.querySelectorAll('[data-u]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.u==='km')===!!st.km));
+  document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.t==='c')===!!tempC));
+}
+document.querySelectorAll('[data-u]').forEach(b=>b.addEventListener('click',()=>{if((b.dataset.u==='km')!==!!st.km)$('gUnits').click();syncUnits()}));
+document.querySelectorAll('[data-t]').forEach(b=>b.addEventListener('click',()=>{tempC=b.dataset.t==='c';store.set('tempc',tempC);syncUnits();renderTemps();lastAlerts=null}));
+$('gUnits').addEventListener('click',()=>setTimeout(syncUnits));   /* the Gauges button changes the speed units too */
+syncUnits();
 
 }
 </script>

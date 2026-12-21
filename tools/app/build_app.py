@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.5.2"
+APP_VERSION = "1.5.3"
 SRC = "template.html"
 OUT = "app"
 
@@ -235,6 +235,11 @@ page = f"""<!DOCTYPE html>
         <h3>Board build</h3>
         <p class="hint" style="margin-top:0" id="buildSum"></p>
         <button class="go" id="buildGo">Board build<span aria-hidden="true">›</span></button>
+      </div>
+      <div class="box">
+        <h3>Units</h3>
+        <div class="unit"><span>Speed and distance</span><div class="seg" role="group" aria-label="Speed units"><button data-u="mi">mph</button><button data-u="km">km/h</button></div></div>
+        <div class="unit"><span>Temperature</span><div class="seg" role="group" aria-label="Temperature units"><button data-t="f">°F</button><button data-t="c">°C</button></div></div>
       </div>
       <div class="box" id="tempSet">
         <h3>Temperature probes</h3>
