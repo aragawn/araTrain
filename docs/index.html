@@ -222,6 +222,11 @@ label.ck2 small{color:var(--mute);font-size:13px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .seg button{border:0;border-radius:0;min-height:42px;min-width:64px;padding:0 12px;background:var(--bg);color:var(--ink);font-size:15px}
 .seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+/* Settings > Bluetooth */
+#btBox input[type=text]{display:block;width:100%;min-height:44px;margin-top:4px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;font-size:16px}
+#btBox input:disabled,#btSave:disabled{opacity:.5}
+#btPinRow[hidden]{display:none}
+#btSave{width:100%;margin-top:6px}
 
 </style>
 </head>
@@ -369,6 +374,15 @@ label.ck2 small{color:var(--mute);font-size:13px}
         <p class="hint" style="margin-top:0" id="buildSum"></p>
         <button class="go" id="buildGo">Board build<span aria-hidden="true">›</span></button>
       </div>
+      <div class="box" id="btBox">
+        <h3>Bluetooth</h3>
+        <p class="hint" style="margin-top:0" id="btMsg">Connect to the locomotive to change its Bluetooth name and PIN.</p>
+        <label class="sl">Name<input type="text" id="btName" maxlength="20" autocomplete="off" spellcheck="false"></label>
+        <label class="ck2"><input type="checkbox" id="btUsePin"> Ask for a PIN when a phone pairs</label>
+        <label class="sl" id="btPinRow">PIN, 6 digits<input type="text" id="btPin" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="unchanged"></label>
+        <button class="tog wide" id="btSave">Save to the locomotive</button>
+        <p class="hint">The locomotive restarts to use a new name or PIN (only while it's stopped) and the app reconnects. After changing the PIN, remove the locomotive in the phone's own Bluetooth settings (Forget or Unpair) so the phone asks for the new one. Forgotten the PIN? Plug the main board into a computer by USB, open the Arduino Serial Monitor at 115200 baud and send <b>reset ble</b>.</p>
+      </div>
       <div class="box">
         <h3>Units</h3>
         <div class="unit"><span>Speed and distance</span><div class="seg" role="group" aria-label="Speed units"><button data-u="mi">mph</button><button data-u="km">km/h</button></div></div>
@@ -415,7 +429,7 @@ label.ck2 small{color:var(--mute);font-size:13px}
         <p class="hint" id="wakeMsg">Stops the phone going to sleep mid-run. Closing or leaving the app still stops the train: the controller needs the app's keep-alive every half second.</p>
         <button id="installBtn" hidden>Install araTrain on this phone</button>
         <p class="hint" id="installMsg"></p>
-        <p class="hint">araTrain app v1.5.4 · works offline once installed · open source (MIT)</p>
+        <p class="hint">araTrain app v1.6.0 · works offline once installed · open source (MIT)</p>
       </div>
   </div>
 </section>
@@ -629,9 +643,13 @@ async function attach(){
   const sc=await svc.getCharacteristic(STAT);
   sc.addEventListener('characteristicvaluechanged',onStatus);
   await sc.startNotifications();
+  cfgCh=null;boardInfo=null;                        /* firmware v1.5+: settings kept on the board */
+  try{cfgCh=await svc.getCharacteristic(CFG)}catch(e){}
+  if(cfgCh){try{await syncCfg()}catch(e){log('! settings: '+e.message)}}
   retry=0;setMode('ble');setStatus('Connected to '+dev.name+'.');
   send('Z'+Math.floor(Date.now()/1000));
   ['Y'+st.ymax,'M'+st.mom,'V'+st.vol,'B'+(st.brake?1:0),'A'+(st.auto?1:0),...st.lights.map((v,i)=>'L'+i+(v?1:0)),'P'+st.bright,'U'+st.dimPct,'D'+(st.dim?1:0),'E'+(st.eng?1:0),'G'+(st.bell?1:0),'T'+st.dir*st.thr].forEach(c=>send(c));
+  send('I'+(build.syren2?1:0));
 }
 /* after a dropout the throttle is put back to zero, so a reconnect can never set the train off again */
 function onDisconnect(){
@@ -684,7 +702,10 @@ $('bReset').addEventListener('click',()=>{const b=$('bReset');
 /* ---------- app shell: screens, saved settings, screen wake lock, install, offline ---------- */
 function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 const store={get(k,d){try{const v=localStorage.getItem('ara-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
-             set(k,v){try{localStorage.setItem('ara-'+k,JSON.stringify(v))}catch(e){}}};
+             set(k,v){try{localStorage.setItem('ara-'+k,JSON.stringify(v))}catch(e){}if(SYNC_KEYS.includes(k))touchCfg()}};
+/* settings that are also kept on the locomotive (firmware v1.5+), so a new phone picks them up */
+const SYNC_KEYS=['build','buttons','tnames','tlims','tcaps','tshow','tempc','ymax','mom','vol','bright','dimPct'];
+let cfgCh=null,boardInfo=null,applying=false,pushTimer=null;
 
 /* readouts bar under the title: battery (and probe 1) on the left, speed (and probe 2) on the right */
 {const g=document.createElement('div');g.id='gbar';$('status').after(g);
@@ -733,7 +754,7 @@ if(!('wakeLock' in navigator))$('wakeMsg').textContent='This browser can\'t keep
 $('wakeT').addEventListener('click',()=>{wakeOn=!wakeOn;store.set('wake',wakeOn);syncWakeBtn();syncWake()});
 document.addEventListener('visibilitychange',syncWake);
 syncWakeBtn();
-function afterMode(m){syncWake();document.body.dataset.mode=m;if(m==='ble')setTimeout(sendLimits,50)}
+function afterMode(m){syncWake();document.body.dataset.mode=m;if(m==='ble')setTimeout(sendLimits,50);if(m!=='ble'){cfgCh=null;boardInfo=null}renderBt()}
 document.body.dataset.mode=st.mode;
 
 /* install button (Chrome on Android offers this once the app is served over https) */
@@ -754,7 +775,7 @@ if(!navigator.bluetooth)setStatus('Demo mode. Bluetooth needs Chrome on Android;
 const OUTS=[{o:'L0',n:'Lamp driver 1 · front lamps (J14)'},{o:'L1',n:'Lamp driver 2 · rear lamps (J13)',need:'ldd2'},{o:'L2',n:'Lamp driver 3 · Aux 1 (J12)',need:'ldd3'},
             {o:'L3',n:'Lamp driver 4 · Aux 2 (sound board J3)',need:['ldd4','sound']},{o:'R0',n:'Relay on / off (J15)',need:'relay'}];
 const DEF_BTNS=[{n:'Front',o:'L0',m:'t'},{n:'Rear',o:'L1',m:'t'},{n:'Aux 1',o:'L2',m:'t'},{n:'Aux 2',o:'L3',m:'t'},{n:'Relay',o:'R0',m:'t'}];
-let build=Object.assign({ldd2:true,ldd3:true,syren2:true,relay:true,temp1:false,temp2:false,hall:true,ina:true,sound:true,ldd4:true,amp:true},store.get('build',{}));
+let build=Object.assign({ldd2:true,ldd3:true,syren2:false,relay:true,temp1:false,temp2:false,hall:true,ina:true,sound:true,ldd4:true,amp:true},store.get('build',{}));
 window.BUILD=build;                                       /* read by the driving code (speed readout, battery alerts) */
 let btns=store.get('buttons',null);if(!Array.isArray(btns))btns=DEF_BTNS.map(b=>({...b}));
 const fitted=o=>{const d=OUTS.find(x=>x.o===o);return !!d&&[].concat(d.need||[]).every(k=>build[k])};   /* need: one flag or a list */
@@ -838,7 +859,8 @@ $('defBtn').addEventListener('click',()=>{const b=$('defBtn');
 document.querySelectorAll('[data-b]').forEach(cb=>{cb.checked=!!build[cb.dataset.b];cb.addEventListener('change',()=>{
   build[cb.dataset.b]=cb.checked;store.set('build',build);
   if(!cb.checked)OUTS.filter(d=>[].concat(d.need||[]).includes(cb.dataset.b)).forEach(d=>{if(outOn(d.o))setOut(d.o,false)});   /* switch off what's no longer fitted */
-  renderDrive();renderRows();renderGauges();lastAlerts=null;draw();renderTemps();if(/^temp/.test(cb.dataset.b))sendLimits()})});
+  renderDrive();renderRows();renderGauges();lastAlerts=null;draw();renderTemps();if(/^temp/.test(cb.dataset.b))sendLimits();
+  if(cb.dataset.b==='syren2')send('I'+(cb.checked?1:0))})});
 renderDrive();renderRows();renderGauges();
 
 /* ---------- temperature probes: optional, set up under Settings > Board build ---------- */
@@ -907,6 +929,89 @@ document.querySelectorAll('[data-u]').forEach(b=>b.addEventListener('click',()=>
 document.querySelectorAll('[data-t]').forEach(b=>b.addEventListener('click',()=>{tempC=b.dataset.t==='c';store.set('tempc',tempC);syncUnits();renderTemps();lastAlerts=null}));
 $('gUnits').addEventListener('click',()=>setTimeout(syncUnits));   /* the Gauges button changes the speed units too */
 syncUnits();
+
+/* ---------- settings kept on the locomotive (firmware v1.5+) ---------- */
+/* The board stores the app's settings as JSON on its CONFIG characteristic. Each change stamps a revision (the time it
+   was made); on connect the newer copy wins: the board's is applied here, or this phone's is written to the board. */
+const CFG='6e7a0004-5c2b-4f1a-9d3e-0b7a1c2d3e4f';
+const BUILD_KEYS=['ldd2','ldd3','syren2','relay','temp1','temp2','hall','ina','sound','ldd4','amp'];
+function touchCfg(){
+  if(applying)return;
+  try{localStorage.setItem('ara-cfgrev',String(Date.now()))}catch(e){}
+  clearTimeout(pushTimer);pushTimer=setTimeout(()=>{if(cfgCh)pushCfg().catch(e=>log('! settings: '+e.message))},1500);
+}
+const cfgRev=()=>{try{return +localStorage.getItem('ara-cfgrev')||0}catch(e){return 0}};
+function cfgObj(){
+  return {r:cfgRev()||1,b:BUILD_KEYS.map(k=>build[k]?1:0).join(''),bt:btns.map(b=>[b.n,b.o,b.m]),
+          tn:tNames,tl:tLims,tc:tCaps.map(x=>x?1:0),ts:tShows.map(x=>x?1:0),k:st.km?1:0,c:tempC?1:0,
+          y:+$('ymax').value,m:+$('mom').value,v:+$('vol').value,p:+$('pbr').value,u:+$('udim').value};
+}
+async function pushCfg(){
+  if(!cfgCh)return;
+  const data=new TextEncoder().encode(JSON.stringify(cfgObj()));
+  if(data.length>440){log('! settings too long to keep on the locomotive');return}
+  await (cfgCh.writeValueWithResponse?cfgCh.writeValueWithResponse(data):cfgCh.writeValue(data));
+  log('settings saved on the locomotive');
+}
+function setSlider(id,v){const el=$(id);if(v==null||v<+el.min||v>+el.max)return;el.value=v;el.dispatchEvent(new Event('input'));el.dispatchEvent(new Event('change'))}
+function applyCfg(c){
+  applying=true;
+  try{
+    if(typeof c.b==='string')BUILD_KEYS.forEach((k,i)=>{if(i<c.b.length)build[k]=c.b[i]==='1'});
+    store.set('build',build);document.querySelectorAll('[data-b]').forEach(cb=>cb.checked=!!build[cb.dataset.b]);
+    if(Array.isArray(c.bt)){btns=c.bt.filter(a=>Array.isArray(a)&&a.length===3).map(([n,o,m])=>({n:String(n),o:String(o),m:m==='h'?'h':'t'}));store.set('buttons',btns)}
+    if(Array.isArray(c.tn)&&c.tn.length===2){tNames=c.tn.map(String);store.set('tnames',tNames)}
+    if(Array.isArray(c.tl)&&c.tl.length===2){tLims=c.tl.map(Number);store.set('tlims',tLims)}
+    if(Array.isArray(c.tc)&&c.tc.length===2){tCaps=c.tc.map(Boolean);store.set('tcaps',tCaps)}
+    if(Array.isArray(c.ts)&&c.ts.length===2){tShows=c.ts.map(Boolean);store.set('tshow',tShows)}
+    [0,1].forEach(i=>{const n=i+1;$('tName'+n).value=tNames[i];$('tLim'+n).value=tLims[i];$('tCap'+n).checked=tCaps[i];$('tShow'+n).checked=tShows[i]});
+    if(c.k!=null&&!!c.k!==!!st.km)$('gUnits').click();
+    if(c.c!=null){tempC=!!c.c;store.set('tempc',tempC)}
+    setSlider('ymax',c.y);setSlider('mom',c.m);setSlider('vol',c.v);setSlider('pbr',c.p);setSlider('udim',c.u);
+    try{localStorage.setItem('ara-cfgrev',String(c.r||1))}catch(e){}
+  }finally{applying=false}
+  renderDrive();renderRows();renderGauges();renderTemps();syncUnits();lastAlerts=null;draw();
+  log('settings loaded from the locomotive');
+}
+async function syncCfg(){
+  const v=await cfgCh.readValue();
+  boardInfo=JSON.parse(new TextDecoder().decode(v));
+  const bc=boardInfo.c&&typeof boardInfo.c==='object'?boardInfo.c:null,local=cfgRev();
+  if(bc&&(bc.r||0)>local)applyCfg(bc);
+  else if(!bc||(bc.r||0)<local)await pushCfg();
+}
+$('gUnits').addEventListener('click',()=>touchCfg());
+
+/* ---------- Settings > Bluetooth: the locomotive's name and PIN ---------- */
+function renderBt(){
+  const live=st.mode==='ble'&&!!boardInfo;
+  ['btName','btUsePin','btPin','btSave'].forEach(id=>$(id).disabled=!live);
+  if(!live){
+    $('btMsg').textContent=st.mode==='ble'?'This locomotive\'s firmware is older than v1.5, so its name and PIN can only be changed in the code.':'Connect to the locomotive to change its Bluetooth name and PIN.';
+    return;
+  }
+  $('btMsg').textContent='Connected to '+boardInfo.n+(boardInfo.p?', PIN set.':', no PIN.');
+  if(document.activeElement!==$('btName'))$('btName').value=boardInfo.n;
+  $('btUsePin').checked=!!boardInfo.p;$('btPin').value='';$('btPin').placeholder=boardInfo.p?'unchanged':'6 digits';
+  $('btPinRow').hidden=!boardInfo.p;
+}
+$('btUsePin').addEventListener('change',()=>{$('btPinRow').hidden=!$('btUsePin').checked;if($('btUsePin').checked)$('btPin').focus()});
+$('btPin').addEventListener('input',()=>{$('btPin').value=$('btPin').value.replace(/\D/g,'').slice(0,6)});
+$('btSave').addEventListener('click',()=>{
+  if(!boardInfo||st.mode!=='ble')return;
+  const name=$('btName').value.trim(),use=$('btUsePin').checked,pin=$('btPin').value;
+  if(!/^[A-Za-z0-9 _-]{1,20}$/.test(name)){setStatus('Name: 1 to 20 letters, digits, spaces, - or _.');return}
+  if(use&&!boardInfo.p&&!/^\d{6}$/.test(pin)){setStatus('Enter a 6-digit PIN.');return}
+  if(use&&pin&&!/^\d{6}$/.test(pin)){setStatus('The PIN needs 6 digits.');return}
+  const cmds=[];
+  if(name!==boardInfo.n)cmds.push('N'+name);
+  if(use&&pin)cmds.push('C'+pin);else if(!use&&boardInfo.p)cmds.push('C');
+  if(!cmds.length){setStatus('Nothing changed.');return}
+  if(st.thr!==0||Math.abs(st.cur||0)>=1){setStatus('Stop the locomotive first: it restarts to use the new name or PIN.');return}
+  cmds.forEach(c=>send(c));
+  setStatus('Saved. The locomotive restarts in a moment'+(cmds.some(c=>c[0]==='C')?'; if the phone asks, enter the new PIN.':'.'));
+});
+renderBt();
 
 }
 </script>

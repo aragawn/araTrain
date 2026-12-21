@@ -80,10 +80,10 @@ with the value centred above; transistor numbers top left with the type reading 
 | J15 | RELAY | K1 contacts: COM, NC, NO. Isolated, 2 A at 30 V DC max |
 | J5 | TO SOUND BOARD | Right-angle 8-way header into the sound board: GND, GND, 12V, 12V, SDA, GND, SCL, GND |
 
-Pin mapping (firmware v1.4): D2 front, D3 rear, D4 aux 1, D6 wheel sensor, D7 relay, D8 SyRen, D9 / D11 TEMP 1 /
+Pin mapping (firmware v1.5): D2 front, D3 rear, D4 aux 1, D6 wheel sensor, D7 relay, D8 SyRen, D9 / D11 TEMP 1 /
 TEMP 2, D10 e-stop, A4 / A5 I²C. D5 is unused on this board: aux 2 is on the sound board, and the firmware sends its
-level there over I²C. For a second SyRen set `SYREN2_FITTED = true` (and `SYREN2_REVERSED` if motor 2 faces the
-other way). Each lamp transistor pulls DIM low when its GPIO is high, so the firmware inverts the PWM.
+level there over I²C. For a second SyRen tick SyRen 2 on the app's Board build page (and set
+`SYREN2_REVERSED` in the sketch if motor 2 faces the other way). Each lamp transistor pulls DIM low when its GPIO is high, so the firmware inverts the PWM.
 
 Prefer a MOSFET? A 2N7000 (S-G-D) uses the same footprint and pin order. Change R10–R12 to 100 Ω.
 

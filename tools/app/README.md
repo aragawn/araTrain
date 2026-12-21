@@ -34,12 +34,20 @@ Apple's browsers don't support Web Bluetooth.
     cap the speed at 50% while it's hot, and a choice to also show it on the Drive screen (probe 1 on the left under the
     battery, probe 2 on the right under the speed, in the readouts bar). With the cap on the board enforces it and the alert is red; with it
     off the app just shows an amber alert. Readings always appear on the Gauges screen in °F or °C (set under Units).
+  - **Bluetooth**: the locomotive's Bluetooth name (up to 20 letters, digits, spaces, - or _) and an optional
+    6-digit PIN, saved on the main board (firmware v1.5 or later; connect first). The board restarts to use them, only
+    while stopped, and the app reconnects. With a PIN the phone asks for it when pairing. After changing the PIN,
+    remove the locomotive in the phone's own Bluetooth settings so it asks again. Forgotten PIN: send `reset ble` in
+    the Arduino Serial Monitor (115200 baud) with the main board on USB.
   - **Units**: speed and distance in mph or km/h (also switchable on the Gauges screen), and temperature in °F or °C,
     each set on its own.
   - Volume, speed limit, lamp brightness, momentum, the command log, and app options.
 - A **STOP** button in the top bar on the Gauges and Settings screens, so the train is always one tap from stopping.
 - **Keeps the screen on** while connected (can be turned off in Settings).
-- **Remembers your settings** and sends them to the train every time it connects.
+- **Remembers your settings** and sends them to the train every time it connects. With firmware v1.5 or later the
+  locomotive keeps them too: the speed limit, momentum, lamp brightness, volume, temperature limits and SyRen 2 apply
+  from power-up, and the app's own settings (board build, buttons, probe labels, units) are stored on the board, so
+  another phone picks them up on connect. Whichever copy was changed last wins.
 - **Reconnects by itself** if the Bluetooth link drops, for about 40 seconds. The throttle goes back to zero
   first, so the train never sets off again after a reconnect: you drive away from zero.
 - Buzzes when you press STOP and when the connection drops.
