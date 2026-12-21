@@ -25,7 +25,7 @@ half-second keep-alive goes missing. Test every failsafe with the wheels off the
 |---|---|
 | `firmware/araTrain_Main` | Main board sketch (v1.4, needs the OneWire and DallasTemperature libraries) |
 | `firmware/araTrain_Sound` | Sound board sketch (v0.7) |
-| `hardware/araTrain_Controller` | Main board KiCad project (v2.3), BOM, Gerbers and README |
+| `hardware/araTrain_Controller` | Main board KiCad project (v2.3), BOM and README |
 | `hardware/araTrain_Sound` | Sound board KiCad project (v1.4), BOM and README |
 | `docs/` | The phone app, served by GitHub Pages, plus `guide.html`, the full build guide |
 | `tools/` | Scripts that generate the boards, the wiring diagram, the guide page and the app |
@@ -43,8 +43,7 @@ Arduino IDE with the **Arduino ESP32 Boards** package (Nano ESP32), Pin Numberin
 
 ### Boards
 
-Open the KiCad projects in KiCad 10. The main board is routed and DRC clean, with Gerbers in
-`hardware/araTrain_Controller/gerbers/`. The sound board is placed but not routed: route it, run DRC, then export
+Open the KiCad projects in KiCad 10. Both boards are placed but not routed: route them, run DRC, then export
 Gerbers. Each board's README covers net classes, fusing and assembly notes.
 
 ### Phone app

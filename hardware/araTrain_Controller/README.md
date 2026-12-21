@@ -11,10 +11,9 @@ radius, plus 0.3 to 0.5 mm clearance, for the inside corners of an enclosure.
 
 ## Status
 
-**Routed and DRC clean in KiCad 10:** 0 violations, 0 unconnected pads and 0 footprint errors (see `DRC.rpt`).
-Fabrication files are in `gerbers/`: copper, mask, paste, silkscreen and Edge.Cuts layers, plated and non-plated
-drill files, and the job file (2 layers, 1.6 mm, 100 × 100 mm). Check them in your board maker's Gerber viewer
-before ordering.
+**Placed, not routed.** The tracks, vias and zone fills were removed so the board can be routed again. Route it in
+KiCad, refill the zones (**B**), run DRC, and plot the Gerbers into `gerbers/`. The net classes below set the right
+track widths.
 
 The schematic is written by a script and hasn't been through ERC. Run it if you change the schematic.
 
@@ -115,8 +114,6 @@ Net classes (*File › Board Setup › Net Classes*):
 
 The supply classes need priority over Power, because Power's `+24V*` pattern also matches the 24 V supply nets.
 
-As routed: +24V_IN and +24V_OUT 3.0 mm; +12V_IN 3.5 mm; +12V_OUT 3.5 mm apart from one short 1.7 mm neck where it
-passes a pad; +12V, lamp loops and relay contacts 1.0 mm; signals 0.3 mm. 336 segments and 13 vias.
 
 - Keep at least 1 mm clearance between 24 V nets and 3.3 V logic.
 - Keep each LED output pair (J12–J14 to the LDD pins 5 / 6) short and together, and off the GND pour. They float at
@@ -129,8 +126,6 @@ passes a pad; +12V, lamp loops and relay contacts 1.0 mm; signals 0.3 mm. 336 se
 
 - `araTrain_Controller.kicad_pro / .kicad_sch / .kicad_pcb`: the project
 - `araTrain.kicad_sym`, `araTrain.pretty/`: the project's own symbols and footprints
-- `gerbers/`: fabrication files
-- `DRC.rpt`: the latest DRC report
 - `BOM.csv`: bill of materials
 - `board_silkscreen.png`: the silkscreen and pads as they print
 - `assembled_preview.png`: both boards side by side
