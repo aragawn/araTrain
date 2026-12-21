@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.5.0"
+APP_VERSION = "1.5.2"
 SRC = "template.html"
 OUT = "app"
 
@@ -125,7 +125,7 @@ js = rep(js, "if(st.w&4)w.push(['info','No sound module'])", "if((st.w&4)&&build
 js = rep(js, "if(st.w&32)w.push(", "if((st.w&32)&&BUILD.ina)w.push(")
 js = rep(js, "if(st.w&16)w.push(", "if((st.w&16)&&BUILD.ina)w.push(")
 js = rep(js, "$('ro').textContent=spd.toFixed(spd<10?1:0);$('roUnit').textContent=u+' · motor '+Math.round(Math.abs(s))+'%';",
-         "if(!window.BUILD||BUILD.hall){$('ro').textContent=spd.toFixed(spd<10?1:0);$('roUnit').textContent=u+' · motor '+Math.round(Math.abs(s))+'%'}else{$('ro').textContent=Math.round(Math.abs(s));$('roUnit').textContent='% motor · no speed sensor'}")
+         "$('ro').textContent=spd.toFixed(spd<10?1:0);$('roUnit').textContent=u;")   # motor % is shown above the throttle
 # temperature packets (format 3) from firmware v1.3
 js = rep(js, "if(d.byteLength<13||d.getUint8(0)!==1)return;", "if(d.byteLength>=8&&d.getUint8(0)===3){onTemp(d);return}if(d.byteLength<13||d.getUint8(0)!==1)return;")
 js = rep(js, "if(dev&&dev.gatt.connected)dev.gatt.disconnect();setMode('demo')",
@@ -225,7 +225,7 @@ page = f"""<!DOCTYPE html>
           <div id="tc1"><b id="tv1">--</b><small id="tn1">Motor</small><small class="lim" id="tl1"></small></div>
           <div id="tc2"><b id="tv2">--</b><small id="tn2">Battery</small><small class="lim" id="tl2"></small></div>
         </div>
-        <p class="hint" id="tHint">Labels, alert levels and the speed cap are set in Settings › Board build.</p>
+        <p class="hint" id="tHint">Labels, alert levels, the speed cap and the Drive screen display are set in Settings.</p>
       </div>
   </div>
 </section>
@@ -235,6 +235,24 @@ page = f"""<!DOCTYPE html>
         <h3>Board build</h3>
         <p class="hint" style="margin-top:0" id="buildSum"></p>
         <button class="go" id="buildGo">Board build<span aria-hidden="true">›</span></button>
+      </div>
+      <div class="box" id="tempSet">
+        <h3>Temperature probes</h3>
+        <p class="hint" style="margin-top:0" id="tNone">No probes fitted. Tick temperature probe 1 or 2 on the Board build page to set them up here.</p>
+        <div class="tset" id="tRow1">
+          <h4>Probe 1 <small>TEMP 1 (J7)</small></h4>
+          <label class="sl">Label<input type="text" id="tName1" maxlength="12" value="Motor"></label>
+          <label class="sl">Alert at <span id="tLimV1">90</span><input id="tLim1" type="range" min="20" max="120" step="5" value="90"></label>
+          <label class="ck2"><input type="checkbox" id="tCap1" checked> Also cap the speed at 50% while it's hot</label>
+          <label class="ck2"><input type="checkbox" id="tShow1"> Also show on the Drive screen (left)</label>
+        </div>
+        <div class="tset" id="tRow2">
+          <h4>Probe 2 <small>TEMP 2 (J9)</small></h4>
+          <label class="sl">Label<input type="text" id="tName2" maxlength="12" value="Battery"></label>
+          <label class="sl">Alert at <span id="tLimV2">50</span><input id="tLim2" type="range" min="20" max="120" step="5" value="50"></label>
+          <label class="ck2"><input type="checkbox" id="tCap2" checked> Also cap the speed at 50% while it's hot</label>
+          <label class="ck2"><input type="checkbox" id="tShow2"> Also show on the Drive screen (right)</label>
+        </div>
       </div>
       <div class="box">
         <h3>Drive screen buttons</h3>
@@ -268,18 +286,8 @@ page = f"""<!DOCTYPE html>
         <label class="ck"><input type="checkbox" data-b="ldd3"> Lamp driver 3 · Aux 1 <small>LDD-350L, AUX 1 LEDS (J12)</small></label>
         <label class="ck"><input type="checkbox" data-b="syren2"> SyRen 2 <small>second motor driver, SYREN 2 (J6), set to address 129. The board drives both together; this is for your records.</small></label>
         <label class="ck"><input type="checkbox" data-b="relay"> Relay <small>G5V-2, RELAY (J15)</small></label>
-        <label class="ck"><input type="checkbox" data-b="temp1"> Temperature probe 1 <small>DS18B20 on TEMP 1 (J7)</small></label>
-        <div class="tset" id="tRow1">
-          <label class="sl">Label<input type="text" id="tName1" maxlength="12" value="Motor"></label>
-          <label class="sl">Alert at <span id="tLimV1">90</span><input id="tLim1" type="range" min="20" max="120" step="5" value="90"></label>
-          <label class="ck2"><input type="checkbox" id="tCap1" checked> Also cap the speed at 50% while it's hot</label>
-        </div>
-        <label class="ck"><input type="checkbox" data-b="temp2"> Temperature probe 2 <small>DS18B20 on TEMP 2 (J9)</small></label>
-        <div class="tset" id="tRow2">
-          <label class="sl">Label<input type="text" id="tName2" maxlength="12" value="Battery"></label>
-          <label class="sl">Alert at <span id="tLimV2">50</span><input id="tLim2" type="range" min="20" max="120" step="5" value="50"></label>
-          <label class="ck2"><input type="checkbox" id="tCap2" checked> Also cap the speed at 50% while it's hot</label>
-        </div>
+        <label class="ck"><input type="checkbox" data-b="temp1"> Temperature probe 1 <small>DS18B20 on TEMP 1 (J7). Its label and alert are set in Settings.</small></label>
+        <label class="ck"><input type="checkbox" data-b="temp2"> Temperature probe 2 <small>DS18B20 on TEMP 2 (J9). Its label and alert are set in Settings.</small></label>
         <label class="ck"><input type="checkbox" data-b="hall"> Hall effect speed sensor <small>A3144E on WHEEL SENSOR (J10). Without it there's no speed or distance, only motor output.</small></label>
         <label class="ck"><input type="checkbox" data-b="ina"> INA228 voltage and current monitor <small>on INA228 (J8). Without it the Battery gauge and battery alerts are hidden.</small></label>
         <label class="ck"><input type="checkbox" data-b="sound"> Sound board connector <small>TO SOUND BOARD (J5), with the sound board plugged in</small></label>

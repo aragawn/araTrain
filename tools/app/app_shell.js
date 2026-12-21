@@ -3,11 +3,22 @@ function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 const store={get(k,d){try{const v=localStorage.getItem('ara-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
              set(k,v){try{localStorage.setItem('ara-'+k,JSON.stringify(v))}catch(e){}}};
 
+/* readouts bar under the title: battery (and probe 1) on the left, speed (and probe 2) on the right */
+{const g=document.createElement('div');g.id='gbar';$('status').after(g);
+ g.append(document.querySelector('#scene .bat'),document.querySelector('#scene .ro'));}
+/* status messages show in the strip under the rails for a few seconds (and stay while the connection is lost);
+   on the other screens they show just above the tabs */
+$('scene').appendChild($('status'));document.body.dataset.pane='p-drive';
+let stTimer=null;
+setStatus=function(t){const e=$('status');e.textContent=t;e.classList.add('show');clearTimeout(stTimer);
+  stTimer=setTimeout(()=>e.classList.remove('show'),5000)};
+$('status').classList.remove('show');
 /* screens: Drive, Gauges, Settings. STOP stays one tap away on every screen. */
 const panes=document.querySelectorAll('.pane'),tabsB=document.querySelectorAll('[data-pane]');
 function showPane(id){
   panes.forEach(p=>p.classList.toggle('on',p.id===id));
-  const tab=id==='p-build'?'p-settings':id;                 /* Board build is a page inside Settings */
+  const tab=id==='p-build'?'p-settings':id;document.body.dataset.pane=id;
+  if(id==='p-drive')$('scene').appendChild($('status'));else document.querySelector('.tabs').before($('status'));                 /* Board build is a page inside Settings */
   tabsB.forEach(b=>b.setAttribute('aria-selected',b.dataset.pane===tab));
   $('stop2').hidden=id==='p-drive';$('main').scrollTop=0;
 }
@@ -108,6 +119,8 @@ function renderGauges(){
     .forEach(e=>e.style.display=h?'none':'');             /* style, not hidden: these have their own display rules */
   $('gSpd').closest('.box').querySelector('h3').textContent=h?'Motor':'Speed and distance';
   $('bSoc').closest('.box').hidden=!build.ina;
+  document.querySelector('#gbar .bat').classList.toggle('noina',!build.ina);
+  document.querySelector('#gbar .ro').classList.toggle('nohall',!build.hall);
   $('sndBuild').hidden=!build.sound;
   const main=[['ldd2','rear lamps'],['ldd3','Aux 1'],['syren2','SyRen 2'],['relay','relay'],['temp1','temp probe 1'],['temp2','temp probe 2'],
               ['hall','speed sensor'],['ina','battery monitor'],['sound','sound board']].filter(([k])=>build[k]).map(([,n])=>n);
@@ -149,7 +162,10 @@ renderDrive();renderRows();renderGauges();
 /* Each ticked probe has a label, an alert level (deg C) and a choice of capping the speed. With the cap on, the board
    enforces it (H<i><deg>) and flags the probe; with it off, the board is told 0 (no cap) and the app alerts by itself. */
 st.temp=[null,null];st.tlim=[0,0];
-let tNames=store.get('tnames',['Motor','Battery']),tLims=store.get('tlims',[90,50]),tCaps=store.get('tcaps',[true,true]),demoT=[24,21];
+let tNames=store.get('tnames',['Motor','Battery']),tLims=store.get('tlims',[90,50]),tCaps=store.get('tcaps',[true,true]),tShows=store.get('tshow',[false,false]),demoT=[24,21];
+/* Drive screen readouts: probe 1 on the left under the battery, probe 2 on the right under the speed */
+[['dT1','.bat'],['dT2','.ro']].forEach(([id,sel])=>{const d=document.createElement('div');d.id=id;d.className='tdrv';d.hidden=true;
+  d.innerHTML='<small></small> <b></b>';document.querySelector('#gbar '+sel).appendChild(d)});
 function tName(i){return (tNames[i]||'').trim()||('Probe '+(i+1))}
 function onTemp(d){
   const a=d.getInt16(1,true),b=d.getInt16(3,true),f=d.getUint8(7);
@@ -171,17 +187,20 @@ function tempAlerts(w){
 function sendLimits(){[0,1].forEach(i=>send('H'+(i+1)+(build['temp'+(i+1)]&&tCaps[i]?tLims[i]:0)))}
 function renderTemps(){
   const on=[build.temp1,build.temp2];
-  $('tempBox').hidden=!(on[0]||on[1]);
+  $('tempBox').hidden=!(on[0]||on[1]);$('tNone').hidden=on[0]||on[1];
   [0,1].forEach(i=>{
     const n=i+1,t=tNow(i);$('tc'+n).hidden=!on[i];$('tRow'+n).hidden=!on[i];
     $('tv'+n).textContent=tFmt(t);$('tn'+n).textContent=tName(i)+(st.mode==='ble'&&st.temp[i]==null?' · no probe':'');
     $('tl'+n).textContent='alert at '+limFmt(tLims[i])+(tCaps[i]?' · caps speed':'');
     $('tv'+n).classList.toggle('hot',t!=null&&t>=tLims[i]);
     $('tLimV'+n).textContent=limFmt(tLims[i]);
+    const d=$('dT'+n);d.hidden=!(on[i]&&tShows[i]);
+    d.querySelector('small').textContent=tName(i);d.querySelector('b').textContent=tFmt(t);d.classList.toggle('hot',t!=null&&t>=tLims[i]);
   });
 }
-[0,1].forEach(i=>{const n=i+1,nm=$('tName'+n),lim=$('tLim'+n),cap=$('tCap'+n);
-  nm.value=tNames[i];lim.value=tLims[i];cap.checked=tCaps[i];
+[0,1].forEach(i=>{const n=i+1,nm=$('tName'+n),lim=$('tLim'+n),cap=$('tCap'+n),shw=$('tShow'+n);
+  nm.value=tNames[i];lim.value=tLims[i];cap.checked=tCaps[i];shw.checked=tShows[i];
+  shw.addEventListener('change',()=>{tShows[i]=shw.checked;store.set('tshow',tShows);renderTemps()});
   nm.addEventListener('input',()=>{tNames[i]=nm.value;store.set('tnames',tNames);renderTemps();lastAlerts=null});
   lim.addEventListener('input',()=>{tLims[i]=+lim.value;renderTemps();lastAlerts=null});
   lim.addEventListener('change',()=>{store.set('tlims',tLims);sendLimits()});

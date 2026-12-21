@@ -111,8 +111,18 @@ input,#log{-webkit-user-select:text;user-select:text}
 body[data-mode=ble] #bt,body[data-mode=lost] #bt{background:#3a414c;color:#fff}
 #demo.on{background:#f2b632}
 #stop2{background:var(--red);color:#fff;font:700 20px "Barlow Condensed","Roboto Condensed",sans-serif-condensed,Roboto,sans-serif;letter-spacing:.04em;padding:0 18px}
-#status{background:var(--sky);color:#d6e2f2;font-size:13px;padding:0 12px 8px;border-bottom:1px solid rgba(255,255,255,.12)}
-body[data-mode=lost] #status{background:#f2b632;color:#15171c;padding-top:6px;font-weight:600}
+/* readouts bar under the title; status messages overlay it, so nothing below moves */
+#gbar{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;background:var(--sky);padding:0 12px 8px}
+#gbar .bat,#gbar .ro{position:static}
+#gbar .bat{font-size:16px}
+#gbar .bat b{font-size:30px}
+#gbar .ro{font-size:30px;line-height:1.1}
+#gbar .ro small{display:inline;margin-left:4px;font-size:15px}
+#gbar .ro.nohall>#ro,#gbar .ro.nohall>#roUnit{display:none}
+#status{position:absolute;left:0;right:0;bottom:0;min-height:calc(22% - 2px);padding-top:3px!important;padding-bottom:3px!important;z-index:4;display:none;align-items:center;padding:0 10px;background:#2b2f36;color:#fff;font-size:13px;line-height:1.2}
+body:not([data-pane=p-drive]) #status{position:static;min-height:38px;padding:6px 12px}
+#status.show,body[data-mode=lost] #status{display:flex}
+body[data-mode=lost] #status{background:#f2b632;color:#15171c;font-weight:600}
 main{flex:1;overflow-y:auto;overscroll-behavior:contain}
 .pane{display:none;padding:0;border:0}.pane.on{display:block}
 .pane .wrap{padding-top:14px;padding-bottom:24px}
@@ -184,6 +194,28 @@ ul.basic li{padding:8px 0 8px 30px;border-top:1px solid var(--line);position:rel
 ul.basic li::before{content:"✓";position:absolute;left:4px;color:var(--blue);font-weight:700}
 ul.basic small{display:block;color:var(--mute);font-size:13px}
 #dimBtn.wide{grid-column:1/-1}
+/* temperature readouts on the Drive scene */
+.tdrv{display:block;margin-top:2px;font:600 15px Barlow,Roboto,system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);white-space:nowrap}
+.tdrv[hidden]{display:none}
+.tdrv small{font:500 13px Barlow,Roboto,system-ui,sans-serif;color:#d6e2f2}
+.tdrv b{font:700 20px "Barlow Condensed","Roboto Condensed",sans-serif-condensed,Roboto,sans-serif}
+.tdrv.hot b{color:#ff6b6b}
+.ro .tdrv{text-align:right}
+/* no battery monitor: hide the volts and charge but keep the box, so probe 1 still sits on the left */
+.bat.noina>b,.bat.noina{font-size:0}
+.bat.noina .tdrv{font-size:15px}
+.tset h4{margin:10px 0 2px;font-size:16px}
+.tset h4 small{color:var(--mute);font-weight:500;font-size:13px}
+label.ck2 small{color:var(--mute);font-size:13px}
+#tempSet .tset{padding-left:0;border-top:1px solid var(--line)}
+.tset[hidden]{display:none}
+.ro .tdrv small{display:inline;font-size:13px}
+.bat.noina #vb,.bat.noina #socTop{display:none}
+#gbar #socTop{font-size:30px}
+#gbar .bat.noina{font-size:0}
+#gbar .bat.noina .tdrv{margin-top:0}
+#gbar .tdrv b{font-size:20px}
+#sceneNote{display:none}   /* the Demo button already shows which mode is on */
 
 </style>
 </head>
@@ -320,7 +352,7 @@ ul.basic small{display:block;color:var(--mute);font-size:13px}
           <div id="tc1"><b id="tv1">--</b><small id="tn1">Motor</small><small class="lim" id="tl1"></small></div>
           <div id="tc2"><b id="tv2">--</b><small id="tn2">Battery</small><small class="lim" id="tl2"></small></div>
         </div>
-        <p class="hint" id="tHint">Labels, alert levels and the speed cap are set in Settings › Board build.</p>
+        <p class="hint" id="tHint">Labels, alert levels, the speed cap and the Drive screen display are set in Settings.</p>
       </div>
   </div>
 </section>
@@ -330,6 +362,24 @@ ul.basic small{display:block;color:var(--mute);font-size:13px}
         <h3>Board build</h3>
         <p class="hint" style="margin-top:0" id="buildSum"></p>
         <button class="go" id="buildGo">Board build<span aria-hidden="true">›</span></button>
+      </div>
+      <div class="box" id="tempSet">
+        <h3>Temperature probes</h3>
+        <p class="hint" style="margin-top:0" id="tNone">No probes fitted. Tick temperature probe 1 or 2 on the Board build page to set them up here.</p>
+        <div class="tset" id="tRow1">
+          <h4>Probe 1 <small>TEMP 1 (J7)</small></h4>
+          <label class="sl">Label<input type="text" id="tName1" maxlength="12" value="Motor"></label>
+          <label class="sl">Alert at <span id="tLimV1">90</span><input id="tLim1" type="range" min="20" max="120" step="5" value="90"></label>
+          <label class="ck2"><input type="checkbox" id="tCap1" checked> Also cap the speed at 50% while it's hot</label>
+          <label class="ck2"><input type="checkbox" id="tShow1"> Also show on the Drive screen (left)</label>
+        </div>
+        <div class="tset" id="tRow2">
+          <h4>Probe 2 <small>TEMP 2 (J9)</small></h4>
+          <label class="sl">Label<input type="text" id="tName2" maxlength="12" value="Battery"></label>
+          <label class="sl">Alert at <span id="tLimV2">50</span><input id="tLim2" type="range" min="20" max="120" step="5" value="50"></label>
+          <label class="ck2"><input type="checkbox" id="tCap2" checked> Also cap the speed at 50% while it's hot</label>
+          <label class="ck2"><input type="checkbox" id="tShow2"> Also show on the Drive screen (right)</label>
+        </div>
       </div>
       <div class="box">
         <h3>Drive screen buttons</h3>
@@ -354,7 +404,7 @@ ul.basic small{display:block;color:var(--mute);font-size:13px}
         <p class="hint" id="wakeMsg">Stops the phone going to sleep mid-run. Closing or leaving the app still stops the train: the controller needs the app's keep-alive every half second.</p>
         <button id="installBtn" hidden>Install araTrain on this phone</button>
         <p class="hint" id="installMsg"></p>
-        <p class="hint">araTrain app v1.5.0 · works offline once installed · open source (MIT)</p>
+        <p class="hint">araTrain app v1.5.2 · works offline once installed · open source (MIT)</p>
       </div>
   </div>
 </section>
@@ -373,18 +423,8 @@ ul.basic small{display:block;color:var(--mute);font-size:13px}
         <label class="ck"><input type="checkbox" data-b="ldd3"> Lamp driver 3 · Aux 1 <small>LDD-350L, AUX 1 LEDS (J12)</small></label>
         <label class="ck"><input type="checkbox" data-b="syren2"> SyRen 2 <small>second motor driver, SYREN 2 (J6), set to address 129. The board drives both together; this is for your records.</small></label>
         <label class="ck"><input type="checkbox" data-b="relay"> Relay <small>G5V-2, RELAY (J15)</small></label>
-        <label class="ck"><input type="checkbox" data-b="temp1"> Temperature probe 1 <small>DS18B20 on TEMP 1 (J7)</small></label>
-        <div class="tset" id="tRow1">
-          <label class="sl">Label<input type="text" id="tName1" maxlength="12" value="Motor"></label>
-          <label class="sl">Alert at <span id="tLimV1">90</span><input id="tLim1" type="range" min="20" max="120" step="5" value="90"></label>
-          <label class="ck2"><input type="checkbox" id="tCap1" checked> Also cap the speed at 50% while it's hot</label>
-        </div>
-        <label class="ck"><input type="checkbox" data-b="temp2"> Temperature probe 2 <small>DS18B20 on TEMP 2 (J9)</small></label>
-        <div class="tset" id="tRow2">
-          <label class="sl">Label<input type="text" id="tName2" maxlength="12" value="Battery"></label>
-          <label class="sl">Alert at <span id="tLimV2">50</span><input id="tLim2" type="range" min="20" max="120" step="5" value="50"></label>
-          <label class="ck2"><input type="checkbox" id="tCap2" checked> Also cap the speed at 50% while it's hot</label>
-        </div>
+        <label class="ck"><input type="checkbox" data-b="temp1"> Temperature probe 1 <small>DS18B20 on TEMP 1 (J7). Its label and alert are set in Settings.</small></label>
+        <label class="ck"><input type="checkbox" data-b="temp2"> Temperature probe 2 <small>DS18B20 on TEMP 2 (J9). Its label and alert are set in Settings.</small></label>
         <label class="ck"><input type="checkbox" data-b="hall"> Hall effect speed sensor <small>A3144E on WHEEL SENSOR (J10). Without it there's no speed or distance, only motor output.</small></label>
         <label class="ck"><input type="checkbox" data-b="ina"> INA228 voltage and current monitor <small>on INA228 (J8). Without it the Battery gauge and battery alerts are hidden.</small></label>
         <label class="ck"><input type="checkbox" data-b="sound"> Sound board connector <small>TO SOUND BOARD (J5), with the sound board plugged in</small></label>
@@ -498,7 +538,7 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function draw(){
   const s=st.cur,dirNow=s!==0?Math.sign(s):st.dir;
   const mph=st.ips*0.0568182,spd=st.km?mph*1.609344:mph,u=st.km?'km/h':'mph';
-  if(!window.BUILD||BUILD.hall){$('ro').textContent=spd.toFixed(spd<10?1:0);$('roUnit').textContent=u+' · motor '+Math.round(Math.abs(s))+'%'}else{$('ro').textContent=Math.round(Math.abs(s));$('roUnit').textContent='% motor · no speed sensor'}
+  $('ro').textContent=spd.toFixed(spd<10?1:0);$('roUnit').textContent=u;
   $('gSpd').textContent=spd.toFixed(1);$('gUnit').textContent=u;$('gMotor').textContent=Math.round(Math.abs(s));
   const dk=st.km?1000:1609.344;$('gTrip').textContent=(st.trip/dk).toFixed(2);$('gTot').textContent=(st.odo/dk).toFixed(st.odo/dk<100?1:0);
   $('gTripL').textContent='trip, '+(st.km?'km':'miles');$('gTotL').textContent='total, '+(st.km?'km':'miles');
@@ -635,11 +675,22 @@ function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 const store={get(k,d){try{const v=localStorage.getItem('ara-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
              set(k,v){try{localStorage.setItem('ara-'+k,JSON.stringify(v))}catch(e){}}};
 
+/* readouts bar under the title: battery (and probe 1) on the left, speed (and probe 2) on the right */
+{const g=document.createElement('div');g.id='gbar';$('status').after(g);
+ g.append(document.querySelector('#scene .bat'),document.querySelector('#scene .ro'));}
+/* status messages show in the strip under the rails for a few seconds (and stay while the connection is lost);
+   on the other screens they show just above the tabs */
+$('scene').appendChild($('status'));document.body.dataset.pane='p-drive';
+let stTimer=null;
+setStatus=function(t){const e=$('status');e.textContent=t;e.classList.add('show');clearTimeout(stTimer);
+  stTimer=setTimeout(()=>e.classList.remove('show'),5000)};
+$('status').classList.remove('show');
 /* screens: Drive, Gauges, Settings. STOP stays one tap away on every screen. */
 const panes=document.querySelectorAll('.pane'),tabsB=document.querySelectorAll('[data-pane]');
 function showPane(id){
   panes.forEach(p=>p.classList.toggle('on',p.id===id));
-  const tab=id==='p-build'?'p-settings':id;                 /* Board build is a page inside Settings */
+  const tab=id==='p-build'?'p-settings':id;document.body.dataset.pane=id;
+  if(id==='p-drive')$('scene').appendChild($('status'));else document.querySelector('.tabs').before($('status'));                 /* Board build is a page inside Settings */
   tabsB.forEach(b=>b.setAttribute('aria-selected',b.dataset.pane===tab));
   $('stop2').hidden=id==='p-drive';$('main').scrollTop=0;
 }
@@ -740,6 +791,8 @@ function renderGauges(){
     .forEach(e=>e.style.display=h?'none':'');             /* style, not hidden: these have their own display rules */
   $('gSpd').closest('.box').querySelector('h3').textContent=h?'Motor':'Speed and distance';
   $('bSoc').closest('.box').hidden=!build.ina;
+  document.querySelector('#gbar .bat').classList.toggle('noina',!build.ina);
+  document.querySelector('#gbar .ro').classList.toggle('nohall',!build.hall);
   $('sndBuild').hidden=!build.sound;
   const main=[['ldd2','rear lamps'],['ldd3','Aux 1'],['syren2','SyRen 2'],['relay','relay'],['temp1','temp probe 1'],['temp2','temp probe 2'],
               ['hall','speed sensor'],['ina','battery monitor'],['sound','sound board']].filter(([k])=>build[k]).map(([,n])=>n);
@@ -781,7 +834,10 @@ renderDrive();renderRows();renderGauges();
 /* Each ticked probe has a label, an alert level (deg C) and a choice of capping the speed. With the cap on, the board
    enforces it (H<i><deg>) and flags the probe; with it off, the board is told 0 (no cap) and the app alerts by itself. */
 st.temp=[null,null];st.tlim=[0,0];
-let tNames=store.get('tnames',['Motor','Battery']),tLims=store.get('tlims',[90,50]),tCaps=store.get('tcaps',[true,true]),demoT=[24,21];
+let tNames=store.get('tnames',['Motor','Battery']),tLims=store.get('tlims',[90,50]),tCaps=store.get('tcaps',[true,true]),tShows=store.get('tshow',[false,false]),demoT=[24,21];
+/* Drive screen readouts: probe 1 on the left under the battery, probe 2 on the right under the speed */
+[['dT1','.bat'],['dT2','.ro']].forEach(([id,sel])=>{const d=document.createElement('div');d.id=id;d.className='tdrv';d.hidden=true;
+  d.innerHTML='<small></small> <b></b>';document.querySelector('#gbar '+sel).appendChild(d)});
 function tName(i){return (tNames[i]||'').trim()||('Probe '+(i+1))}
 function onTemp(d){
   const a=d.getInt16(1,true),b=d.getInt16(3,true),f=d.getUint8(7);
@@ -803,17 +859,20 @@ function tempAlerts(w){
 function sendLimits(){[0,1].forEach(i=>send('H'+(i+1)+(build['temp'+(i+1)]&&tCaps[i]?tLims[i]:0)))}
 function renderTemps(){
   const on=[build.temp1,build.temp2];
-  $('tempBox').hidden=!(on[0]||on[1]);
+  $('tempBox').hidden=!(on[0]||on[1]);$('tNone').hidden=on[0]||on[1];
   [0,1].forEach(i=>{
     const n=i+1,t=tNow(i);$('tc'+n).hidden=!on[i];$('tRow'+n).hidden=!on[i];
     $('tv'+n).textContent=tFmt(t);$('tn'+n).textContent=tName(i)+(st.mode==='ble'&&st.temp[i]==null?' · no probe':'');
     $('tl'+n).textContent='alert at '+limFmt(tLims[i])+(tCaps[i]?' · caps speed':'');
     $('tv'+n).classList.toggle('hot',t!=null&&t>=tLims[i]);
     $('tLimV'+n).textContent=limFmt(tLims[i]);
+    const d=$('dT'+n);d.hidden=!(on[i]&&tShows[i]);
+    d.querySelector('small').textContent=tName(i);d.querySelector('b').textContent=tFmt(t);d.classList.toggle('hot',t!=null&&t>=tLims[i]);
   });
 }
-[0,1].forEach(i=>{const n=i+1,nm=$('tName'+n),lim=$('tLim'+n),cap=$('tCap'+n);
-  nm.value=tNames[i];lim.value=tLims[i];cap.checked=tCaps[i];
+[0,1].forEach(i=>{const n=i+1,nm=$('tName'+n),lim=$('tLim'+n),cap=$('tCap'+n),shw=$('tShow'+n);
+  nm.value=tNames[i];lim.value=tLims[i];cap.checked=tCaps[i];shw.checked=tShows[i];
+  shw.addEventListener('change',()=>{tShows[i]=shw.checked;store.set('tshow',tShows);renderTemps()});
   nm.addEventListener('input',()=>{tNames[i]=nm.value;store.set('tnames',tNames);renderTemps();lastAlerts=null});
   lim.addEventListener('input',()=>{tLims[i]=+lim.value;renderTemps();lastAlerts=null});
   lim.addEventListener('change',()=>{store.set('tlims',tLims);sendLimits()});

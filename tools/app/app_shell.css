@@ -10,8 +10,18 @@ input,#log{-webkit-user-select:text;user-select:text}
 body[data-mode=ble] #bt,body[data-mode=lost] #bt{background:#3a414c;color:#fff}
 #demo.on{background:#f2b632}
 #stop2{background:var(--red);color:#fff;font:700 20px "Barlow Condensed","Roboto Condensed",sans-serif-condensed,Roboto,sans-serif;letter-spacing:.04em;padding:0 18px}
-#status{background:var(--sky);color:#d6e2f2;font-size:13px;padding:0 12px 8px;border-bottom:1px solid rgba(255,255,255,.12)}
-body[data-mode=lost] #status{background:#f2b632;color:#15171c;padding-top:6px;font-weight:600}
+/* readouts bar under the title; status messages overlay it, so nothing below moves */
+#gbar{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;background:var(--sky);padding:0 12px 8px}
+#gbar .bat,#gbar .ro{position:static}
+#gbar .bat{font-size:16px}
+#gbar .bat b{font-size:30px}
+#gbar .ro{font-size:30px;line-height:1.1}
+#gbar .ro small{display:inline;margin-left:4px;font-size:15px}
+#gbar .ro.nohall>#ro,#gbar .ro.nohall>#roUnit{display:none}
+#status{position:absolute;left:0;right:0;bottom:0;min-height:calc(22% - 2px);padding-top:3px!important;padding-bottom:3px!important;z-index:4;display:none;align-items:center;padding:0 10px;background:#2b2f36;color:#fff;font-size:13px;line-height:1.2}
+body:not([data-pane=p-drive]) #status{position:static;min-height:38px;padding:6px 12px}
+#status.show,body[data-mode=lost] #status{display:flex}
+body[data-mode=lost] #status{background:#f2b632;color:#15171c;font-weight:600}
 main{flex:1;overflow-y:auto;overscroll-behavior:contain}
 .pane{display:none;padding:0;border:0}.pane.on{display:block}
 .pane .wrap{padding-top:14px;padding-bottom:24px}
@@ -83,3 +93,25 @@ ul.basic li{padding:8px 0 8px 30px;border-top:1px solid var(--line);position:rel
 ul.basic li::before{content:"✓";position:absolute;left:4px;color:var(--blue);font-weight:700}
 ul.basic small{display:block;color:var(--mute);font-size:13px}
 #dimBtn.wide{grid-column:1/-1}
+/* temperature readouts on the Drive scene */
+.tdrv{display:block;margin-top:2px;font:600 15px Barlow,Roboto,system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);white-space:nowrap}
+.tdrv[hidden]{display:none}
+.tdrv small{font:500 13px Barlow,Roboto,system-ui,sans-serif;color:#d6e2f2}
+.tdrv b{font:700 20px "Barlow Condensed","Roboto Condensed",sans-serif-condensed,Roboto,sans-serif}
+.tdrv.hot b{color:#ff6b6b}
+.ro .tdrv{text-align:right}
+/* no battery monitor: hide the volts and charge but keep the box, so probe 1 still sits on the left */
+.bat.noina>b,.bat.noina{font-size:0}
+.bat.noina .tdrv{font-size:15px}
+.tset h4{margin:10px 0 2px;font-size:16px}
+.tset h4 small{color:var(--mute);font-weight:500;font-size:13px}
+label.ck2 small{color:var(--mute);font-size:13px}
+#tempSet .tset{padding-left:0;border-top:1px solid var(--line)}
+.tset[hidden]{display:none}
+.ro .tdrv small{display:inline;font-size:13px}
+.bat.noina #vb,.bat.noina #socTop{display:none}
+#gbar #socTop{font-size:30px}
+#gbar .bat.noina{font-size:0}
+#gbar .bat.noina .tdrv{margin-top:0}
+#gbar .tdrv b{font-size:20px}
+#sceneNote{display:none}   /* the Demo button already shows which mode is on */
