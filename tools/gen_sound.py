@@ -301,9 +301,9 @@ part("A1", "Arduino_Nano_ESP32", "Arduino Nano ESP32", "Arduino_Nano_ESP32_Socke
 part("J1", "Conn_01x08", "FROM MAIN BOARD", "PinSocket_1x08_P2.54mm_Horizontal", (9.76, 20), (30.48, 203.2),
      {"1": "GND", "2": "GND", "3": "+12V_RAW", "4": "+12V_RAW", "5": "SDA", "6": "GND", "7": "SCL", "8": "GND"},
      "Right-angle socket; takes the main board's J5")
-part("L1", "L", "1uH 8.5A", "L_Radial_WE-TI_5075_P2.50mm", (18.75, 13.6), (40.64, 147.32), {"1": "+12V_RAW", "2": "+12V"},
+part("L1", "L", "1uH 8.5A", "L_Radial_WE-TI_5075_P2.50mm", (18.75, 21.6), (40.64, 147.32), {"1": "+12V_RAW", "2": "+12V"},
      "12 V input filter: Wurth WE-TI 7447462010, 1 uH, 8.5 A, DCR 15 mOhm max. With C1 it blocks switching noise")
-part("C3", "C", "100nF", "C_Disc_P5.08mm", (17.46, 22.4), (55.88, 147.32), {"1": "+12V_RAW", "2": "GND"}, "12 V input filter, connector side of L1")
+part("C3", "C", "100nF", "C_Disc_P5.08mm", (17.46, 13.0), (55.88, 147.32), {"1": "+12V_RAW", "2": "GND"}, "12 V input filter, connector side of L1")
 part("M1", "Conn_01x06", "PCM5102A module", "Module_PCM5102A_Purple", (79.9, 46.75), (152.4, 76.2),
      {"1": "GND", "2": "I2S_BCK", "3": "I2S_DIN", "4": "I2S_LCK", "5": "AGND", "6": "+3V3_S"},
      "Purple PCM5102A DAC module on a 6-way female header: SCK BCK DIN LCK GND VIN (SCK tied to GND)")
