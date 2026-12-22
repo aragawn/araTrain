@@ -131,3 +131,13 @@ label.ck2 small{color:var(--mute);font-size:13px}
 #outBtns .tog.flashing{animation:btnflash 1s steps(1) infinite}
 @keyframes btnflash{50%{filter:brightness(.6)}}
 .brow select[aria-label='Button type']{min-width:0}
+/* track seen side-on, like the loco: one rail (head, web, foot) on sleeper ends, on the ballast */
+.scene::before{bottom:22%;height:6px;background:repeating-linear-gradient(90deg,#6b4a2e 0 26px,transparent 26px 52px);background-position-x:var(--tie,0px)}
+.scene::after{bottom:calc(22% + 6px);height:8px;box-shadow:none;
+  background:linear-gradient(#d3d9e2 0 3px,#9aa2ad 3px 6px,#b9c0ca 6px 8px)}   /* head, web, foot */
+/* the loco's wheels sit on the rail head (22% + 14px) */
+#loco{bottom:calc(22% + 12.6px);z-index:1}
+/* sky right down to the track: no dark band above the rail */
+.scene{background:linear-gradient(var(--sky) 0 calc(78% - 8px),#2b2f36 0)}   /* the dark edge hides behind the rail */
+/* let the lamp glows spread past the drawing's edge instead of being cut off square */
+#loco{overflow:visible}
