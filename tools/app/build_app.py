@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.8.0"
+APP_VERSION = "1.8.1"
 SRC = "template.html"
 OUT = "app"
 
@@ -36,7 +36,7 @@ alerts = '<div id="alerts" class="alerts" role="status" aria-live="polite"></div
 LOCO = """<svg id="loco" viewBox="0 -12 300 162" role="img" aria-label="Locomotive">
       <defs><radialGradient id="glow"><stop offset="0" stop-color="#ffd65a" stop-opacity=".9"/><stop offset="1" stop-color="#ffd65a" stop-opacity="0"/></radialGradient></defs>
       <ellipse id="beamF" cx="292" cy="60" rx="46" ry="20" fill="url(#glow)" opacity="0"/>
-      <ellipse id="beamR" cx="8" cy="84" rx="36" ry="16" fill="url(#glow)" opacity="0"/>
+      <ellipse id="beamR" cx="8" cy="16" rx="36" ry="16" fill="url(#glow)" opacity="0"/>
       <!-- wheels, mostly behind the frame -->
       <g id="wheels" fill="#8f959c"><circle cx="96" cy="131" r="17"/><circle cx="206" cy="131" r="17"/></g>
       <!-- frame, couplers, fuel tank, axle boxes -->
@@ -47,7 +47,6 @@ LOCO = """<svg id="loco" viewBox="0 -12 300 162" role="img" aria-label="Locomoti
       <rect x="84" y="114" width="24" height="22" rx="2" fill="#30353d"/><circle cx="96" cy="125" r="7" fill="#8f959c"/>
       <rect x="194" y="114" width="24" height="22" rx="2" fill="#30353d"/><circle cx="206" cy="125" r="7" fill="#8f959c"/>
       <rect x="104" y="99" width="94" height="11" rx="5.5" fill="#3a3f47"/>
-      <path d="M284 78v58" stroke="#3a3f47" stroke-width="2.5" stroke-linecap="round"/>
       <!-- cab -->
       <rect x="28" y="4" width="104" height="92" fill="#d7262e"/>
       <rect x="23" y="-3" width="114" height="9" rx="2" fill="#a41c22"/>
@@ -57,15 +56,15 @@ LOCO = """<svg id="loco" viewBox="0 -12 300 162" role="img" aria-label="Locomoti
       <rect id="cab" x="78" y="14" width="48" height="46" rx="2" fill="#2a3340"/>
       <path d="M78 14h48v46h-48zM102 14v46" stroke="#111317" stroke-width="2.5" fill="none"/>
       <!-- hood, with the sand dome and exhaust stack on top -->
-      <path d="M132 42h126a10 10 0 0 1 10 10v44h-136z" fill="#d7262e"/>
+      <path d="M128 42h130a10 10 0 0 1 10 10v44h-140z" fill="#d7262e"/>
       <path d="M170 44v52M206 44v52M242 44v52" stroke="#a41c22" stroke-width="1.5"/>
       <path d="M176 48h4v5h-4zM212 48h4v5h-4zM176 84h4v5h-4zM212 84h4v5h-4zM160 48h4v5h-4zM160 84h4v5h-4z" fill="#1b1e24"/>
       <path d="M178 42v-6a12 12 0 0 1 24 0v6z" fill="#d7262e"/><rect x="175" y="40" width="30" height="3" rx="1.5" fill="#b81f26"/>
       <rect x="228" y="12" width="11" height="30" rx="2" fill="#d7262e"/><rect x="226" y="39" width="15" height="4" rx="1.5" fill="#b81f26"/>
       <rect x="227" y="11" width="13" height="4" rx="1.5" fill="#b81f26"/>
       <circle cx="263" cy="60" r="6" fill="#a41c22"/><circle id="hlF" cx="263" cy="60" r="3.6" fill="#555"/>
-      <path d="M140 56h106M140 56v36M192 56v36M246 56v36" stroke="#1b1e24" stroke-width="2" fill="none" stroke-linecap="round"/>
-      <circle cx="30" cy="84" r="5" fill="#a41c22"/><circle id="hlR" cx="30" cy="84" r="3" fill="#555"/>
+      <path d="M140 56h106M140 56v40M192 56v40M246 56v40" stroke="#1b1e24" stroke-width="2" fill="none" stroke-linejoin="round"/>
+      <circle cx="30" cy="16" r="5" fill="#a41c22"/><circle id="hlR" cx="30" cy="16" r="3" fill="#555"/>
     </svg>"""
 a = scene.index('<svg id="loco"'); b = scene.index('</svg>', a) + len('</svg>')
 scene = scene[:a] + LOCO + scene[b:]
