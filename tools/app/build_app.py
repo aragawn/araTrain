@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.6.0"
+APP_VERSION = "1.6.1"
 SRC = "template.html"
 OUT = "app"
 
@@ -297,11 +297,11 @@ page = f"""<!DOCTYPE html>
         <p class="hint" style="margin-top:0">Basic build, always fitted:</p>
         <ul class="basic">
           <li>SyRen 1 motor driver <small>SYREN 1 (J4)</small></li>
-          <li>Lamp driver 1 · front lamps <small>LDD-350L, FRONT LEDS (J14)</small></li>
+          <li>LED driver 1 <small>LDD-L driver on J14</small></li>
         </ul>
         <p class="hint">Options: tick what's fitted. Outputs and readings that aren't fitted are hidden from the other screens.</p>
-        <label class="ck"><input type="checkbox" data-b="ldd2"> Lamp driver 2 · rear lamps <small>LDD-350L, REAR LEDS (J13). Without it, "Follow direction" is hidden and the front lamp stays on in reverse.</small></label>
-        <label class="ck"><input type="checkbox" data-b="ldd3"> Lamp driver 3 · Aux 1 <small>LDD-350L, AUX 1 LEDS (J12)</small></label>
+        <label class="ck"><input type="checkbox" data-b="ldd2"> LED driver 2 <small>LDD-L driver on J13. "Follow direction" swaps LED drivers 1 and 2 with the direction of travel, so it's hidden without this one.</small></label>
+        <label class="ck"><input type="checkbox" data-b="ldd3"> LED driver 3 <small>LDD-L driver on J12</small></label>
         <label class="ck"><input type="checkbox" data-b="syren2"> SyRen 2 <small>second motor driver, SYREN 2 (J6), set to address 129. The board drives both together; this is for your records.</small></label>
         <label class="ck"><input type="checkbox" data-b="relay"> Relay <small>G5V-2, RELAY (J15)</small></label>
         <label class="ck"><input type="checkbox" data-b="temp1"> Temperature probe 1 <small>DS18B20 on TEMP 1 (J7). Its label and alert are set in Settings.</small></label>
@@ -317,7 +317,7 @@ page = f"""<!DOCTYPE html>
           <li>DAC output <small>second Nano ESP32, microSD card and PCM5102A DAC, line out on its 3.5 mm jack</small></li>
         </ul>
         <p class="hint">Options:</p>
-        <label class="ck"><input type="checkbox" data-b="ldd4"> Lamp driver 4 · Aux 2 <small>LDD-350L, AUX 2 LEDS (sound board J3)</small></label>
+        <label class="ck"><input type="checkbox" data-b="ldd4"> LED driver 4 <small>LDD-L driver on the sound board's J3</small></label>
         <label class="ck"><input type="checkbox" data-b="amp"> Amplifier <small>Adafruit MAX9744, drives speakers directly. Without it, Volume sets the DAC's line level.</small></label>
       </div>
   </div>

@@ -180,10 +180,10 @@ box(700, 312, 120, 46, "74AHCT125", "1OE, 2OE → GND")
 wire("sig", [(640, 360), (672, 360), (672, 335), (700, 335)])
 dot(656, 360, "sig")
 resistor(656, 322, 360); flag(656, 310, "3.3 V", "v12")
-note(649, 346, "10k", "end", cls="n")
+note(649, 332, "R5", "end", cls="n"); note(649, 346, "10k", "end", cls="n")
 
 # INA228 battery monitor: sense wires from the shunt, I2C to the shared bus
-box(200, 356, 150, 84, "INA228", "0x40 · VS 3.3 V")
+box(200, 356, 150, 84, "INA228", "0x40 · VS 3.3 V via R8")
 pin(230, 356, "IN+", "t"); pin(286, 356, "IN−", "t"); pin(326, 356, "VBUS", "t")
 wire("v24t", [(270, 80), (270, 120), (230, 120), (230, 356)])
 wire("v24t", [(324, 80), (324, 120), (286, 120), (286, 356)])
@@ -252,8 +252,8 @@ note(110, 752, "horn, fan, smoke unit…", "middle", cls="n")
 # lights: 3 channels. A switch (MOSFET module, or the transistor on the carrier board) shorts each
 # LDD-350L DIM pin (PWM); drivers fed from 24 V; LED strings float between +Vout and -Vout
 # aux 2 is the same circuit on the sound board (v1.4): D3 of the sound Nano, 12 V through its F1
-for y, name, cls in zip(LAMP_Y + (700,), ("front lamps", "rear lamps", "aux 1 (optional)", "aux 2 (sound board)"),
-                        ("lamp", "lampR", "lampA", "lampA")):
+for y, name, cls, uref, fref in zip(LAMP_Y + (700,), ("front lamps", "rear lamps", "aux 1 (optional)", "aux 2 (sound board)"),
+                        ("lamp", "lampR", "lampA", "lampA"), ("U3", "U2", "U1", "U1"), ("F7", "F6", "F5", "F1")):
     # driver: 4.7k base resistor, 100k pull-down, 2N3904 shorting DIM to ground
     if y == 700:                       # signal from the sound Nano, not this one: tag above, clear of the Nano's box
         flag(678, y - 20, "sound D3", "sig"); wire("sig", [(650, y - 10), (650, y), (652, y)])
@@ -273,11 +273,12 @@ for y, name, cls in zip(LAMP_Y + (700,), ("front lamps", "rear lamps", "aux 1 (o
     wire("sig", [(742, y - 16), (742, y - 22), (770, y - 22), (770, y), (860, y)])
     note(825, y - 6, "DIM · 3", "middle", cls="p")
     box(860, y - 25, 200, 50, "LDD-350L")
+    note(866, y + 20, uref + (" (sound)" if y == 700 else ""), cls="p")
     flag(930, y - 52, "12 V from sound F1" if y == 700 else "24 V from J1", "v12" if y == 700 else "v24f")
     wire("v24t", [(930, y - 42), (930, y - 25)])
     A(f'<rect class="bx" x="925" y="{y - 40}" width="10" height="12" rx="1"/>')
     A(f'<path class="w v24t" d="M930,{y - 40} V{y - 28}"/>')
-    note(920, y - 30, "500 mA", "end", cls="n")
+    note(920, y - 30, f"{fref} 500 mA", "end", cls="n")
     wire("g", [(1010, y + 25), (1010, y + 29)]); gnd(1010, y + 29)
     note(866, y - 9, "+Vin · 1", cls="p"); note(1004, y + 20, "−Vin · 4", "end", cls="p")
     note(1054, y - 7, "+Vout · 6", "end", cls="p"); note(1054, y + 8, "−Vout · 5", "end", cls="p")
@@ -289,7 +290,7 @@ for y, name, cls in zip(LAMP_Y + (700,), ("front lamps", "rear lamps", "aux 1 (o
         A(f'<path class="w g" d="M{x + 2},{y - 26} l6,-6 M{x + 8},{y - 26} l6,-6"/>')
     note(1150, y + 30, f"{name}: 2 × 1 W LED", "middle", cls="n")
 note(1150, 750, "−Vout never to ground", "middle", cls="n")
-note(652, 770, "each lamp: 2N3904 (Q1–Q3), 4.7 kΩ base (R10–R12), 100 kΩ pull-down (R14–R16)", cls="n")
+note(652, 770, "each lamp: 2N3904, 4.7 kΩ base, 100 kΩ pull-down (main: Q1–Q3, R10–R12, R14–R16; sound: Q1, R1, R2)", cls="n")
 note(652, 784, "transistor on = DIM shorted = lamp off; the firmware inverts the PWM", cls="n")
 
 # optional second SyRen: same packet stream through gate 2 of the 74AHCT125; it answers to address 129
@@ -308,9 +309,10 @@ wire("i2c", [(570, 750), (570, 910)])
 box(470, 842, 230, 40, "J5 → J2 edge connector", "or cable: J1 (I²C), 12 V to J2")
 note(460, 856, "I²C on a cable: under 30 cm, twisted with GND", "end", cls="n")
 note(460, 872, "4.7 kΩ pull-ups on the main board only", "end", cls="n")
+note(460, 888, "J1 pin 2 is the sound 3V3: leave it out of a cable to J8", "end", cls="n")
 # sound board 12 V rail: fed through the connector from the main board's F4 (3 A)
 wire("v12", [(700, 862), (1005, 862)])
-note(708, 850, "12 V from main board F4 (5 A), through L1 1 µH filter", cls="n")
+note(708, 850, "12 V from main board F4 (5 A): C1 100 nF, then L1 1 µH filter", cls="n")
 A('<rect class="bx" x="712" y="856" width="26" height="12" rx="5"/>')
 wire("v12", [(620, 882), (620, 910)])
 for x, lab, val in ((760, "C2", "470 µF 25 V"), (880, "C3", "100 nF")):

@@ -5,11 +5,23 @@ driven from an Android phone.
 
 ![The two boards](hardware/boards_side_by_side.png)
 
-- **Main board:** Arduino Nano ESP32, SyRen 25 motor controller (up to two), three LDD-350L lamp drivers,
-  an optional relay, INA228 battery monitor, two temperature probe inputs and a wheel-speed sensor.
-- **Sound board (optional):** a second Nano ESP32 with a PCM5102A DAC, microSD and a MAX9744 20 W amplifier,
-  playing layered engine, horn and bell sounds. It also carries the fourth lamp driver (aux 2).
+![Wiring diagram: battery, SyRen 25, main controller, LED drivers and sound module](docs/wiring_diagram.png)
+
+- **Main board.** The minimum build is an Arduino Nano ESP32, a SyRen 25 motor controller and LED driver 1.
+  Optional: LED drivers 2 and 3, a second SyRen 25 for a second motor, a relay, two DS18B20 temperature probes, a
+  wheel-speed (Hall) sensor, an INA228 battery voltage and current monitor, and the connector for the sound board.
+- **Sound board (optional).** The minimum build is a second Nano ESP32 with microSD and a PCM5102A DAC, playing
+  layered engine, horn and bell sounds to a line output. Optional: a MAX9744 20 W amplifier to drive speakers
+  directly, and LED driver 4.
+- **LED drivers 1 to 4** drive whatever LEDs you like: you name what each one does when you set up the Drive
+  screen buttons in the app. Mean Well LDD-350L (350 mA) as standard. The rest of the LDD-L range (300L to 1000L) has the same
+  pinout and fits as a drop-in replacement, so each channel can be matched to its LEDs, for example an LDD-700L for
+  700 mA LEDs. Each channel has a 500 mA fuse on its input. On the 24 V channels that covers a string of two LEDs
+  at any LDD-L current. On the sound board's 12 V LED driver 4, an LDD-1000L with two LEDs can draw more than
+  500 mA, so fit a 1 A fuse there.
 - **Phone app:** an installable Android web app over Bluetooth, with a configurable Drive screen.
+
+![Build options: the minimum build in grey, each optional circuit numbered and coloured](hardware/boards_build_options.png)
 
 The two 100 × 100 mm boards slot together edge to edge into one 200 × 100 mm assembly.
 

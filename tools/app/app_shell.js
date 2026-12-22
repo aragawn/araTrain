@@ -70,10 +70,10 @@ if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWo
 if(!navigator.bluetooth)setStatus('Demo mode. Bluetooth needs Chrome on Android; this browser can only run the demo.');
 
 /* ---------- board build and configurable output buttons ---------- */
-/* outputs on the main board: L0-L3 are the four lamp drivers, R0 is the relay */
-const OUTS=[{o:'L0',n:'Lamp driver 1 · front lamps (J14)'},{o:'L1',n:'Lamp driver 2 · rear lamps (J13)',need:'ldd2'},{o:'L2',n:'Lamp driver 3 · Aux 1 (J12)',need:'ldd3'},
-            {o:'L3',n:'Lamp driver 4 · Aux 2 (sound board J3)',need:['ldd4','sound']},{o:'R0',n:'Relay on / off (J15)',need:'relay'}];
-const DEF_BTNS=[{n:'Front',o:'L0',m:'t'},{n:'Rear',o:'L1',m:'t'},{n:'Aux 1',o:'L2',m:'t'},{n:'Aux 2',o:'L3',m:'t'},{n:'Relay',o:'R0',m:'t'}];
+/* outputs: L0-L3 are LED drivers 1-4 (the user names what each one does on its button), R0 is the relay */
+const OUTS=[{o:'L0',n:'LED driver 1 (J14)'},{o:'L1',n:'LED driver 2 (J13)',need:'ldd2'},{o:'L2',n:'LED driver 3 (J12)',need:'ldd3'},
+            {o:'L3',n:'LED driver 4 (sound board J3)',need:['ldd4','sound']},{o:'R0',n:'Relay on / off (J15)',need:'relay'}];
+const DEF_BTNS=[{n:'LED 1',o:'L0',m:'t'},{n:'LED 2',o:'L1',m:'t'},{n:'LED 3',o:'L2',m:'t'},{n:'LED 4',o:'L3',m:'t'},{n:'Relay',o:'R0',m:'t'}];
 let build=Object.assign({ldd2:true,ldd3:true,syren2:false,relay:true,temp1:false,temp2:false,hall:true,ina:true,sound:true,ldd4:true,amp:true},store.get('build',{}));
 window.BUILD=build;                                       /* read by the driving code (speed readout, battery alerts) */
 let btns=store.get('buttons',null);if(!Array.isArray(btns))btns=DEF_BTNS.map(b=>({...b}));
@@ -82,7 +82,7 @@ const outOn=o=>o[0]==='L'?!!st.lights[+o[1]]:!!st.relays[+o[1]];
 function setOut(o,on){
   const i=+o[1];
   if(o[0]==='L'){
-    if(i===1&&st.auto&&on){setAuto(false)}                 /* rear lamp: taking it over turns Follow direction off */
+    if(i===1&&st.auto&&on){setAuto(false)}                 /* LED driver 2: taking it over turns Follow direction off */
     st.lights[i]=on;send('L'+i+(on?1:0));draw();
   }else{st.relays[i]=on;st.relayAt=Date.now();send('J'+(i+1)+(on?1:0))}
   syncOutputs();
@@ -110,7 +110,7 @@ function renderDrive(){
   if(!list.length){const p=document.createElement('p');p.className='hint';p.textContent='No output buttons. Add some in Settings.';box.appendChild(p)}
   $('soundSec').hidden=!build.sound;$('volRow').hidden=!build.sound;
   $('volNote').textContent=build.amp?'':' (line level)';
-  /* no rear lamp: Follow direction would leave the loco dark in reverse, so it goes off and is hidden */
+  /* no LED driver 2: Follow direction would leave nothing lit in reverse, so it goes off and is hidden */
   if(!build.ldd2&&st.auto)setAuto(false);
   $('auto').hidden=!build.ldd2;$('dimBtn').classList.toggle('wide',!build.ldd2);
   syncOutputs();
@@ -125,10 +125,10 @@ function renderGauges(){
   document.querySelector('#gbar .bat').classList.toggle('noina',!build.ina);
   document.querySelector('#gbar .ro').classList.toggle('nohall',!build.hall);
   $('sndBuild').hidden=!build.sound;
-  const main=[['ldd2','rear lamps'],['ldd3','Aux 1'],['syren2','SyRen 2'],['relay','relay'],['temp1','temp probe 1'],['temp2','temp probe 2'],
+  const main=[['ldd2','LED driver 2'],['ldd3','LED driver 3'],['syren2','SyRen 2'],['relay','relay'],['temp1','temp probe 1'],['temp2','temp probe 2'],
               ['hall','speed sensor'],['ina','battery monitor'],['sound','sound board']].filter(([k])=>build[k]).map(([,n])=>n);
-  const snd=[['ldd4','Aux 2'],['amp','amplifier']].filter(([k])=>build[k]).map(([,n])=>n);
-  $('buildSum').textContent='Main board: SyRen 1, front lamps'+(main.length?', '+main.join(', '):'')+'.'+
+  const snd=[['ldd4','LED driver 4'],['amp','amplifier']].filter(([k])=>build[k]).map(([,n])=>n);
+  $('buildSum').textContent='Main board: SyRen 1, LED driver 1'+(main.length?', '+main.join(', '):'')+'.'+
     (build.sound?' Sound board: DAC output'+(snd.length?', '+snd.join(', '):'')+'.':'');
 }
 function renderRows(){

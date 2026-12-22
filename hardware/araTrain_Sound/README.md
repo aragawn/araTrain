@@ -27,7 +27,7 @@ again and re-plot the Gerbers.
 - **Bottom right:** the MAX9744 amplifier (M3) on its 14-way socket, with the licence line under it along the bottom
   edge.
 - **Bottom left:** the amp's I²C pull-ups (R3, R4) by the edge, and the aux 2 lamp circuit in an outline beside the
-  amplifier. The fuse (F1) and LDD (U1) sit on the left of the outline, with J3 AUX 2 LEDS under them on the bottom
+  amplifier. The fuse (F1) and LDD (U1) sit on the left of the outline, with J3 (LED 4) under them on the bottom
   edge, facing down; the transistor (Q1) and its resistors (R1, R2) sit on the right. That keeps the tall LDD away
   from the amplifier's audio input, so the DAC's cable and plug have room.
 
@@ -54,7 +54,7 @@ top left with its type reading up on the right; all text at least 0.8 mm.
 | F1 | TR5 fuse, T500mA, in a Littelfuse 560-series socket | Aux 2 driver fuse, fed straight from J2's 12 V (the connector side of L1, net +12V_RAW) |
 | U1 | Mean Well LDD-350L (pin style) | Aux 2 lamp driver; DIM switched by Q1 |
 | Q1, R1, R2 | 2N3904, 4.7 k, 100 k | DIM switch on D3: base resistor and base pull-down |
-| J3 | AUX 2 LEDS | A2+, A2−: two 1 W LEDs in series. **Floating loop: never join it to GND** |
+| J3 | LED 4 | +, −: the LEDs for LED driver 4, for example two 1 W LEDs in series. **Floating loop: never join it to GND** |
 
 **Aux 2 lamp.** The driver runs from 12 V, taken before L1 so its switching stays out of the amplifier's filtered
 supply. 12 V drives up to about 9 V of LEDs: two 1 W white LEDs in series (about 6.5 V) are fine; three or more need

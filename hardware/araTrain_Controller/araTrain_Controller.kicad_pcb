@@ -2369,7 +2369,7 @@
 				)
 			)
 		)
-		(property "Value" "AUX 1 LEDS"
+		(property "Value" "LED 3"
 			(at 0 8 0)
 			(layer "F.Fab")
 			(uuid "0aa1bbd0-a88b-4f9f-af35-a31dbf548908")
@@ -3598,7 +3598,7 @@
 				)
 			)
 		)
-		(property "Value" "FRONT LEDS"
+		(property "Value" "LED 1"
 			(at 0 8 0)
 			(layer "F.Fab")
 			(uuid "3dc18d27-6048-4b4d-8095-7e9a1ce4a851")
@@ -6983,7 +6983,7 @@
 				)
 			)
 		)
-		(property "Value" "REAR LEDS"
+		(property "Value" "LED 2"
 			(at 0 8 0)
 			(layer "F.Fab")
 			(uuid "5ec0c12c-697c-41aa-817b-b08003563945")
@@ -8681,7 +8681,7 @@
 			)
 		)
 	)
-	(gr_text "AUX 1 500mA"
+	(gr_text "LED 3 500mA"
 		(at 85.19 73.5 0)
 		(layer "F.SilkS")
 		(uuid "ae1c0d3a-cdc1-4f8f-a6c4-cfe1f989d05c")
@@ -8692,7 +8692,7 @@
 			)
 		)
 	)
-	(gr_text "A1+"
+	(gr_text "+"
 		(at 90.9 129.6 0)
 		(layer "F.SilkS")
 		(uuid "f6fb1516-f0a0-477a-8193-d996d43a271f")
@@ -8703,7 +8703,7 @@
 			)
 		)
 	)
-	(gr_text "AUX 1 LEDS"
+	(gr_text "LED 3"
 		(at 93.4 127.3 0)
 		(layer "F.SilkS")
 		(uuid "49e5c232-0265-4a83-a967-a483a99a2c74")
@@ -8736,7 +8736,7 @@
 			)
 		)
 	)
-	(gr_text "A1-"
+	(gr_text "-"
 		(at 95.9 129.6 0)
 		(layer "F.SilkS")
 		(uuid "c302e999-b1f9-4207-bcac-83c56dd3bd4b")
@@ -8747,7 +8747,7 @@
 			)
 		)
 	)
-	(gr_text "REAR 500mA"
+	(gr_text "LED 2 500mA"
 		(at 98.19 73.5 0)
 		(layer "F.SilkS")
 		(uuid "c12582a2-a58a-49a3-9015-867799d2a0c8")
@@ -8769,7 +8769,7 @@
 			)
 		)
 	)
-	(gr_text "R+"
+	(gr_text "+"
 		(at 103.6 129.6 0)
 		(layer "F.SilkS")
 		(uuid "433a17c7-5cd4-4532-be9d-8abbe7304a04")
@@ -8780,7 +8780,7 @@
 			)
 		)
 	)
-	(gr_text "REAR LEDS"
+	(gr_text "LED 2"
 		(at 106.1 127.3 0)
 		(layer "F.SilkS")
 		(uuid "b90cc284-316b-4022-9c00-a5a4a1ef13f6")
@@ -8802,7 +8802,7 @@
 			)
 		)
 	)
-	(gr_text "R-"
+	(gr_text "-"
 		(at 108.6 129.6 0)
 		(layer "F.SilkS")
 		(uuid "bfa12a0a-a695-4fa8-91ac-67093f52cae4")
@@ -8813,7 +8813,7 @@
 			)
 		)
 	)
-	(gr_text "FRONT 500mA"
+	(gr_text "LED 1 500mA"
 		(at 111.19 73.5 0)
 		(layer "F.SilkS")
 		(uuid "b4d8852a-cb15-4d2b-a14d-81daae1279b7")
@@ -8846,7 +8846,7 @@
 			)
 		)
 	)
-	(gr_text "F+"
+	(gr_text "+"
 		(at 116.3 129.6 0)
 		(layer "F.SilkS")
 		(uuid "a75cbd64-8ce6-47e0-aae2-9871170e6955")
@@ -8857,7 +8857,7 @@
 			)
 		)
 	)
-	(gr_text "FRONT LEDS"
+	(gr_text "LED 1"
 		(at 118.8 127.3 0)
 		(layer "F.SilkS")
 		(uuid "117cffb2-f96e-4c57-b1eb-e6258b7e27f2")
@@ -8868,7 +8868,7 @@
 			)
 		)
 	)
-	(gr_text "F-"
+	(gr_text "-"
 		(at 121.3 129.6 0)
 		(layer "F.SilkS")
 		(uuid "b6fe9281-feb2-450c-aa20-70f37cd6137c")

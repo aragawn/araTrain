@@ -701,8 +701,8 @@ def loco_silk(x0, y0, width):
     circ(263, 60, 5, False)                                         # headlamp
 loco_silk(21.15 - 6.25, 24.13, 12.5)
 PINLAB = {"J6": ["IN", "GND"], "J7": ["+12V", "GND", "OUT"], "J3": ["S1", "0V", "5V"],
-          "J2": ["+24V", "GND"], "J4": ["F+", "F-"], "J5": ["R+", "R-"],
-          "J10": ["S1", "0V"], "J11": ["A1+", "A1-"], "J12": ["A2+", "A2-"], "J15": ["+12V", "GND"], "J17": ["COM", "NC", "NO"], "J19": ["3V3", "GND", "DQ"], "J20": ["3V3", "GND", "DQ"], "J18": ["+24V", "GND"]}
+          "J2": ["+24V", "GND"], "J4": ["+", "-"], "J5": ["+", "-"],
+          "J10": ["S1", "0V"], "J11": ["+", "-"], "J12": ["A2+", "A2-"], "J15": ["+12V", "GND"], "J17": ["COM", "NC", "NO"], "J19": ["3V3", "GND", "DQ"], "J20": ["3V3", "GND", "DQ"], "J18": ["+24V", "GND"]}
 J16LAB = ["GND", "GND", "12V", "12V", "SDA", "GND", "SCL", "GND"]
 for p in P:
     if p["ref"] not in PINLAB:
@@ -733,7 +733,7 @@ silk("2 A max", _j17[0] + 5.0, 96.6, 0.8, "", mirror=False)
 def box(ref):
     p = next(p for p in P if p["ref"] == ref); c = FP[p["fp"]]["crt"]; x, y = p["pcb"]
     return x + c[0], y + c[1], x + c[2], y + c[3]
-for ref, txt in (("J4", "FRONT LEDS"), ("J5", "REAR LEDS"), ("J11", "AUX 1 LEDS"), ("J6", "E-STOP")):
+for ref, txt in (("J4", "LED 1"), ("J5", "LED 2"), ("J11", "LED 3"), ("J6", "E-STOP")):
     x1, y1, x2, y2 = box(ref)                 # above the block, outside it
     silk(txt, (x1 + x2) / 2, y1 - 0.7, 0.8, "", mirror=False)
 for ref, txt, side, end in (("J15", "12V IN", "right", "top"), ("J18", "24V OUT", "left", "top"), ("J2", "24V IN", "left", "bottom")):
@@ -743,7 +743,7 @@ for ref, txt, side, end in (("J15", "12V IN", "right", "top"), ("J18", "24V OUT"
         silk(txt, x1 - 0.2, ty, 0.8, "right", mirror=False)
     else:
         silk(txt, x2 + 0.2, ty, 0.8, "left", mirror=False)
-for ref, txt in (("F1", "FRONT 500mA"), ("F2", "REAR 500mA"), ("F3", "AUX 1 500mA")):
+for ref, txt in (("F1", "LED 1 500mA"), ("F2", "LED 2 500mA"), ("F3", "LED 3 500mA")):
     x1, y1, x2, y2 = box(ref)                 # under the socket
     silk(txt, (x1 + x2) / 2, y2 + 0.9, 0.8, "", mirror=False)
 x1, y1, x2, y2 = box("F7")                    # beside the holder, towards the board edge
@@ -889,7 +889,7 @@ for p in P:
     bom.setdefault(key, []).append(NEWREF[p["ref"]])
 with open(f"{OUT}/BOM.csv", "w") as fh:
     fh.write("Qty,References,Value,Footprint,Notes\n")
-    notes_for = {"Arduino_Nano_ESP32_Socket": "Plus 2 x 15-way 2.54 mm female headers",
+    notes_for = {"Arduino_Nano_ESP32_Socket": "Arduino Nano ESP32 with headers (ABX00083), plus 2 x 15-way 2.54 mm female headers on the board for it to plug into",
                  "DIP-14_W7.62mm_Socket": "SN74AHCT125N, plus a 14-pin DIP socket",
                  "MeanWell_LDD-L_Pin": "Mean Well LDD-350L (pin style); LDD-300L for 300 mA LEDs",
                  "TO-92_Inline_Wide": "2N3904 NPN (or 2N7000 with 100 R base/gate resistors)",

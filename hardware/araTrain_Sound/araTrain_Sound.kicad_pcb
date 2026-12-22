@@ -2245,7 +2245,7 @@
 				)
 			)
 		)
-		(property "Value" "AUX 2 LEDS"
+		(property "Value" "LED 4"
 			(at 0 8 0)
 			(layer "F.Fab")
 			(uuid "9c41eebf-c115-448c-af9e-9b526aa8be94")
@@ -4147,7 +4147,7 @@
 			)
 		)
 	)
-	(gr_text "A2+"
+	(gr_text "+"
 		(at 66.99 129.4 0)
 		(layer "F.SilkS")
 		(uuid "04f7f95c-7068-44b0-9dc2-a7622507bdfe")
@@ -4180,7 +4180,7 @@
 			)
 		)
 	)
-	(gr_text "AUX 2 500mA"
+	(gr_text "LED 4 500mA"
 		(at 69.49 101.2 0)
 		(layer "F.SilkS")
 		(uuid "188966fd-8f14-44e4-9659-a71ab6ef47f9")
@@ -4191,7 +4191,7 @@
 			)
 		)
 	)
-	(gr_text "AUX 2 LEDS"
+	(gr_text "LED 4"
 		(at 69.49 127.1 0)
 		(layer "F.SilkS")
 		(uuid "9b1ec6c4-c490-4e67-bd68-68411dd8be93")
@@ -4213,7 +4213,7 @@
 			)
 		)
 	)
-	(gr_text "A2-"
+	(gr_text "-"
 		(at 71.99 129.4 0)
 		(layer "F.SilkS")
 		(uuid "797e85e3-9b3b-45df-9706-815983421358")
