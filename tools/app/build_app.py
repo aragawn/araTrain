@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.8.1"
+APP_VERSION = "1.9.0"
 SRC = "template.html"
 OUT = "app"
 
@@ -127,7 +127,12 @@ js = rep(js, "function syncRelays(){document.querySelectorAll('.tog[data-r]').fo
 js = rep(js, "if(st.w&4)w.push(['info','No sound module'])", "if((st.w&4)&&build.sound)w.push(['info','No sound module']);tempAlerts(w)")
 # the scene's head and tail lamps follow the Follow direction pair chosen in Settings
 js = rep(js, "let f=st.lights[0],r=st.lights[1];\n  if(st.auto){f=st.lights[0]&&dirNow>0;r=st.lights[0]&&dirNow<0}",
-         "const af=st.af??0,ar=st.ar??1;let f=st.lights[af],r=st.lights[ar];\n  if(st.auto){f=st.lights[af]&&dirNow>0;r=st.lights[af]&&dirNow<0}")
+         "const af=st.af??0,ar=st.ar??1;let f=st.lights[af],r=st.lights[ar];\n  if(st.auto){f=st.lights[af]&&st.dir>0;r=st.lights[af]&&st.dir<0}")
+# the Follow direction buttons change with Forward / Reverse; the throttle command carries the direction at a standstill
+js = rep(js, "function setDir(d){st.dir=d;$('fwd').setAttribute('aria-pressed',d>0);$('rev').setAttribute('aria-pressed',d<0);sendThrottle();draw()}",
+         "function setDir(d){st.dir=d;$('fwd').setAttribute('aria-pressed',d>0);$('rev').setAttribute('aria-pressed',d<0);sendThrottle();draw();syncOutputs()}")
+js = rep(js, "send('T'+st.dir*st.thr)},100)", "send(tCmd())},100)")
+js = rep(js, "'G'+(st.bell?1:0),'T'+st.dir*st.thr]", "'G'+(st.bell?1:0),tCmd()]")
 # optional parts (Settings > Board build): battery alerts need the INA228, the speed readout needs the Hall sensor
 js = rep(js, "if(st.w&32)w.push(", "if((st.w&32)&&BUILD.ina)w.push(")
 js = rep(js, "if(st.w&16)w.push(", "if((st.w&16)&&BUILD.ina)w.push(")
@@ -263,10 +268,10 @@ page = f"""<!DOCTYPE html>
       </div>
       <div class="box">
         <h3>Follow direction</h3>
-        <p class="hint" style="margin-top:0">With Follow direction on (on the Drive screen), one button switches a pair of LED drivers that swap with the direction of travel, such as head and tail lamps.</p>
-        <label class="sl">Lit going forward<select id="autoF"></select></label>
-        <label class="sl">Lit in reverse<select id="autoR"></select></label>
-        <p class="hint"><span id="autoHint"></span> The forward driver's button switches both. Choosing the pair needs main board firmware v1.7 or later; older firmware always uses LED drivers 1 and 2.</p>
+        <p class="hint" style="margin-top:0">Choose a forward button and a reverse button, such as Headlights and Tail lights. With Follow direction on (on the Drive screen), either one switches both, and only the one for the direction you've selected lights up: on the locomotive, on its button and in the picture. Flip Forward / Reverse and they swap.</p>
+        <label class="sl">Forward button<select id="autoF"></select></label>
+        <label class="sl">Reverse button<select id="autoR"></select></label>
+        <p class="hint"><span id="autoHint"></span> The buttons must be on two different LED drivers. Choosing them needs main board firmware v1.7 or later (older firmware always uses LED drivers 1 and 2); with v1.8 or later the locomotive also swaps its lamps when you flip direction at a standstill.</p>
       </div>
       <div class="box" id="tempSet">
         <h3>Temperature probes</h3>
@@ -314,7 +319,7 @@ page = f"""<!DOCTYPE html>
           <li>LED driver 1 <small>LDD-L driver on J14</small></li>
         </ul>
         <p class="hint">Options: tick what's fitted. Outputs and readings that aren't fitted are hidden from the other screens.</p>
-        <label class="ck"><input type="checkbox" data-b="ldd2"> LED driver 2 <small>LDD-L driver on J13. "Follow direction" swaps LED drivers 1 and 2 with the direction of travel, so it's hidden without this one.</small></label>
+        <label class="ck"><input type="checkbox" data-b="ldd2"> LED driver 2 <small>LDD-L driver on J13. "Follow direction" swaps two buttons on different LED drivers with the direction of travel, so it needs at least two drivers.</small></label>
         <label class="ck"><input type="checkbox" data-b="ldd3"> LED driver 3 <small>LDD-L driver on J12</small></label>
         <label class="ck"><input type="checkbox" data-b="syren2"> SyRen 2 <small>second motor driver, SYREN 2 (J6), set to address 129. The board drives both together; this is for your records.</small></label>
         <label class="ck"><input type="checkbox" data-b="relay"> Relay <small>G5V-2, RELAY (J15)</small></label>
