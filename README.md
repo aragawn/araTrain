@@ -38,8 +38,37 @@ half-second keep-alive goes missing. Test every failsafe with the wheels off the
 
 ### Firmware
 
-Arduino IDE with the **Arduino ESP32 Boards** package (Nano ESP32), Pin Numbering set to
-"By GPIO number (legacy)". Open each sketch from `firmware/` and upload it to its board.
+Arduino IDE with the **Arduino ESP32 Boards** package (Nano ESP32), and **Tools › Pin Numbering** set to
+**By GPIO number (legacy)**. Open each sketch from `firmware/` and upload it to its board.
+
+The Pin Numbering setting matters: with the default "By Arduino pin", the board drops off USB and Bluetooth as soon
+as the sketch starts. The sketches refuse to compile with the wrong setting.
+
+**If a Nano stops showing up on USB** (often with the RGB LED cycling colours, which means it's restarting):
+
+1. Double-press its reset button to put it in bootloader mode, choose the port again and upload with **Upload**.
+2. If no port appears, or uploads still leave it cycling, restore Arduino's bootloader: bridge the **B1** pad to the
+   **GND** pad next to it while pressing reset (the LED turns purple), choose the new port, set **Tools › Programmer**
+   to **Esptool** and click **Tools › Burn Bootloader**. Press reset, then upload normally. This can clear the
+   board's saved settings and counts.
+3. Stick to the normal **Upload** button afterwards. Mixing it with Upload Using Programmer can scramble the flash.
+
+To see where a sketch fails at start-up, set `BOOT_DEBUG = true` near the top of `araTrain_Main.ino`: the board
+waits up to 8 s for the Serial Monitor (115200 baud), then prints each start-up step and the reason for the last
+restart. Set it back to `false` for normal running.
+
+The main board sketch needs two libraries for the temperature probes. Install them from **Tools › Manage
+Libraries…** before compiling (they're needed even with no probes fitted):
+
+| Library | Author | Notes |
+|---|---|---|
+| **DallasTemperature** | Miles Burton | Reads the DS18B20 probes. When the IDE offers its dependencies, choose **Install All** to get OneWire too |
+| **OneWire** | Paul Stoffregen ([PJRC page](https://www.pjrc.com/teensy/td_libs_OneWire.html)) | The 1-Wire bus driver. Pick this author (there are lookalikes) and the latest version: older releases don't build on the Nano ESP32 |
+
+Without them, compiling stops with `OneWire.h: No such file or directory`. Everything else the sketches use
+(Bluetooth, Wire, Preferences, SD, I²S) comes with the ESP32 boards package, so the sound board sketch needs no extra
+libraries. Leave **Tools › Erase All Flash Before Sketch Upload** off: the main board keeps its settings, battery
+gauge and distance counts in flash, and they survive normal uploads.
 
 ### Boards
 

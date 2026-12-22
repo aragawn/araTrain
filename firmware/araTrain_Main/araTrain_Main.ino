@@ -107,6 +107,13 @@
                   64 probe 1 over its limit, 128 probe 2 over its limit
 */
 
+// Tools > Pin Numbering must be "By GPIO number (legacy)". With the default "By Arduino pin" setting, the I2C pins
+// A4 / A5 are handed to some libraries as GPIO 18 / 19, and GPIO 19 is the Nano's USB line: the board drops off USB
+// as soon as it starts. Stop the build instead.
+#if defined(BOARD_HAS_PIN_REMAP) && !defined(BOARD_USES_HW_GPIO_NUMBERS)
+#error "Set Tools > Pin Numbering > By GPIO number (legacy), then compile again."
+#endif
+
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <BLEUtils.h>
@@ -126,6 +133,8 @@
 
 // ---------------- Pins ----------------
 const int PIN_SYREN_TX = D8;                   // -> 74AHCT125 -> SyRen S1 (10k pull-up on D8)
+const int PIN_SYREN_RX_UNUSED = D5;            // nothing is received from the SyRen; D5 is unused on this board. Naming it
+                                               // stops newer cores using their default RX pin, which can be one of ours
 const int NUM_LAMPS    = 4;
 const int PIN_LAMP[NUM_LAMPS] = { D2, D3, D4, D5 };   // front, rear, aux 1, aux 2 -> switch -> LDD-350L DIM pin
 // The switch shorts DIM to -Vin when its input is HIGH, which turns the driver OFF.
@@ -141,6 +150,9 @@ const int NUM_TEMPS    = 2;
 const int PIN_TEMP[NUM_TEMPS] = { D9, D11 };    // DS18B20 data (DQ), one probe per bus, 4.7k pull-up to 3.3 V
 
 // ---------------- Settings ----------------
+// Start-up log: true waits up to 8 s for the Serial Monitor, then prints each start-up step, so a crash shows where it
+// happened. Leave false for normal running (the loco starts straight away).
+const bool    BOOT_DEBUG     = false;
 const char*   DEVICE_NAME    = "araTrain-725";  // default name; set your own from the app (Settings > Bluetooth)
 const uint8_t SYREN_ADDR     = 128;
 const bool    SYREN2_FITTED  = false;  // default only: the app's Board build page sets this (saved in flash)
@@ -237,13 +249,30 @@ bool     calActive = false, calRejected = false;
 uint32_t calStartCount = 0;
 float    groundIps = 0;                // ground speed, inches per second
 unsigned long lastOdoMsg = 0;
-OneWire owBus[NUM_TEMPS] = { OneWire(PIN_TEMP[0]), OneWire(PIN_TEMP[1]) };
-DallasTemperature tempSens[NUM_TEMPS] = { DallasTemperature(&owBus[0]), DallasTemperature(&owBus[1]) };
+// Created in setup(), not as globals: OneWire sets its pin up in its constructor, and on newer ESP32 cores touching a
+// pin before the Arduino core has started can crash the board before setup() even runs.
+OneWire* owBus[NUM_TEMPS] = { nullptr, nullptr };
+DallasTemperature* tempSens[NUM_TEMPS] = { nullptr, nullptr };
 bool  tempFound[NUM_TEMPS] = { false, false };
 float tempC[NUM_TEMPS] = { NAN, NAN };
 int   tempLimit[NUM_TEMPS] = { TEMP_LIMIT_DEFAULT[0], TEMP_LIMIT_DEFAULT[1] };
 bool  tempHot[NUM_TEMPS] = { false, false };
 unsigned long lastTempRead = 0, lastTempMsg = 0, tempRescanAt = 0;
+
+// ---------------- Start-up log (BOOT_DEBUG) ----------------
+const char* resetName(esp_reset_reason_t r) {
+  switch (r) {
+    case ESP_RST_POWERON: return "power on";      case ESP_RST_SW: return "software restart";
+    case ESP_RST_PANIC: return "CRASH (panic)";   case ESP_RST_INT_WDT: return "CRASH (interrupt watchdog)";
+    case ESP_RST_TASK_WDT: return "CRASH (task watchdog)"; case ESP_RST_WDT: return "CRASH (watchdog)";
+    case ESP_RST_BROWNOUT: return "BROWNOUT (supply dipped)"; case ESP_RST_EXT: return "reset pin";
+    default: return "other";
+  }
+}
+void bootLog(const char* step) {
+  if (!BOOT_DEBUG) return;
+  Serial.printf("[boot %6lu ms] %s\n", millis(), step); Serial.flush(); delay(30);
+}
 
 // ---------------- Settings kept in flash (v1.5) ----------------
 // Namespace "settings" (the battery and odometer counts use "aratrain"). Saved 2 s after the last change, so dragging
@@ -319,12 +348,13 @@ void clearBonds() {                    // a new PIN means every phone has to pai
 
 // Start (or restart) one probe: non-blocking conversions, 11-bit (0.125 C, 375 ms)
 void tempStart(int i) {
-  tempSens[i].begin();
-  tempFound[i] = tempSens[i].getDeviceCount() > 0;
+  if (!owBus[i]) { owBus[i] = new OneWire(PIN_TEMP[i]); tempSens[i] = new DallasTemperature(owBus[i]); }
+  tempSens[i]->begin();
+  tempFound[i] = tempSens[i]->getDeviceCount() > 0;
   if (tempFound[i]) {
-    tempSens[i].setResolution(11);
-    tempSens[i].setWaitForConversion(false);
-    tempSens[i].requestTemperatures();
+    tempSens[i]->setResolution(11);
+    tempSens[i]->setWaitForConversion(false);
+    tempSens[i]->requestTemperatures();
   }
 }
 
@@ -340,13 +370,13 @@ void tempUpdate(unsigned long now) {
       if (rescan) tempStart(i);
       continue;
     }
-    float t = tempSens[i].getTempCByIndex(0);
+    float t = tempSens[i]->getTempCByIndex(0);
     if (t == DEVICE_DISCONNECTED_C || t < -55 || t > 125) { tempFound[i] = false; tempC[i] = NAN; tempHot[i] = false; continue; }
     tempC[i] = t;
     if (tempLimit[i] <= 0) tempHot[i] = false;
     else if (t >= tempLimit[i]) tempHot[i] = true;
     else if (t < tempLimit[i] - TEMP_HYST) tempHot[i] = false;
-    tempSens[i].requestTemperatures();
+    tempSens[i]->requestTemperatures();
   }
 }
 
@@ -432,6 +462,7 @@ void applyLights() {                   // called every 50 ms
 
 // ---------------- Sound module (optional) ----------------
 void sound(uint8_t c, uint8_t a = 0, uint8_t b = 0) {
+  if (!sndQueue) return;                 // not created yet (very early in setup): sending to it would crash
   SndMsg m = { c, a, b };
   xQueueSend(sndQueue, &m, 0);           // never blocks the control loop
 }
@@ -499,8 +530,10 @@ float socFromRestingVolts(float v12) {
 // Runs as its own FreeRTOS task: a slow or missing module can't stall driving.
 // Owns the I2C bus: sound module (optional) and INA228 battery monitor (optional).
 void soundTask(void*) {
+  bootLog("I2C task: Wire");
   Wire.begin(PIN_SDA, PIN_SCL, 100000);  // 100 kHz: more tolerant of cable noise
   Wire.setTimeOut(20);
+  bootLog("I2C task: battery and distance from flash");
   unsigned long lastProbe = 0, lastIna = 0, lastInaProbe = 0;
 
   Preferences prefs;                     // state of charge survives switching off
@@ -741,33 +774,50 @@ void updateStatusLeds(unsigned long now) {
 }
 
 void setup() {
+  if (BOOT_DEBUG) {
+    Serial.begin(115200);
+    unsigned long t0 = millis();
+    while (!Serial && millis() - t0 < 8000) delay(10);
+    delay(300);
+    Serial.printf("\naraTrain firmware v1.5 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
+  }
+  cmdQueue = xQueueCreate(16, 24);       // first: applyLights() below already queues a message for the sound board
+  sndQueue = xQueueCreate(32, sizeof(SndMsg));
+  bootLog("lamp PWM");
   lampPwmSetup();                        // first thing: lamps dark (they are ON while DIM is open)
   for (int i = 0; i < NUM_LAMPS; i++) lampWrite(i, 0);
+  bootLog("status LEDs");
   statusLedInit();
+  bootLog("relays");
   for (int i = 0; i < NUM_RELAYS; i++) { digitalWrite(PIN_RELAY[i], LOW); pinMode(PIN_RELAY[i], OUTPUT); }   // relays off
-  Serial.begin(115200);
+  if (!BOOT_DEBUG) Serial.begin(115200);
+  bootLog("e-stop and wheel sensor inputs");
   pinMode(PIN_ESTOP, INPUT_PULLUP);
   pinMode(PIN_HALL, INPUT_PULLUP);       // the external 10k pull-up does the real work
   attachInterrupt(digitalPinToInterrupt(PIN_HALL), hallISR, FALLING);   // A3144 pulls low at each magnet
   applyLights();
 
   // SyRen serial. The autobaud byte is sent from loop() once traction power is on.
-  Serial1.begin(9600, SERIAL_8N1, -1, PIN_SYREN_TX);
+  bootLog("SyRen serial");
+  Serial1.begin(9600, SERIAL_8N1, PIN_SYREN_RX_UNUSED, PIN_SYREN_TX);
 
+  bootLog("settings from flash");
   settingsLoad();                        // speed limit, momentum, lamps, volume, temp limits from flash
   analogReadResolution(12);
+  bootLog("temperature probes");
   for (int i = 0; i < NUM_TEMPS; i++) tempStart(i);
   tempRescanAt = millis() + 5000;
 
-  cmdQueue = xQueueCreate(16, 24);
-  sndQueue = xQueueCreate(32, sizeof(SndMsg));
+  bootLog("I2C task");
   xTaskCreatePinnedToCore(soundTask, "sound-i2c", 4096, nullptr, 1, nullptr, 0);
 
+  bootLog("Bluetooth init");
   BLEDevice::init(bleName.c_str());
   if (pinSet) {                          // with a PIN the phone must pair, and every characteristic needs it
     BLESecurity* sec = new BLESecurity();
     sec->setStaticPIN(blePin);
   }
+  bootLog("Bluetooth service");
   BLEServer* server = BLEDevice::createServer();
   server->setCallbacks(new ServerCB());
   BLEService* svc = server->createService(SERVICE_UUID);
@@ -786,7 +836,9 @@ void setup() {
     cmd->setAccessPermissions(enc); statusChar->setAccessPermissions(enc);
     cccd->setAccessPermissions(enc); configChar->setAccessPermissions(enc);
   }
+  bootLog("Bluetooth settings characteristic");
   configPublish();
+  bootLog("Bluetooth start");
   svc->start();
   BLEAdvertising* adv = BLEDevice::getAdvertising();
   adv->addServiceUUID(SERVICE_UUID);
@@ -794,11 +846,14 @@ void setup() {
   BLEDevice::startAdvertising();
   Serial.printf("Advertising as %s%s\n", bleName.c_str(), pinSet ? " (PIN set)" : "");
   Serial.println("To clear the Bluetooth name and PIN, send: reset ble");
+  bootLog("setup done");
 }
 
 // ---------------- Loop ----------------
 void loop() {
   unsigned long now = millis();
+  static bool firstLoop = true;
+  if (firstLoop) { firstLoop = false; bootLog("main loop running"); }
   updateStatusLeds(now);
 
   char buf[24];
