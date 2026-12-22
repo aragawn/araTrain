@@ -1,5 +1,5 @@
 /*
-  araTrain Main Controller - firmware v1.5 (7.25" gauge ride-on, SyRen 25)
+  araTrain Main Controller - firmware v1.6 (7.25" gauge ride-on, SyRen 25)
   -------------------------------------------------------------------------
   Arduino Nano ESP32. Handles everything that moves or must be safe:
     - Bluetooth Low Energy link to the phone app
@@ -81,13 +81,14 @@
     J1<b>   relay on (1) / off (0)                             J11, J10
     H<i><n> temperature warning limit for probe i (1 or 2), deg C, 0 = off   H190, H250
     I<b>    SyRen 2 fitted (1) / not fitted (0), saved                 (v1.5)
+    F<i><b> LED driver i (0-3) flashes while on (1) / steady (0)       (v1.6)  F01, F00
     N<name> Bluetooth name, 1..20 letters, digits, space, - or _, saved (v1.5)
     C<pin>  Bluetooth PIN, 6 digits; C alone removes the PIN, saved       (v1.5)
             N and C restart the board to apply them, but only while it is stopped;
             otherwise they apply at the next power-up.
     K       keep-alive (app sends every 500 ms)
   CONFIG characteristic (v1.5), read / write, up to 512 bytes:
-    read:   {"fw":"1.5","n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
+    read:   {"fw":"1.6","n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
     write:  the app's settings JSON (up to 440 bytes). Stored as-is; the board doesn't read it.
   STATUS notifies 17 bytes, little-endian (fits one BLE packet):
     [0] format 1   [1] speed % (int8)   [2] target (int8)   [3] warning bits
@@ -219,6 +220,7 @@ unsigned long cmdFlashAt = 0;       // when the last command (other than keep-al
 bool  syrenReady = false;          // SyRen has had its autobaud byte since it last powered up
 unsigned long syrenInitAt = 2000;  // when to send it (ms); pushed back while traction power is off
 bool  lights[NUM_LAMPS] = { true, false, false, false };
+bool  flashing[NUM_LAMPS] = { false, false, false, false };   // v1.6: flash while on, 1 Hz (0.5 s on, 0.5 s off)
 bool  lampsDimmed = false;
 bool  relayOn[NUM_RELAYS] = { false };
 int   brightPct = 100, dimPct = 25;
@@ -322,7 +324,7 @@ void settingsSave() {
 // What the app reads from the CONFIG characteristic
 void configPublish() {
   if (!configChar) return;
-  String j = "{\"fw\":\"1.5\",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
+  String j = "{\"fw\":\"1.6\",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
              ",\"c\":" + (appCfg.length() ? appCfg : String("0")) + "}";
   configChar->setValue((uint8_t*)j.c_str(), j.length());
 }
@@ -448,10 +450,12 @@ void applyLights() {                   // called every 50 ms
     on[0] = lights[0] && lastDir > 0;
     on[1] = lights[0] && lastDir < 0;
   }
+  bool flashPhase = (millis() / 500) % 2 == 0;
+  for (int i = 0; i < NUM_LAMPS; i++) if (flashing[i] && on[i]) on[i] = flashPhase;
   float target = (lampsDimmed ? dimPct : brightPct) / 100.0f;
   for (int i = 0; i < NUM_LAMPS; i++) {
     float t = on[i] ? target : 0;
-    float step = 0.1f;                 // fade: full change in about half a second
+    float step = flashing[i] ? 1.0f : 0.1f;   // fade: full change in about half a second; a flashing lamp switches at once
     lampLevel[i] += constrain(t - lampLevel[i], -step, step);
     lampWrite(i, lampLevel[i]);
   }
@@ -673,6 +677,7 @@ void handleCommand(const char* c) {
     case 'M': momentum = constrain(n, 0, 10); settingsChanged(); break;
     case 'Y': maxSpeed = constrain(n, 10, 100); settingsChanged(); break;
     case 'L': { int i = c[1] - '0'; if (i >= 0 && i < NUM_LAMPS) lights[i] = (c[2] == '1'); } break;
+    case 'F': { int i = c[1] - '0'; if (i >= 0 && i < NUM_LAMPS) flashing[i] = (c[2] == '1'); } break;
     case 'D': lampsDimmed = (n == 1); break;
     case 'P': brightPct = constrain(n, 5, 100); settingsChanged(); break;
     case 'U': dimPct = constrain(n, 5, 100); settingsChanged(); break;
@@ -779,7 +784,7 @@ void setup() {
     unsigned long t0 = millis();
     while (!Serial && millis() - t0 < 8000) delay(10);
     delay(300);
-    Serial.printf("\naraTrain firmware v1.5 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
+    Serial.printf("\naraTrain firmware v1.6 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
   }
   cmdQueue = xQueueCreate(16, 24);       // first: applyLights() below already queues a message for the sound board
   sndQueue = xQueueCreate(32, sizeof(SndMsg));

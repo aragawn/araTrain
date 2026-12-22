@@ -79,6 +79,10 @@ window.BUILD=build;                                       /* read by the driving
 let btns=store.get('buttons',null);if(!Array.isArray(btns))btns=DEF_BTNS.map(b=>({...b}));
 const fitted=o=>{const d=OUTS.find(x=>x.o===o);return !!d&&[].concat(d.need||[]).every(k=>build[k])};   /* need: one flag or a list */
 const outOn=o=>o[0]==='L'?!!st.lights[+o[1]]:!!st.relays[+o[1]];
+/* flashing (firmware v1.6+): the board flashes an LED driver that is on while its flash flag is set */
+st.flash=[false,false,false,false];
+function setFlash(o,f){const i=+o[1];if(o[0]!=='L'||st.flash[i]===!!f)return;st.flash[i]=!!f;send('F'+i+(f?1:0))}
+function sendFlash(){for(let i=0;i<4;i++)send('F'+i+(st.flash[i]?1:0))}
 function setOut(o,on){
   const i=+o[1];
   if(o[0]==='L'){
@@ -88,8 +92,9 @@ function setOut(o,on){
   syncOutputs();
 }
 function syncOutputs(){
-  document.querySelectorAll('#outBtns [data-o]').forEach(b=>{const o=b.dataset.o,auto=o==='L1'&&st.auto;
-    b.setAttribute('aria-pressed',!auto&&outOn(o));b.textContent=b.dataset.n+(auto?' · auto':'')+(b.dataset.m==='h'?' (hold)':'')});
+  document.querySelectorAll('#outBtns [data-o]').forEach(b=>{const o=b.dataset.o,auto=o==='L1'&&st.auto,fl=o[0]==='L'&&outOn(o)&&st.flash[+o[1]];
+    b.setAttribute('aria-pressed',!auto&&outOn(o));b.classList.toggle('flashing',!!fl);
+    b.textContent=b.dataset.n+(auto?' · auto':'')+(fl?' · flashing':'')+(b.dataset.m==='h'?' (hold)':'')});
 }
 function renderDrive(){
   const box=$('outBtns');box.replaceChildren();
@@ -98,13 +103,17 @@ function renderDrive(){
     const b=document.createElement('button');b.className='tog';b.dataset.o=c.o;b.dataset.m=c.m;b.dataset.n=c.n||'Button';
     if(list.length%2&&k===list.length-1)b.classList.add('wide');
     if(c.m==='h'){
-      const on=()=>{if(!outOn(c.o)||(c.o==='L1'&&st.auto))setOut(c.o,true)},off=()=>{if(outOn(c.o))setOut(c.o,false)};
+      const on=()=>{if(!outOn(c.o)||(c.o==='L1'&&st.auto)){setFlash(c.o,c.f);setOut(c.o,true)}},off=()=>{if(outOn(c.o))setOut(c.o,false)};
       b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}on()});
       ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,off));
       b.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();on()}});
       b.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')off()});
       b.addEventListener('contextmenu',e=>e.preventDefault());
-    }else b.addEventListener('click',()=>setOut(c.o,(c.o==='L1'&&st.auto)?true:!outOn(c.o)));
+    }else if(c.m==='c'&&c.o[0]==='L')b.addEventListener('click',()=>{   /* on, then flashing, then off */
+      const lit=outOn(c.o)&&!(c.o==='L1'&&st.auto);
+      if(!lit){setFlash(c.o,false);setOut(c.o,true)}else if(!st.flash[+c.o[1]]){setFlash(c.o,true);syncOutputs()}else setOut(c.o,false);
+    });
+    else b.addEventListener('click',()=>{const turnOn=(c.o==='L1'&&st.auto)?true:!outOn(c.o);if(turnOn)setFlash(c.o,c.f);setOut(c.o,turnOn)});
     box.appendChild(b);
   });
   if(!list.length){const p=document.createElement('p');p.className='hint';p.textContent='No output buttons. Add some in Settings.';box.appendChild(p)}
@@ -139,13 +148,17 @@ function renderRows(){
     const out=document.createElement('select');out.setAttribute('aria-label','Board output');
     OUTS.forEach(d=>{if(fitted(d.o)||d.o===c.o){const op=document.createElement('option');op.value=d.o;op.textContent=d.n+(fitted(d.o)?'':' · not fitted');op.selected=d.o===c.o;out.appendChild(op)}});
     const mode=document.createElement('select');mode.setAttribute('aria-label','Button type');
-    [['t','Toggle'],['h','Hold']].forEach(([v,tx])=>{const op=document.createElement('option');op.value=v;op.textContent=tx;op.selected=c.m===v;mode.appendChild(op)});
+    [['t','Toggle'],['h','Hold'],['c','On / flash / off']].forEach(([v,tx])=>{const op=document.createElement('option');op.value=v;op.textContent=tx;op.selected=c.m===v;mode.appendChild(op)});
+    const fl=document.createElement('label');fl.className='ck2 bflash';
+    const flc=document.createElement('input');flc.type='checkbox';flc.checked=!!c.f;fl.append(flc,document.createTextNode(' Flash when on'));
+    fl.hidden=c.o[0]!=='L'||c.m==='c';                     /* LED drivers only (a relay isn't meant to chatter); a cycling button flashes on its second press */
+    flc.addEventListener('change',()=>{c.f=flc.checked;saveBtns(false);if(outOn(c.o)){setFlash(c.o,c.f);syncOutputs()}});
     const del=document.createElement('button');del.textContent='✕';del.setAttribute('aria-label','Remove button '+c.n);del.className='del';
     name.addEventListener('input',()=>{c.n=name.value.trim()||'Button';saveBtns(false)});
     out.addEventListener('change',()=>{const was=c.o;c.o=out.value;if(outOn(was)&&!btns.some(x=>x!==c&&x.o===was))setOut(was,false);saveBtns(true)});
-    mode.addEventListener('change',()=>{c.m=mode.value;if(c.m==='h'&&outOn(c.o))setOut(c.o,false);saveBtns(false)});
+    mode.addEventListener('change',()=>{c.m=mode.value;if(c.m==='h'&&outOn(c.o))setOut(c.o,false);saveBtns(true)});
     del.addEventListener('click',()=>{btns.splice(k,1);saveBtns(true)});
-    r.append(name,mode,del,out);rows.appendChild(r);
+    r.append(name,mode,del,out,fl);rows.appendChild(r);
   });
   $('addBtn').disabled=btns.length>=8;
 }
@@ -241,7 +254,7 @@ function touchCfg(){
 }
 const cfgRev=()=>{try{return +localStorage.getItem('ara-cfgrev')||0}catch(e){return 0}};
 function cfgObj(){
-  return {r:cfgRev()||1,b:BUILD_KEYS.map(k=>build[k]?1:0).join(''),bt:btns.map(b=>[b.n,b.o,b.m]),
+  return {r:cfgRev()||1,b:BUILD_KEYS.map(k=>build[k]?1:0).join(''),bt:btns.map(b=>b.f?[b.n,b.o,b.m,1]:[b.n,b.o,b.m]),
           tn:tNames,tl:tLims,tc:tCaps.map(x=>x?1:0),ts:tShows.map(x=>x?1:0),k:st.km?1:0,c:tempC?1:0,
           y:+$('ymax').value,m:+$('mom').value,v:+$('vol').value,p:+$('pbr').value,u:+$('udim').value};
 }
@@ -258,7 +271,7 @@ function applyCfg(c){
   try{
     if(typeof c.b==='string')BUILD_KEYS.forEach((k,i)=>{if(i<c.b.length)build[k]=c.b[i]==='1'});
     store.set('build',build);document.querySelectorAll('[data-b]').forEach(cb=>cb.checked=!!build[cb.dataset.b]);
-    if(Array.isArray(c.bt)){btns=c.bt.filter(a=>Array.isArray(a)&&a.length===3).map(([n,o,m])=>({n:String(n),o:String(o),m:m==='h'?'h':'t'}));store.set('buttons',btns)}
+    if(Array.isArray(c.bt)){btns=c.bt.filter(a=>Array.isArray(a)&&a.length>=3).map(([n,o,m,f])=>({n:String(n),o:String(o),m:m==='h'||m==='c'?m:'t',f:!!f}));store.set('buttons',btns)}
     if(Array.isArray(c.tn)&&c.tn.length===2){tNames=c.tn.map(String);store.set('tnames',tNames)}
     if(Array.isArray(c.tl)&&c.tl.length===2){tLims=c.tl.map(Number);store.set('tlims',tLims)}
     if(Array.isArray(c.tc)&&c.tc.length===2){tCaps=c.tc.map(Boolean);store.set('tcaps',tCaps)}

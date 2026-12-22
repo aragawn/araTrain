@@ -19,16 +19,18 @@ Apple's browsers don't support Web Bluetooth.
   and watts.
 - **Settings** screen:
   - **Board build**: its own page, opened from Settings (the phone's back button returns). The basic main board
-    (SyRen 1 and lamp driver 1, front lamps) is always fitted. Tick the main board options you've fitted: lamp
-    driver 2 (rear lamps), lamp driver 3 (Aux 1), SyRen 2, the relay, temperature probes 1 and 2, the Hall effect
-    speed sensor, the INA228 voltage and current monitor, and the sound board connector. With the sound board
-    connector ticked, a sound board list appears: the DAC output is always fitted, with lamp driver 4 (Aux 2) and
-    the amplifier as options. What isn't fitted is hidden elsewhere: its output buttons, Follow direction (no rear
-    lamps), speed and distance (no speed sensor), the Battery gauge and battery alerts (no INA228), and the sound
+    (SyRen 1 and LED driver 1) is always fitted. Tick the main board options you've fitted: LED drivers 2 and 3,
+    SyRen 2, the relay, temperature probes 1 and 2, the Hall effect speed sensor, the INA228 voltage and current
+    monitor, and the sound board connector. With the sound board connector ticked, a sound board list appears: the
+    DAC output is always fitted, with LED driver 4 and the amplifier as options. What isn't fitted is hidden
+    elsewhere: its output buttons, Follow direction (no LED driver 2), speed and distance (no speed sensor), the Battery gauge and battery alerts (no INA228), and the sound
     controls (no sound board). Without the amplifier, Volume sets the DAC's line level.
   - **Drive screen buttons**: up to 8 buttons, each with your own name, linked to one board output
-    (lamp driver 1 to 4, or the relay), as a toggle (tap on, tap off) or hold (on only while pressed).
-    A button on lamp driver 2 shows "auto" while Follow direction is on; tapping it takes manual control.
+    (LED driver 1 to 4, or the relay), as a toggle (tap on, tap off), hold (on only while pressed) or, for an LED
+    driver, on / flash / off (each tap steps on, flashing, off). A toggle or hold button on an LED driver can also
+    "Flash when on". Flashing is done by the main board (firmware v1.6 or later) at once a second, so it keeps going
+    if the phone drops out. A button on LED driver 2 shows "auto" while Follow direction is on; tapping it takes
+    manual control.
   - **Temperature probes (optional)**: tick probe 1 and/or 2 on the Board build page if fitted (DS18B20 on TEMP 1 / TEMP 2).
     Each ticked probe is then set up in Settings: a label (Motor, Battery by default), an alert level, a choice to also
     cap the speed at 50% while it's hot, and a choice to also show it on the Drive screen (probe 1 on the left under the
