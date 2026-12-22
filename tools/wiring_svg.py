@@ -142,6 +142,7 @@ wire("g", [(780, 128), (806, 128)]); gnd(806, 128)
 wire("v12", [(960, 250), (960, 284)])
 wire("v12", [(470, 284), (1000, 284)])
 note(996, 278, "12 V rail", "end", cls="n")
+flag(890, 284, "J3 · 12V IN", "v12")                 # the main board's 12 V input terminal
 # F3: 12V IN fuse on the carrier board, ahead of everything the board feeds
 A('<rect class="bx" x="760" y="278" width="26" height="12" rx="2"/>')
 A('<path class="w v12" d="M760,284 H786"/>')
@@ -252,8 +253,8 @@ note(110, 752, "horn, fan, smoke unit…", "middle", cls="n")
 # lights: 3 channels. A switch (MOSFET module, or the transistor on the carrier board) shorts each
 # LDD-350L DIM pin (PWM); drivers fed from 24 V; LED strings float between +Vout and -Vout
 # aux 2 is the same circuit on the sound board (v1.4): D3 of the sound Nano, 12 V through its F1
-for y, name, cls, uref, fref in zip(LAMP_Y + (700,), ("front lamps", "rear lamps", "aux 1 (optional)", "aux 2 (sound board)"),
-                        ("lamp", "lampR", "lampA", "lampA"), ("U3", "U2", "U1", "U1"), ("F7", "F6", "F5", "F1")):
+for y, name, cls, uref, fref, jref in zip(LAMP_Y + (700,), ("front lamps", "rear lamps", "aux 1 (optional)", "aux 2 (sound board)"),
+                        ("lamp", "lampR", "lampA", "lampA"), ("U3", "U2", "U1", "U1"), ("F7", "F6", "F5", "F1"), ("J14", "J13", "J12", "J3")):
     # driver: 4.7k base resistor, 100k pull-down, 2N3904 shorting DIM to ground
     if y == 700:                       # signal from the sound Nano, not this one: tag above, clear of the Nano's box
         flag(678, y - 20, "sound D3", "sig"); wire("sig", [(650, y - 10), (650, y), (652, y)])
@@ -289,6 +290,7 @@ for y, name, cls, uref, fref in zip(LAMP_Y + (700,), ("front lamps", "rear lamps
         A(f'<path class="w g" d="M{x + 9},{y - 21} L{x + 9},{y - 3}"/>')
         A(f'<path class="w g" d="M{x + 2},{y - 26} l6,-6 M{x + 8},{y - 26} l6,-6"/>')
     note(1150, y + 30, f"{name}: 2 × 1 W LED", "middle", cls="n")
+    note(1067, y + 4, jref, cls="p")                   # the output terminal
 note(1150, 750, "−Vout never to ground", "middle", cls="n")
 note(652, 770, "each lamp: 2N3904, 4.7 kΩ base, 100 kΩ pull-down (main: Q1–Q3, R10–R12, R14–R16; sound: Q1, R1, R2)", cls="n")
 note(652, 784, "transistor on = DIM shorted = lamp off; the firmware inverts the PWM", cls="n")
