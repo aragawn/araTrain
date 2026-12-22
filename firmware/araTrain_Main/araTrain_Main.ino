@@ -1,5 +1,5 @@
 /*
-  araTrain Main Controller - firmware v1.6 (7.25" gauge ride-on, SyRen 25)
+  araTrain Main Controller - firmware v1.7 (7.25" gauge ride-on, SyRen 25)
   -------------------------------------------------------------------------
   Arduino Nano ESP32. Handles everything that moves or must be safe:
     - Bluetooth Low Energy link to the phone app
@@ -68,7 +68,9 @@
     D<b>    dim the lamps (1) / full brightness (0)
     P<n>    lamp brightness 5..100 %
     U<n>    dimmed brightness 5..100 %
-    A<b>    headlights follow direction
+    A<b>    follow direction on (1) / off (0)
+    A<b><f><r> the same, and which LED drivers (0-3) it uses: f lights going forward, r in reverse,
+            both switched by f's L command. Saved. A101 = on, drivers 1 and 2 (the default)   (v1.7)
     E<b>    engine sound on/off              -> sound module
     S<n>    play sound clip n (2 horn, 4 coupler, 9..32 your own) -> sound module
     G<b>    bell ringing on/off              -> sound module
@@ -88,7 +90,7 @@
             otherwise they apply at the next power-up.
     K       keep-alive (app sends every 500 ms)
   CONFIG characteristic (v1.5), read / write, up to 512 bytes:
-    read:   {"fw":"1.6","n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
+    read:   {"fw":"1.7","n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
     write:  the app's settings JSON (up to 440 bytes). Stored as-is; the board doesn't read it.
   STATUS notifies 17 bytes, little-endian (fits one BLE packet):
     [0] format 1   [1] speed % (int8)   [2] target (int8)   [3] warning bits
@@ -226,6 +228,7 @@ bool  relayOn[NUM_RELAYS] = { false };
 int   brightPct = 100, dimPct = 25;
 float lampLevel[NUM_LAMPS] = { 0, 0, 0, 0 };         // current brightness 0..1, fades toward its target
 bool  autoHeadlights = true;
+int   autoFront = 0, autoRear = 1;     // v1.7: which LED drivers follow direction (set from the app, saved)
 bool  engineOn = false, bellOn = false;
 int   volume = 20;
 int   lastSentSpeed = -1;
@@ -302,6 +305,8 @@ void settingsLoad() {
   tempLimit[0] = constrain(setPrefs.getInt("tlim1", tempLimit[0]), 0, 150);
   tempLimit[1] = constrain(setPrefs.getInt("tlim2", tempLimit[1]), 0, 150);
   syren2Fitted = setPrefs.getBool("syren2", SYREN2_FITTED);
+  int af = setPrefs.getInt("autof", 0), ar = setPrefs.getInt("autor", 1);
+  if (af >= 0 && af < NUM_LAMPS && ar >= 0 && ar < NUM_LAMPS && af != ar) { autoFront = af; autoRear = ar; }
   bleName      = setPrefs.getString("name", DEVICE_NAME);
   uint32_t p   = setPrefs.getUInt("pin", 0);
   pinSet       = p != 0;
@@ -317,14 +322,15 @@ void settingsSave() {
   setPrefs.putInt("bright", brightPct); setPrefs.putInt("dim", dimPct);
   setPrefs.putInt("vol", volume);
   setPrefs.putInt("tlim1", tempLimit[0]); setPrefs.putInt("tlim2", tempLimit[1]);
-  setPrefs.putBool("syren2", syren2Fitted);   // Preferences skips the write when a value hasn't changed
+  setPrefs.putBool("syren2", syren2Fitted);
+  setPrefs.putInt("autof", autoFront); setPrefs.putInt("autor", autoRear);   // Preferences skips the write when a value hasn't changed
   setDirty = false;
 }
 
 // What the app reads from the CONFIG characteristic
 void configPublish() {
   if (!configChar) return;
-  String j = "{\"fw\":\"1.6\",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
+  String j = "{\"fw\":\"1.7\",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
              ",\"c\":" + (appCfg.length() ? appCfg : String("0")) + "}";
   configChar->setValue((uint8_t*)j.c_str(), j.length());
 }
@@ -447,8 +453,8 @@ void applyLights() {                   // called every 50 ms
   bool on[NUM_LAMPS];
   for (int i = 0; i < NUM_LAMPS; i++) on[i] = lights[i];
   if (autoHeadlights) {                // headlight switch follows direction of travel (aux lamps are always manual)
-    on[0] = lights[0] && lastDir > 0;
-    on[1] = lights[0] && lastDir < 0;
+    on[autoFront] = lights[autoFront] && lastDir > 0;
+    on[autoRear]  = lights[autoFront] && lastDir < 0;
   }
   bool flashPhase = (millis() / 500) % 2 == 0;
   for (int i = 0; i < NUM_LAMPS; i++) if (flashing[i] && on[i]) on[i] = flashPhase;
@@ -681,7 +687,14 @@ void handleCommand(const char* c) {
     case 'D': lampsDimmed = (n == 1); break;
     case 'P': brightPct = constrain(n, 5, 100); settingsChanged(); break;
     case 'U': dimPct = constrain(n, 5, 100); settingsChanged(); break;
-    case 'A': autoHeadlights = (n == 1); break;
+    case 'A': autoHeadlights = (c[1] == '1');
+              if (strlen(c) >= 4) {
+                int f = c[2] - '0', r = c[3] - '0';
+                if (f >= 0 && f < NUM_LAMPS && r >= 0 && r < NUM_LAMPS && f != r && (f != autoFront || r != autoRear)) {
+                  autoFront = f; autoRear = r; settingsChanged();
+                }
+              }
+              break;
     case 'E': engineOn = (n == 1); sound(SND_ENGINE, engineOn); break;
     case 'S': if (n >= 1 && n <= 32) sound(SND_PLAY, n); break;
     case 'G': bellOn = (n == 1); sound(SND_LOOP, CLIP_BELL, bellOn); break;
@@ -784,7 +797,7 @@ void setup() {
     unsigned long t0 = millis();
     while (!Serial && millis() - t0 < 8000) delay(10);
     delay(300);
-    Serial.printf("\naraTrain firmware v1.6 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
+    Serial.printf("\naraTrain firmware v1.7 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
   }
   cmdQueue = xQueueCreate(16, 24);       // first: applyLights() below already queues a message for the sound board
   sndQueue = xQueueCreate(32, sizeof(SndMsg));

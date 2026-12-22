@@ -251,7 +251,7 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
         <label class="sl">LED brightness <span id="pv">100</span>%<input id="pbr" type="range" min="5" max="100" step="5" value="100"></label>
         <label class="sl">Dimmed brightness <span id="uv">25</span>%<input id="udim" type="range" min="5" max="100" step="5" value="25"></label>
         <label class="sl">Momentum <span id="mv">3</span>/10 (0 is quick, 10 is a heavy train)<input id="mom" type="range" min="0" max="10" value="3"></label>
-        <p class="hint">Drag the throttle handle up or down. Tapping the track doesn't make it jump, so a stray touch can't send the train off at speed. The brake stays on until you tap it again, and the throttle has no effect while it's on. LED drivers 1 to 4 can light anything you like: name each one on its button. With "Follow direction" on, LED driver 1's button lights LED driver 1 going forward and LED driver 2 in reverse, which suits head and tail lamps. Switching LED driver 2 on by hand turns that off. LED drivers 3 and 4 are always manual. Leave any of them unwired if you don't need them. Relay switches the carrier board's relay (up to 2 A at 30 V DC), for a horn, a fan, a smoke unit or anything else. It stays as it is if the phone disconnects, and is off at power-up.</p>
+        <p class="hint">Drag the throttle handle up or down. Tapping the track doesn't make it jump, so a stray touch can't send the train off at speed. The brake stays on until you tap it again, and the throttle has no effect while it's on. LED drivers 1 to 4 can light anything you like: name each one on its button. With "Follow direction" on, a pair of LED drivers swaps with the direction of travel, which suits head and tail lamps: the forward driver's button switches both, the forward one lit going forward and the other in reverse. Settings chooses the pair (LED drivers 1 and 2 to start with). Switching the reverse driver on by hand turns Follow direction off. Leave any of them unwired if you don't need them. Relay switches the carrier board's relay (up to 2 A at 30 V DC), for a horn, a fan, a smoke unit or anything else. It stays as it is if the phone disconnects, and is off at power-up.</p>
         <h3 style="margin-top:14px">Sent to the train</h3>
         <pre id="log" aria-live="off"></pre>
       </div>
@@ -444,6 +444,8 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
 <path class="w v12" d="M960,250 L960,284"/>
 <path class="w v12" d="M470,284 L1000,284"/>
 <text class="n" x="996" y="278" text-anchor="end">12 V rail</text>
+<rect class="flag v12" x="847.5" y="273" width="85" height="20" rx="10"/>
+<text class="fl" x="890" y="288" text-anchor="middle">J3 · 12V IN</text>
 <rect class="bx" x="760" y="278" width="26" height="12" rx="2"/>
 <path class="w v12" d="M760,284 H786"/>
 <text class="n" x="694" y="258" text-anchor="end">board 12V IN (J3) splits:</text>
@@ -647,6 +649,7 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
 <path class="w g" d="M1184,379 L1184,397"/>
 <path class="w g" d="M1177,374 l6,-6 M1183,374 l6,-6"/>
 <text class="n" x="1150" y="430" text-anchor="middle">front lamps: 2 × 1 W LED</text>
+<text class="p" x="1067" y="404" text-anchor="start">J14</text>
 <path class="w sig" d="M640,500 L652,500"/>
 <rect class="bx" x="652" y="494" width="32" height="12" rx="2"/>
 <text class="n" x="668" y="489" text-anchor="middle">4.7k</text>
@@ -687,6 +690,7 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
 <path class="w g" d="M1184,479 L1184,497"/>
 <path class="w g" d="M1177,474 l6,-6 M1183,474 l6,-6"/>
 <text class="n" x="1150" y="530" text-anchor="middle">rear lamps: 2 × 1 W LED</text>
+<text class="p" x="1067" y="504" text-anchor="start">J13</text>
 <path class="w sig" d="M640,600 L652,600"/>
 <rect class="bx" x="652" y="594" width="32" height="12" rx="2"/>
 <text class="n" x="668" y="589" text-anchor="middle">4.7k</text>
@@ -727,6 +731,7 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
 <path class="w g" d="M1184,579 L1184,597"/>
 <path class="w g" d="M1177,574 l6,-6 M1183,574 l6,-6"/>
 <text class="n" x="1150" y="630" text-anchor="middle">aux 1 (optional): 2 × 1 W LED</text>
+<text class="p" x="1067" y="604" text-anchor="start">J12</text>
 <rect class="flag sig" x="646.0" y="669" width="64" height="20" rx="10"/>
 <text class="fl" x="678" y="684" text-anchor="middle">sound D3</text>
 <path class="w sig" d="M650,690 L650,700 L652,700"/>
@@ -768,6 +773,7 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
 <path class="w g" d="M1184,679 L1184,697"/>
 <path class="w g" d="M1177,674 l6,-6 M1183,674 l6,-6"/>
 <text class="n" x="1150" y="730" text-anchor="middle">aux 2 (sound board): 2 × 1 W LED</text>
+<text class="p" x="1067" y="704" text-anchor="start">J3</text>
 <text class="n" x="1150" y="750" text-anchor="middle">−Vout never to ground</text>
 <text class="n" x="652" y="770" text-anchor="start">each lamp: 2N3904, 4.7 kΩ base, 100 kΩ pull-down (main: Q1–Q3, R10–R12, R14–R16; sound: Q1, R1, R2)</text>
 <text class="n" x="652" y="784" text-anchor="start">transistor on = DIM shorted = lamp off; the firmware inverts the PWM</text>
@@ -1074,7 +1080,7 @@ const steps=[
  ['s8','Connect the I²C cable','Within 2 seconds the app\'s "No sound module" warning clears. Check engine pitch rising with speed, and horn and bell together. Unplug it mid-run: driving must carry on.'],
  ['s9','Track test with no passengers','Tune momentum, measure stopping distance from full speed, then set the speed limit.'],
  ['s10','Passengers, then publish on GitHub','MIT for the software, CERN-OHL-P for any circuit board you design.']];
-const proto=[['T45 / T-30','Throttle and direction, −100 to 100'],['X','STOP: controlled stop'],['B1 / B0','Brake on / off'],['Y60','Speed limit 10–100%'],['M3','Momentum 0–10'],['L01 / L11 / L21 / L31','LED driver 1 / 2 / 3 / 4 on'],['F01 / F00','LED driver 1 flashes while on / steady (any driver 0–3)'],['D1 / D0','Dim / full brightness'],['P80 / U25','LED brightness / dimmed brightness %'],['A1','LED drivers 1 and 2 follow the direction of travel'],['E1','Engine sound on'],['S2 / S4 / S9','Horn / coupler / your clip 9–32'],['G1','Bell ringing on'],['V20','Volume 0–30'],['R','Reset the gauge to 100% after charging'],['Z1765843200','Phone clock (sent on connect, measures rest time)'],['O','Reset the trip distance'],['Q / W1200','Start wheel calibration / finish after rolling 1200 inches'],['J11 / J10','Relay on / off'],['H190 / H250','Temperature warning limit, probe 1 / probe 2, °C (0 = off). Above it the speed is capped at 50%'],['K','Keep-alive, every 500 ms']];
+const proto=[['T45 / T-30','Throttle and direction, −100 to 100'],['X','STOP: controlled stop'],['B1 / B0','Brake on / off'],['Y60','Speed limit 10–100%'],['M3','Momentum 0–10'],['L01 / L11 / L21 / L31','LED driver 1 / 2 / 3 / 4 on'],['F01 / F00','LED driver 1 flashes while on / steady (any driver 0–3)'],['D1 / D0','Dim / full brightness'],['P80 / U25','LED brightness / dimmed brightness %'],['A1 / A120','Follow direction on; with two more digits, which LED drivers (0–3): lit forward, lit in reverse'],['E1','Engine sound on'],['S2 / S4 / S9','Horn / coupler / your clip 9–32'],['G1','Bell ringing on'],['V20','Volume 0–30'],['R','Reset the gauge to 100% after charging'],['Z1765843200','Phone clock (sent on connect, measures rest time)'],['O','Reset the trip distance'],['Q / W1200','Start wheel calibration / finish after rolling 1200 inches'],['J11 / J10','Relay on / off'],['H190 / H250','Temperature warning limit, probe 1 / probe 2, °C (0 = off). Above it the speed is capped at 50%'],['K','Keep-alive, every 500 ms']];
 const i2c=[['01 e 00','Engine on (1) / off (0)'],['02 s 00','Speed 0–100, for engine pitch'],['03 n 00','Play clip n once'],['04 n b','Loop clip n on / off (off finishes the current pass)'],['05 v 00','Volume 0–30'],['06 00 00','Stop all sound'],['07 b 00','Brake on / off: squeal above 15%, release hiss'],['08 00 p','Aux 2 lamp brightness 0–100 (0 = off): the sound board fades to it']];
 const sd=[['/sounds/01.wav','Engine loop: pitch and loudness follow speed','Engine button'],['/sounds/02.wav','Horn','Horn button'],['/sounds/03.wav','Bell, one strike','Repeats while Bell is on'],['/sounds/04.wav','Coupler','Coupler button'],['/sounds/05.wav','Brake squeal','Brake above 15% speed'],['/sounds/06.wav / 07.wav','Engine start / stop','Engine switched on / off'],['/sounds/08.wav','Brake release hiss','Brake released'],['/sounds/09–32.wav','Your own clips','App or firmware command S9–S32']];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

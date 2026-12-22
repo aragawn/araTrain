@@ -29,8 +29,8 @@ Apple's browsers don't support Web Bluetooth.
     (LED driver 1 to 4, or the relay), as a toggle (tap on, tap off), hold (on only while pressed) or, for an LED
     driver, on / flash / off (each tap steps on, flashing, off). A toggle or hold button on an LED driver can also
     "Flash when on". Flashing is done by the main board (firmware v1.6 or later) at once a second, so it keeps going
-    if the phone drops out. A button on LED driver 2 shows "auto" while Follow direction is on; tapping it takes
-    manual control.
+    if the phone drops out. A button on the reverse driver shows "auto" while Follow direction is on; tapping it
+    takes manual control.
   - **Temperature probes (optional)**: tick probe 1 and/or 2 on the Board build page if fitted (DS18B20 on TEMP 1 / TEMP 2).
     Each ticked probe is then set up in Settings: a label (Motor, Battery by default), an alert level, a choice to also
     cap the speed at 50% while it's hot, and a choice to also show it on the Drive screen (probe 1 on the left under the
@@ -41,6 +41,9 @@ Apple's browsers don't support Web Bluetooth.
     while stopped, and the app reconnects. With a PIN the phone asks for it when pairing. After changing the PIN,
     remove the locomotive in the phone's own Bluetooth settings so it asks again. Forgotten PIN: send `reset ble` in
     the Arduino Serial Monitor (115200 baud) with the main board on USB.
+  - **Follow direction**: which pair of LED drivers swaps with the direction of travel (LED drivers 1 and 2 to
+    start with): one lit going forward, the other in reverse, both switched by the forward driver's button. The
+    main board stores the pair (firmware v1.7 or later; older firmware always uses drivers 1 and 2).
   - **Units**: speed and distance in mph or km/h (also switchable on the Gauges screen), and temperature in °F or °C,
     each set on its own.
   - Volume, speed limit, lamp brightness, momentum, the command log, and app options.

@@ -393,6 +393,13 @@ label.ck2 small{color:var(--mute);font-size:13px}
         <div class="unit"><span>Speed and distance</span><div class="seg" role="group" aria-label="Speed units"><button data-u="mi">mph</button><button data-u="km">km/h</button></div></div>
         <div class="unit"><span>Temperature</span><div class="seg" role="group" aria-label="Temperature units"><button data-t="f">°F</button><button data-t="c">°C</button></div></div>
       </div>
+      <div class="box">
+        <h3>Follow direction</h3>
+        <p class="hint" style="margin-top:0">With Follow direction on (on the Drive screen), one button switches a pair of LED drivers that swap with the direction of travel, such as head and tail lamps.</p>
+        <label class="sl">Lit going forward<select id="autoF"></select></label>
+        <label class="sl">Lit in reverse<select id="autoR"></select></label>
+        <p class="hint"><span id="autoHint"></span> The forward driver's button switches both. Choosing the pair needs main board firmware v1.7 or later; older firmware always uses LED drivers 1 and 2.</p>
+      </div>
       <div class="box" id="tempSet">
         <h3>Temperature probes</h3>
         <p class="hint" style="margin-top:0" id="tNone">No probes fitted. Tick temperature probe 1 or 2 on the Board build page to set them up here.</p>
@@ -424,7 +431,7 @@ label.ck2 small{color:var(--mute);font-size:13px}
         <label class="sl">LED brightness <span id="pv">100</span>%<input id="pbr" type="range" min="5" max="100" step="5" value="100"></label>
         <label class="sl">Dimmed brightness <span id="uv">25</span>%<input id="udim" type="range" min="5" max="100" step="5" value="25"></label>
         <label class="sl">Momentum <span id="mv">3</span>/10 (0 is quick, 10 is a heavy train)<input id="mom" type="range" min="0" max="10" value="3"></label>
-        <p class="hint">Drag the throttle handle up or down. Tapping the track doesn't make it jump, so a stray touch can't send the train off at speed. The brake stays on until you tap it again, and the throttle has no effect while it's on. LED drivers 1 to 4 can light anything you like: name each one on its button. With "Follow direction" on, LED driver 1's button lights LED driver 1 going forward and LED driver 2 in reverse, which suits head and tail lamps. Switching LED driver 2 on by hand turns that off. LED drivers 3 and 4 are always manual. Leave any of them unwired if you don't need them. Relay switches the carrier board's relay (up to 2 A at 30 V DC), for a horn, a fan, a smoke unit or anything else. It stays as it is if the phone disconnects, and is off at power-up.</p>
+        <p class="hint">Drag the throttle handle up or down. Tapping the track doesn't make it jump, so a stray touch can't send the train off at speed. The brake stays on until you tap it again, and the throttle has no effect while it's on. LED drivers 1 to 4 can light anything you like: name each one on its button. With "Follow direction" on, a pair of LED drivers swaps with the direction of travel, which suits head and tail lamps: the forward driver's button switches both, the forward one lit going forward and the other in reverse. Settings chooses the pair (LED drivers 1 and 2 to start with). Switching the reverse driver on by hand turns Follow direction off. Leave any of them unwired if you don't need them. Relay switches the carrier board's relay (up to 2 A at 30 V DC), for a horn, a fan, a smoke unit or anything else. It stays as it is if the phone disconnects, and is off at power-up.</p>
         <h3 style="margin-top:14px">Sent to the train</h3>
         <pre id="log" aria-live="off"></pre>
       </div>
@@ -434,7 +441,7 @@ label.ck2 small{color:var(--mute);font-size:13px}
         <p class="hint" id="wakeMsg">Stops the phone going to sleep mid-run. Closing or leaving the app still stops the train: the controller needs the app's keep-alive every half second.</p>
         <button id="installBtn" hidden>Install araTrain on this phone</button>
         <p class="hint" id="installMsg"></p>
-        <p class="hint">araTrain app v1.7.0 · works offline once installed · open source (MIT)</p>
+        <p class="hint">araTrain app v1.8.0 · works offline once installed · open source (MIT)</p>
       </div>
   </div>
 </section>
@@ -589,8 +596,8 @@ function draw(){
   const wk=w.map(x=>x.join(':')).join('|');
   if(wk!==lastAlerts){lastAlerts=wk;const box=$('alerts');box.replaceChildren(...w.map(([c,t])=>{const e=document.createElement('span');e.className='al-'+c;e.textContent=t;return e}))}
   $('loco').classList.toggle('rev',false);
-  let f=st.lights[0],r=st.lights[1];
-  if(st.auto){f=st.lights[0]&&dirNow>0;r=st.lights[0]&&dirNow<0}
+  const af=st.af??0,ar=st.ar??1;let f=st.lights[af],r=st.lights[ar];
+  if(st.auto){f=st.lights[af]&&dirNow>0;r=st.lights[af]&&dirNow<0}
   const lv=(st.dim?st.dimPct:st.bright)/100;
   $('hlF').setAttribute('fill',f?'#ffd65a':'#555');$('beamF').setAttribute('opacity',f?lv:0);
   $('hlR').setAttribute('fill',r?'#ff4a4a':'#555');$('beamR').setAttribute('opacity',r?.5*lv:0);
@@ -654,7 +661,7 @@ async function attach(){
   retry=0;setMode('ble');setStatus('Connected to '+dev.name+'.');
   send('Z'+Math.floor(Date.now()/1000));
   ['Y'+st.ymax,'M'+st.mom,'V'+st.vol,'B'+(st.brake?1:0),'A'+(st.auto?1:0),...st.lights.map((v,i)=>'L'+i+(v?1:0)),'P'+st.bright,'U'+st.dimPct,'D'+(st.dim?1:0),'E'+(st.eng?1:0),'G'+(st.bell?1:0),'T'+st.dir*st.thr].forEach(c=>send(c));
-  send('I'+(build.syren2?1:0));sendFlash();
+  send('I'+(build.syren2?1:0));sendFlash();sendAuto();
 }
 /* after a dropout the throttle is put back to zero, so a reconnect can never set the train off again */
 function onDisconnect(){
@@ -709,7 +716,7 @@ function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 const store={get(k,d){try{const v=localStorage.getItem('ara-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
              set(k,v){try{localStorage.setItem('ara-'+k,JSON.stringify(v))}catch(e){}if(SYNC_KEYS.includes(k))touchCfg()}};
 /* settings that are also kept on the locomotive (firmware v1.5+), so a new phone picks them up */
-const SYNC_KEYS=['build','buttons','tnames','tlims','tcaps','tshow','tempc','ymax','mom','vol','bright','dimPct'];
+const SYNC_KEYS=['build','buttons','tnames','tlims','tcaps','tshow','tempc','ymax','mom','vol','bright','dimPct','autoleds'];
 let cfgCh=null,boardInfo=null,applying=false,pushTimer=null;
 
 /* readouts bar under the title: battery (and probe 1) on the left, speed (and probe 2) on the right */
@@ -785,6 +792,13 @@ window.BUILD=build;                                       /* read by the driving
 let btns=store.get('buttons',null);if(!Array.isArray(btns))btns=DEF_BTNS.map(b=>({...b}));
 const fitted=o=>{const d=OUTS.find(x=>x.o===o);return !!d&&[].concat(d.need||[]).every(k=>build[k])};   /* need: one flag or a list */
 const outOn=o=>o[0]==='L'?!!st.lights[+o[1]]:!!st.relays[+o[1]];
+/* Follow direction: which LED driver lights going forward (af) and which in reverse (ar), both switched by af's button.
+   Set in Settings; firmware v1.7+ is told which (A1fr), older firmware always uses drivers 1 and 2. */
+{const a=store.get('autoleds',[0,1]);st.af=a[0];st.ar=a[1];}
+const rearO=()=>'L'+st.ar, isRear=o=>o===rearO()&&st.auto;
+const fwAtLeast=v=>{const f=boardInfo&&parseFloat(boardInfo.fw);return !!f&&f>=v};
+function sendAuto(){send('A'+(st.auto?1:0)+(fwAtLeast(1.7)?''+st.af+st.ar:''))}
+setAuto=function(on){st.auto=on;$('auto').setAttribute('aria-pressed',on);sendAuto();syncOutputs()};
 /* flashing (firmware v1.6+): the board flashes an LED driver that is on while its flash flag is set */
 st.flash=[false,false,false,false];
 function setFlash(o,f){const i=+o[1];if(o[0]!=='L'||st.flash[i]===!!f)return;st.flash[i]=!!f;send('F'+i+(f?1:0))}
@@ -792,13 +806,13 @@ function sendFlash(){for(let i=0;i<4;i++)send('F'+i+(st.flash[i]?1:0))}
 function setOut(o,on){
   const i=+o[1];
   if(o[0]==='L'){
-    if(i===1&&st.auto&&on){setAuto(false)}                 /* LED driver 2: taking it over turns Follow direction off */
+    if(o===rearO()&&st.auto&&on){setAuto(false)}          /* the reverse driver: taking it over turns Follow direction off */
     st.lights[i]=on;send('L'+i+(on?1:0));draw();
   }else{st.relays[i]=on;st.relayAt=Date.now();send('J'+(i+1)+(on?1:0))}
   syncOutputs();
 }
 function syncOutputs(){
-  document.querySelectorAll('#outBtns [data-o]').forEach(b=>{const o=b.dataset.o,auto=o==='L1'&&st.auto,fl=o[0]==='L'&&outOn(o)&&st.flash[+o[1]];
+  document.querySelectorAll('#outBtns [data-o]').forEach(b=>{const o=b.dataset.o,auto=isRear(o),fl=o[0]==='L'&&outOn(o)&&st.flash[+o[1]];
     b.setAttribute('aria-pressed',!auto&&outOn(o));b.classList.toggle('flashing',!!fl);
     b.textContent=b.dataset.n+(auto?' · auto':'')+(fl?' · flashing':'')+(b.dataset.m==='h'?' (hold)':'')});
 }
@@ -809,25 +823,26 @@ function renderDrive(){
     const b=document.createElement('button');b.className='tog';b.dataset.o=c.o;b.dataset.m=c.m;b.dataset.n=c.n||'Button';
     if(list.length%2&&k===list.length-1)b.classList.add('wide');
     if(c.m==='h'){
-      const on=()=>{if(!outOn(c.o)||(c.o==='L1'&&st.auto)){setFlash(c.o,c.f);setOut(c.o,true)}},off=()=>{if(outOn(c.o))setOut(c.o,false)};
+      const on=()=>{if(!outOn(c.o)||isRear(c.o)){setFlash(c.o,c.f);setOut(c.o,true)}},off=()=>{if(outOn(c.o))setOut(c.o,false)};
       b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}on()});
       ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,off));
       b.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();on()}});
       b.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')off()});
       b.addEventListener('contextmenu',e=>e.preventDefault());
     }else if(c.m==='c'&&c.o[0]==='L')b.addEventListener('click',()=>{   /* on, then flashing, then off */
-      const lit=outOn(c.o)&&!(c.o==='L1'&&st.auto);
+      const lit=outOn(c.o)&&!isRear(c.o);
       if(!lit){setFlash(c.o,false);setOut(c.o,true)}else if(!st.flash[+c.o[1]]){setFlash(c.o,true);syncOutputs()}else setOut(c.o,false);
     });
-    else b.addEventListener('click',()=>{const turnOn=(c.o==='L1'&&st.auto)?true:!outOn(c.o);if(turnOn)setFlash(c.o,c.f);setOut(c.o,turnOn)});
+    else b.addEventListener('click',()=>{const turnOn=isRear(c.o)?true:!outOn(c.o);if(turnOn)setFlash(c.o,c.f);setOut(c.o,turnOn)});
     box.appendChild(b);
   });
   if(!list.length){const p=document.createElement('p');p.className='hint';p.textContent='No output buttons. Add some in Settings.';box.appendChild(p)}
   $('soundSec').hidden=!build.sound;$('volRow').hidden=!build.sound;
   $('volNote').textContent=build.amp?'':' (line level)';
-  /* no LED driver 2: Follow direction would leave nothing lit in reverse, so it goes off and is hidden */
-  if(!build.ldd2&&st.auto)setAuto(false);
-  $('auto').hidden=!build.ldd2;$('dimBtn').classList.toggle('wide',!build.ldd2);
+  /* Follow direction needs both of its LED drivers fitted; without them it goes off and is hidden */
+  const autoOk=fitted('L'+st.af)&&fitted('L'+st.ar);
+  if(!autoOk&&st.auto)setAuto(false);
+  $('auto').hidden=!autoOk;$('dimBtn').classList.toggle('wide',!autoOk);
   syncOutputs();
 }
 /* readings that need optional parts: speed and distance (Hall sensor), Battery (INA228) */
@@ -962,7 +977,7 @@ const cfgRev=()=>{try{return +localStorage.getItem('ara-cfgrev')||0}catch(e){ret
 function cfgObj(){
   return {r:cfgRev()||1,b:BUILD_KEYS.map(k=>build[k]?1:0).join(''),bt:btns.map(b=>b.f?[b.n,b.o,b.m,1]:[b.n,b.o,b.m]),
           tn:tNames,tl:tLims,tc:tCaps.map(x=>x?1:0),ts:tShows.map(x=>x?1:0),k:st.km?1:0,c:tempC?1:0,
-          y:+$('ymax').value,m:+$('mom').value,v:+$('vol').value,p:+$('pbr').value,u:+$('udim').value};
+          a:[st.af,st.ar],y:+$('ymax').value,m:+$('mom').value,v:+$('vol').value,p:+$('pbr').value,u:+$('udim').value};
 }
 async function pushCfg(){
   if(!cfgCh)return;
@@ -985,6 +1000,7 @@ function applyCfg(c){
     [0,1].forEach(i=>{const n=i+1;$('tName'+n).value=tNames[i];$('tLim'+n).value=tLims[i];$('tCap'+n).checked=tCaps[i];$('tShow'+n).checked=tShows[i]});
     if(c.k!=null&&!!c.k!==!!st.km)$('gUnits').click();
     if(c.c!=null){tempC=!!c.c;store.set('tempc',tempC)}
+    if(Array.isArray(c.a)&&c.a.length===2&&c.a[0]!==c.a[1]){st.af=+c.a[0];st.ar=+c.a[1];store.set('autoleds',[st.af,st.ar]);renderAutoSel()}
     setSlider('ymax',c.y);setSlider('mom',c.m);setSlider('vol',c.v);setSlider('pbr',c.p);setSlider('udim',c.u);
     try{localStorage.setItem('ara-cfgrev',String(c.r||1))}catch(e){}
   }finally{applying=false}
@@ -1030,6 +1046,23 @@ $('btSave').addEventListener('click',()=>{
   setStatus('Saved. The locomotive restarts in a moment'+(cmds.some(c=>c[0]==='C')?'; if the phone asks, enter the new PIN.':'.'));
 });
 renderBt();
+
+/* ---------- Settings > Follow direction ---------- */
+function renderAutoSel(){
+  [['autoF','af'],['autoR','ar']].forEach(([id,k])=>{
+    const sel=$(id);sel.replaceChildren();
+    for(let i=0;i<4;i++){const op=document.createElement('option');op.value=i;op.textContent='LED driver '+(i+1)+(fitted('L'+i)?'':' · not fitted');op.selected=st[k]===i;sel.appendChild(op)}
+  });
+  $('autoHint').textContent=st.af===st.ar?'Pick two different LED drivers.':'';
+}
+['autoF','autoR'].forEach(id=>$(id).addEventListener('change',()=>{
+  const f=+$('autoF').value,r=+$('autoR').value;
+  if(f===r){$('autoHint').textContent='Pick two different LED drivers.';return}
+  if(st.auto&&st.lights[st.ar]===false){}                 /* nothing to tidy: the board works the lights out */
+  st.af=f;st.ar=r;store.set('autoleds',[f,r]);renderAutoSel();renderDrive();
+  if(st.auto)sendAuto();
+}));
+renderAutoSel();
 
 }
 </script>
