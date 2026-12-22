@@ -327,7 +327,7 @@ part("U1", "LDD-L", "LDD-350L", "MeanWell_LDD-L_Pin", (15.68, 64.5), (330.2, 63.
 part("Q1", "Q_NPN_EBC", "2N3904", "TO-92_Inline_Wide", (27.6, 57.6), (215.9, 147.32), {"1": "GND", "2": "BASE_A2", "3": "DIM_A2"}, "Aux 2 DIM switch")
 part("R3", "R", "4.7k", "R_Axial_P10.16mm_AlongY", (30.3, 63.0), (190.5, 147.32), {"1": "LAMP_A2_PWM", "2": "BASE_A2"}, "Aux 2 base resistor (D3)")
 part("R4", "R", "100k", "R_Axial_P10.16mm_AlongY", (34.1, 63.0), (203.2, 147.32), {"1": "BASE_A2", "2": "GND"}, "Aux 2 base pull-down: lamp off while the Nano boots")
-part("J2", "Conn_01x02", "AUX 2 LEDS", "TerminalBlock_1x02_P5.00mm_Down", (16.99, 91.8), (355.6, 63.5), {"1": "LED_A2+", "2": "LED_A2-"},
+part("J2", "Conn_01x02", "LED 4", "TerminalBlock_1x02_P5.00mm_Down", (16.99, 91.8), (355.6, 63.5), {"1": "LED_A2+", "2": "LED_A2-"},
      "Aux 2 lamp: two 1 W LEDs in series. Floating loop: never join it to GND")
 for i, (x, y) in enumerate([(4, 4), (96, 4), (4, 96), (96, 96)]):
     part(f"H{i + 1}", None, "M3", "MountingHole_3.2mm_M3", (x, y), None, {}, "Mounting hole")
@@ -596,10 +596,10 @@ for _a, _b in (((13.6, 49.8), (36.3, 49.8)), ((36.3, 49.8), (36.3, 85.6)), ((36.
     pcb.append(f'  (gr_line (start {f(OX + _a[0])} {f(OY + _a[1])}) (end {f(OX + _b[0])} {f(OY + _b[1])}) '
                f'(stroke (width 0.15) (type solid)) (layer "F.SilkS") (uuid {q(U())}))')
 x1, y1, x2, y2 = box("F1")                    # under the fuse holder, tucked up against it
-silk("AUX 2 500mA", (x1 + x2) / 2, y2 + 0.3, 0.8, "")
+silk("LED 4 500mA", (x1 + x2) / 2, y2 + 0.3, 0.8, "")
 x1, y1, x2, y2 = box("J2")                    # above the terminal, outside it (like the main board's bottom row)
-silk("AUX 2 LEDS", (x1 + x2) / 2, y1 - 0.7, 0.8, "")
-PINLAB = {"J2": ["A2+", "A2-"]}
+silk("LED 4", (x1 + x2) / 2, y1 - 0.7, 0.8, "")
+PINLAB = {"J2": ["+", "-"]}
 for p in P:
     if p["ref"] not in PINLAB:
         continue
@@ -729,7 +729,7 @@ for p in P:
     bom.setdefault(key, []).append(NEWREF[p["ref"]])
 with open(f"{OUT}/BOM.csv", "w") as fh:
     fh.write("Qty,References,Value,Footprint,Notes\n")
-    notes_for = {"Arduino_Nano_ESP32_Socket": "Plus 2 x 15-way 2.54 mm female headers",
+    notes_for = {"Arduino_Nano_ESP32_Socket": "Arduino Nano ESP32 with headers (ABX00083), plus 2 x 15-way 2.54 mm female headers on the board for it to plug into",
                  "DIP-14_W7.62mm_Socket": "SN74AHCT125N, plus a 14-pin DIP socket",
                  "MeanWell_LDD-L_Pin": "Mean Well LDD-350L (pin style); LDD-300L for 300 mA LEDs",
                  "TO-92_Inline_Wide": "2N3904 NPN (or 2N7000 with 100 R base/gate resistors)",

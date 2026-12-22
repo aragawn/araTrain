@@ -76,7 +76,7 @@ with the value centred above; transistor numbers top left with the type reading 
 | J8 | INA228 | GND, 3V3 (through R8), SDA, SCL to the INA228 breakout over a short 4-wire cable |
 | J10 | WHEEL SENSOR | A3144E: +12 V, GND, OUT |
 | J11 | E-STOP | E-stop NC contact 2 to D10 (IN, GND) |
-| J12, J13, J14 | AUX 1 / REAR / FRONT LEDS | Two 1 W LEDs in series per channel. **These loops float: never join them to GND** |
+| J12, J13, J14 | LED 3 / LED 2 / LED 1 | +, − for LED drivers 3, 2 and 1, for example two 1 W LEDs in series per channel. **These loops float: never join them to GND** |
 | J15 | RELAY | K1 contacts: COM, NC, NO. Isolated, 2 A at 30 V DC max |
 | J5 | TO SOUND BOARD | Right-angle 8-way header into the sound board: GND, GND, 12V, 12V, SDA, GND, SCL, GND |
 

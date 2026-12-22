@@ -588,7 +588,7 @@
   (label "GND" (at 203.2 151.13 270) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "b38e8fc0-73f0-4226-a216-1c4039582ef1"))
   (symbol (lib_id "araTrain:Conn_01x02") (at 355.6 63.5 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "9ce7b0e6-5380-4a4b-999f-5fc66c78beb1")
     (property "Reference" "J3" (at 355.6 57.15 0) (effects (font (size 1.27 1.27))))
-    (property "Value" "AUX 2 LEDS" (at 355.6 69.85 0) (effects (font (size 1.27 1.27))))
+    (property "Value" "LED 4" (at 355.6 69.85 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "araTrain:TerminalBlock_1x02_P5.00mm_Down" (at 355.6 63.5 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 355.6 63.5 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Description" "Aux 2 lamp: two 1 W LEDs in series. Floating loop: never join it to GND" (at 355.6 63.5 0) (effects (font (size 1.27 1.27)) (hide yes)))
