@@ -34,9 +34,9 @@ scene = scene.rstrip()
 alerts = '<div id="alerts" class="alerts" role="status" aria-live="polite"></div>'
 # smaller four-wheel loco for the app
 LOCO = """<svg id="loco" viewBox="0 -12 300 162" role="img" aria-label="Locomotive">
-      <defs><radialGradient id="glow"><stop offset="0" stop-color="#ffd65a" stop-opacity=".9"/><stop offset="1" stop-color="#ffd65a" stop-opacity="0"/></radialGradient></defs>
+      <defs><radialGradient id="glow"><stop offset="0" stop-color="#ffd65a" stop-opacity=".9"/><stop offset="1" stop-color="#ffd65a" stop-opacity="0"/></radialGradient><radialGradient id="glowR"><stop offset="0" stop-color="#ff3b3b" stop-opacity=".9"/><stop offset="1" stop-color="#ff3b3b" stop-opacity="0"/></radialGradient></defs>
       <ellipse id="beamF" cx="292" cy="60" rx="46" ry="20" fill="url(#glow)" opacity="0"/>
-      <ellipse id="beamR" cx="8" cy="16" rx="36" ry="16" fill="url(#glow)" opacity="0"/>
+      <ellipse id="beamR" cx="8" cy="16" rx="36" ry="16" fill="url(#glowR)" opacity="0"/>
       <!-- wheels, mostly behind the frame -->
       <g id="wheels" fill="#8f959c"><circle cx="96" cy="131" r="17"/><circle cx="206" cy="131" r="17"/></g>
       <!-- frame, couplers, fuel tank, axle boxes -->
@@ -64,7 +64,7 @@ LOCO = """<svg id="loco" viewBox="0 -12 300 162" role="img" aria-label="Locomoti
       <rect x="227" y="11" width="13" height="4" rx="1.5" fill="#b81f26"/>
       <circle cx="263" cy="60" r="6" fill="#a41c22"/><circle id="hlF" cx="263" cy="60" r="3.6" fill="#555"/>
       <path d="M140 56h106M140 56v40M192 56v40M246 56v40" stroke="#1b1e24" stroke-width="2" fill="none" stroke-linejoin="round"/>
-      <circle cx="30" cy="16" r="5" fill="#a41c22"/><circle id="hlR" cx="30" cy="16" r="3" fill="#555"/>
+      <circle cx="30" cy="16" r="5" fill="#a41c22"/><circle id="hlR" cx="30" cy="16" r="3" fill="#5a1216"/>
     </svg>"""
 a = scene.index('<svg id="loco"'); b = scene.index('</svg>', a) + len('</svg>')
 scene = scene[:a] + LOCO + scene[b:]
@@ -114,6 +114,8 @@ pass
 # sleepers: keep the scroll within one 52px sleeper pitch and move the strip with a transform, so every gap stays the same width
 js = rep(js, "if(!reduce){tie-=st.cur*dt*6;$('scene').style.setProperty('--tie',tie.toFixed(1)+'px')}",
          "if(!reduce){tie=((tie-st.cur*dt*6)%52+52)%52;$('scene').style.setProperty('--tie',tie.toFixed(2)+'px')}")
+# reverse lamp is red: dark red lens when off, bright red with a red glow when on
+js = rep(js, "$('hlR').setAttribute('fill',r?'#ff4a4a':'#555');", "$('hlR').setAttribute('fill',r?'#ff3b3b':'#5a1216');")
 js = rep(js, "$('bt').textContent=m==='ble'?'Disconnect':'Connect Bluetooth';",
          "$('bt').textContent=m==='ble'?'Disconnect':m==='lost'?'Stop':'Connect';")
 js = rep(js, "$('sceneNote').textContent=m==='demo'?'Simulated locomotive':'Live from '+(dev&&dev.name||'locomotive');",
