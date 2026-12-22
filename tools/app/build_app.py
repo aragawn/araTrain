@@ -111,6 +111,9 @@ js = cut(js, "/* ---------- static data ---------- */", "tally();\n")       # gu
 js = js[:js.index("/* ---------- code tabs and copy")]                         # guide-only code viewer
 pass
 # mode 'lost' = Bluetooth dropped, app is reconnecting
+# sleepers: keep the scroll within one 52px sleeper pitch and move the strip with a transform, so every gap stays the same width
+js = rep(js, "if(!reduce){tie-=st.cur*dt*6;$('scene').style.setProperty('--tie',tie.toFixed(1)+'px')}",
+         "if(!reduce){tie=((tie-st.cur*dt*6)%52+52)%52;$('scene').style.setProperty('--tie',tie.toFixed(2)+'px')}")
 js = rep(js, "$('bt').textContent=m==='ble'?'Disconnect':'Connect Bluetooth';",
          "$('bt').textContent=m==='ble'?'Disconnect':m==='lost'?'Stop':'Connect';")
 js = rep(js, "$('sceneNote').textContent=m==='demo'?'Simulated locomotive':'Live from '+(dev&&dev.name||'locomotive');",

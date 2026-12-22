@@ -141,3 +141,5 @@ label.ck2 small{color:var(--mute);font-size:13px}
 .scene{background:linear-gradient(var(--sky) 0 calc(78% - 8px),#2b2f36 0)}   /* the dark edge hides behind the rail */
 /* let the lamp glows spread past the drawing's edge instead of being cut off square */
 #loco{overflow:visible}
+/* sleepers drawn once on a strip one pitch wider than the screen, slid by a transform: even spacing while driving */
+.scene::before{left:-52px;right:0;background:repeating-linear-gradient(90deg,#6b4a2e 0 26px,transparent 26px 52px);background-position-x:0;transform:translateX(var(--tie,0px));will-change:transform}
