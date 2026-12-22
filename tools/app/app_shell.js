@@ -79,28 +79,37 @@ window.BUILD=build;                                       /* read by the driving
 let btns=store.get('buttons',null);if(!Array.isArray(btns))btns=DEF_BTNS.map(b=>({...b}));
 const fitted=o=>{const d=OUTS.find(x=>x.o===o);return !!d&&[].concat(d.need||[]).every(k=>build[k])};   /* need: one flag or a list */
 const outOn=o=>o[0]==='L'?!!st.lights[+o[1]]:!!st.relays[+o[1]];
-/* Follow direction: which LED driver lights going forward (af) and which in reverse (ar), both switched by af's button.
-   Set in Settings; firmware v1.7+ is told which (A1fr), older firmware always uses drivers 1 and 2. */
+/* Follow direction is bound to two buttons, chosen in Settings: a forward button and a reverse button.
+   Their LED drivers (af, ar) are what the board is told (A1fr, firmware v1.7+; older firmware always uses 1 and 2).
+   With it on, either button switches the pair, and the button for the selected direction shows lit, as does its
+   lamp in the picture; flipping Forward / Reverse swaps them. */
 {const a=store.get('autoleds',[0,1]);st.af=a[0];st.ar=a[1];}
-const rearO=()=>'L'+st.ar, isRear=o=>o===rearO()&&st.auto;
+const isPair=o=>st.auto&&(o==='L'+st.af||o==='L'+st.ar);
+const pairLit=o=>!!st.lights[st.af]&&(o==='L'+st.af?st.dir>0:st.dir<0);           /* which of the pair is lit now */
+const dirBtn=i=>btns.find(b=>b.o==='L'+i&&fitted(b.o));                            /* the button bound to a driver */
+/* throttle command; at a standstill the sign is sent too (T+0 / T-0) so firmware v1.8+ knows the direction for the lamps */
+function tCmd(){return 'T'+(st.thr===0?(st.dir<0?'-':'+'):'')+st.dir*st.thr}
 const fwAtLeast=v=>{const f=boardInfo&&parseFloat(boardInfo.fw);return !!f&&f>=v};
 function sendAuto(){send('A'+(st.auto?1:0)+(fwAtLeast(1.7)?''+st.af+st.ar:''))}
 setAuto=function(on){st.auto=on;$('auto').setAttribute('aria-pressed',on);sendAuto();syncOutputs()};
 /* flashing (firmware v1.6+): the board flashes an LED driver that is on while its flash flag is set */
 st.flash=[false,false,false,false];
 function setFlash(o,f){const i=+o[1];if(o[0]!=='L'||st.flash[i]===!!f)return;st.flash[i]=!!f;send('F'+i+(f?1:0))}
+/* the Follow direction pair: both drivers flash together, the forward driver's L command switches both */
+function pairFlash(f){setFlash('L'+st.af,f);setFlash('L'+st.ar,f)}
+function pairSet(on){setOut('L'+st.af,on)}
 function sendFlash(){for(let i=0;i<4;i++)send('F'+i+(st.flash[i]?1:0))}
 function setOut(o,on){
   const i=+o[1];
   if(o[0]==='L'){
-    if(o===rearO()&&st.auto&&on){setAuto(false)}          /* the reverse driver: taking it over turns Follow direction off */
     st.lights[i]=on;send('L'+i+(on?1:0));draw();
   }else{st.relays[i]=on;st.relayAt=Date.now();send('J'+(i+1)+(on?1:0))}
   syncOutputs();
 }
 function syncOutputs(){
-  document.querySelectorAll('#outBtns [data-o]').forEach(b=>{const o=b.dataset.o,auto=isRear(o),fl=o[0]==='L'&&outOn(o)&&st.flash[+o[1]];
-    b.setAttribute('aria-pressed',!auto&&outOn(o));b.classList.toggle('flashing',!!fl);
+  document.querySelectorAll('#outBtns [data-o]').forEach(b=>{const o=b.dataset.o,auto=isPair(o),lit=auto?pairLit(o):outOn(o),
+    fl=o[0]==='L'&&lit&&st.flash[+o[1]];
+    b.setAttribute('aria-pressed',lit);b.classList.toggle('flashing',!!fl);
     b.textContent=b.dataset.n+(auto?' · auto':'')+(fl?' · flashing':'')+(b.dataset.m==='h'?' (hold)':'')});
 }
 function renderDrive(){
@@ -110,24 +119,29 @@ function renderDrive(){
     const b=document.createElement('button');b.className='tog';b.dataset.o=c.o;b.dataset.m=c.m;b.dataset.n=c.n||'Button';
     if(list.length%2&&k===list.length-1)b.classList.add('wide');
     if(c.m==='h'){
-      const on=()=>{if(!outOn(c.o)||isRear(c.o)){setFlash(c.o,c.f);setOut(c.o,true)}},off=()=>{if(outOn(c.o))setOut(c.o,false)};
+      const on=()=>{if(isPair(c.o)){if(!st.lights[st.af]){pairFlash(c.f);pairSet(true)}}else if(!outOn(c.o)){setFlash(c.o,c.f);setOut(c.o,true)}},
+        off=()=>{if(isPair(c.o)){if(st.lights[st.af])pairSet(false)}else if(outOn(c.o))setOut(c.o,false)};
       b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}on()});
       ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,off));
       b.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();on()}});
       b.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')off()});
       b.addEventListener('contextmenu',e=>e.preventDefault());
     }else if(c.m==='c'&&c.o[0]==='L')b.addEventListener('click',()=>{   /* on, then flashing, then off */
-      const lit=outOn(c.o)&&!isRear(c.o);
+      if(isPair(c.o)){const on=st.lights[st.af];
+        if(!on){pairFlash(false);pairSet(true)}else if(!st.flash[st.af]){pairFlash(true);syncOutputs()}else pairSet(false);return}
+      const lit=outOn(c.o);
       if(!lit){setFlash(c.o,false);setOut(c.o,true)}else if(!st.flash[+c.o[1]]){setFlash(c.o,true);syncOutputs()}else setOut(c.o,false);
     });
-    else b.addEventListener('click',()=>{const turnOn=isRear(c.o)?true:!outOn(c.o);if(turnOn)setFlash(c.o,c.f);setOut(c.o,turnOn)});
+    else b.addEventListener('click',()=>{
+      if(isPair(c.o)){const turnOn=!st.lights[st.af];if(turnOn)pairFlash(c.f);pairSet(turnOn);return}
+      const turnOn=!outOn(c.o);if(turnOn)setFlash(c.o,c.f);setOut(c.o,turnOn)});
     box.appendChild(b);
   });
   if(!list.length){const p=document.createElement('p');p.className='hint';p.textContent='No output buttons. Add some in Settings.';box.appendChild(p)}
   $('soundSec').hidden=!build.sound;$('volRow').hidden=!build.sound;
   $('volNote').textContent=build.amp?'':' (line level)';
-  /* Follow direction needs both of its LED drivers fitted; without them it goes off and is hidden */
-  const autoOk=fitted('L'+st.af)&&fitted('L'+st.ar);
+  /* Follow direction needs its forward and reverse buttons (on fitted LED drivers); without them it goes off and is hidden */
+  const autoOk=st.af!==st.ar&&!!dirBtn(st.af)&&!!dirBtn(st.ar);
   if(!autoOk&&st.auto)setAuto(false);
   $('auto').hidden=!autoOk;$('dimBtn').classList.toggle('wide',!autoOk);
   syncOutputs();
@@ -170,7 +184,7 @@ function renderRows(){
   });
   $('addBtn').disabled=btns.length>=8;
 }
-function saveBtns(rows){store.set('buttons',btns);renderDrive();if(rows)renderRows()}
+function saveBtns(rows){store.set('buttons',btns);renderDrive();if(rows)renderRows();if(typeof renderAutoSel==='function')renderAutoSel()}
 $('addBtn').addEventListener('click',()=>{const o=(OUTS.find(d=>fitted(d.o))||OUTS[0]).o;btns.push({n:'Button '+(btns.length+1),o,m:'t'});saveBtns(true)});
 let defTimer=null;
 $('defBtn').addEventListener('click',()=>{const b=$('defBtn');
@@ -334,18 +348,22 @@ $('btSave').addEventListener('click',()=>{
 });
 renderBt();
 
-/* ---------- Settings > Follow direction ---------- */
+/* ---------- Settings > Follow direction: a forward button and a reverse button ---------- */
 function renderAutoSel(){
+  const cand=btns.map((b,i)=>[b,i]).filter(([b])=>b.o[0]==='L'&&fitted(b.o));
   [['autoF','af'],['autoR','ar']].forEach(([id,k])=>{
-    const sel=$(id);sel.replaceChildren();
-    for(let i=0;i<4;i++){const op=document.createElement('option');op.value=i;op.textContent='LED driver '+(i+1)+(fitted('L'+i)?'':' · not fitted');op.selected=st[k]===i;sel.appendChild(op)}
+    const sel=$(id);sel.replaceChildren();const cur=dirBtn(st[k]);
+    if(!cur){const op=document.createElement('option');op.value='';op.textContent='Choose a button';op.selected=true;op.disabled=true;sel.appendChild(op)}
+    cand.forEach(([b,i])=>{const op=document.createElement('option');op.value=i;
+      op.textContent=(b.n||'Button')+' (LED driver '+(+b.o[1]+1)+')';op.selected=b===cur;sel.appendChild(op)});
   });
-  $('autoHint').textContent=st.af===st.ar?'Pick two different LED drivers.':'';
+  $('autoHint').textContent=!cand.length?'Add buttons on LED drivers first (Drive screen buttons, above).':
+    !dirBtn(st.af)||!dirBtn(st.ar)?'Choose a forward and a reverse button.':st.af===st.ar?'Pick buttons on two different LED drivers.':'';
 }
 ['autoF','autoR'].forEach(id=>$(id).addEventListener('change',()=>{
-  const f=+$('autoF').value,r=+$('autoR').value;
-  if(f===r){$('autoHint').textContent='Pick two different LED drivers.';return}
-  if(st.auto&&st.lights[st.ar]===false){}                 /* nothing to tidy: the board works the lights out */
+  const drv=sid=>{const v=$(sid).value;return v===''?null:+btns[+v].o[1]};
+  let f=drv('autoF'),r=drv('autoR');if(f===null)f=st.af;if(r===null)r=st.ar;
+  if(f===r){$('autoHint').textContent='Pick buttons on two different LED drivers.';return}
   st.af=f;st.ar=r;store.set('autoleds',[f,r]);renderAutoSel();renderDrive();
   if(st.auto)sendAuto();
 }));

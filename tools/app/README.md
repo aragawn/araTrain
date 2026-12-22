@@ -23,14 +23,13 @@ Apple's browsers don't support Web Bluetooth.
     SyRen 2, the relay, temperature probes 1 and 2, the Hall effect speed sensor, the INA228 voltage and current
     monitor, and the sound board connector. With the sound board connector ticked, a sound board list appears: the
     DAC output is always fitted, with LED driver 4 and the amplifier as options. What isn't fitted is hidden
-    elsewhere: its output buttons, Follow direction (no LED driver 2), speed and distance (no speed sensor), the Battery gauge and battery alerts (no INA228), and the sound
+    elsewhere: its output buttons, Follow direction (no forward and reverse buttons), speed and distance (no speed sensor), the Battery gauge and battery alerts (no INA228), and the sound
     controls (no sound board). Without the amplifier, Volume sets the DAC's line level.
   - **Drive screen buttons**: up to 8 buttons, each with your own name, linked to one board output
     (LED driver 1 to 4, or the relay), as a toggle (tap on, tap off), hold (on only while pressed) or, for an LED
     driver, on / flash / off (each tap steps on, flashing, off). A toggle or hold button on an LED driver can also
     "Flash when on". Flashing is done by the main board (firmware v1.6 or later) at once a second, so it keeps going
-    if the phone drops out. A button on the reverse driver shows "auto" while Follow direction is on; tapping it
-    takes manual control.
+    if the phone drops out. The Follow direction buttons show "auto" while it's on.
   - **Temperature probes (optional)**: tick probe 1 and/or 2 on the Board build page if fitted (DS18B20 on TEMP 1 / TEMP 2).
     Each ticked probe is then set up in Settings: a label (Motor, Battery by default), an alert level, a choice to also
     cap the speed at 50% while it's hot, and a choice to also show it on the Drive screen (probe 1 on the left under the
@@ -41,9 +40,11 @@ Apple's browsers don't support Web Bluetooth.
     while stopped, and the app reconnects. With a PIN the phone asks for it when pairing. After changing the PIN,
     remove the locomotive in the phone's own Bluetooth settings so it asks again. Forgotten PIN: send `reset ble` in
     the Arduino Serial Monitor (115200 baud) with the main board on USB.
-  - **Follow direction**: which pair of LED drivers swaps with the direction of travel (LED drivers 1 and 2 to
-    start with): one lit going forward, the other in reverse, both switched by the forward driver's button. The
-    main board stores the pair (firmware v1.7 or later; older firmware always uses drivers 1 and 2).
+  - **Follow direction**: choose a forward button and a reverse button (on two different LED drivers), such as
+    Headlights and Tail lights. With Follow direction on, either button switches both, and only the one for the
+    selected direction is lit: on the locomotive, on its button and in the Drive screen picture. Flip Forward /
+    Reverse and they swap. The main board stores the pair of drivers (firmware v1.7 or later; older firmware always
+    uses drivers 1 and 2), and from v1.8 it also swaps them when you change direction at a standstill.
   - **Units**: speed and distance in mph or km/h (also switchable on the Gauges screen), and temperature in °F or °C,
     each set on its own.
   - Volume, speed limit, lamp brightness, momentum, the command log, and app options.

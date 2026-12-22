@@ -1,5 +1,5 @@
 /*
-  araTrain Main Controller - firmware v1.7 (7.25" gauge ride-on, SyRen 25)
+  araTrain Main Controller - firmware v1.8 (7.25" gauge ride-on, SyRen 25)
   -------------------------------------------------------------------------
   Arduino Nano ESP32. Handles everything that moves or must be safe:
     - Bluetooth Low Energy link to the phone app
@@ -60,6 +60,7 @@
 
   BLE protocol (text written to the COMMAND characteristic):
     T<n>    throttle, -100..100 (sign = direction)        T45, T-30
+            T+0 / T-0: stopped, with forward / reverse selected (v1.8)
     X       STOP: controlled stop over STOP_SECONDS
     B<b>    brake on (1) / off (0)
     M<n>    momentum 0..10
@@ -90,7 +91,7 @@
             otherwise they apply at the next power-up.
     K       keep-alive (app sends every 500 ms)
   CONFIG characteristic (v1.5), read / write, up to 512 bytes:
-    read:   {"fw":"1.7","n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
+    read:   {"fw":"1.8","n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
     write:  the app's settings JSON (up to 440 bytes). Stored as-is; the board doesn't read it.
   STATUS notifies 17 bytes, little-endian (fits one BLE packet):
     [0] format 1   [1] speed % (int8)   [2] target (int8)   [3] warning bits
@@ -330,7 +331,7 @@ void settingsSave() {
 // What the app reads from the CONFIG characteristic
 void configPublish() {
   if (!configChar) return;
-  String j = "{\"fw\":\"1.7\",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
+  String j = "{\"fw\":\"1.8\",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
              ",\"c\":" + (appCfg.length() ? appCfg : String("0")) + "}";
   configChar->setValue((uint8_t*)j.c_str(), j.length());
 }
@@ -676,6 +677,8 @@ void handleCommand(const char* c) {
   switch (c[0]) {
     case 'T': targetSpeed = constrain(n, -100, 100);
               if (n != 0) lastDir = n > 0 ? 1 : -1;
+              else if (c[1] == '-') lastDir = -1;      // v1.8: T-0 / T+0 = stopped, direction set (Follow direction lamps swap)
+              else if (c[1] == '+') lastDir = 1;
               stopping = false;
               break;
     case 'X': targetSpeed = 0; stopping = true; break;
@@ -797,7 +800,7 @@ void setup() {
     unsigned long t0 = millis();
     while (!Serial && millis() - t0 < 8000) delay(10);
     delay(300);
-    Serial.printf("\naraTrain firmware v1.7 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
+    Serial.printf("\naraTrain firmware v1.8 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
   }
   cmdQueue = xQueueCreate(16, 24);       // first: applyLights() below already queues a message for the sound board
   sndQueue = xQueueCreate(32, sizeof(SndMsg));

@@ -56,7 +56,7 @@ half-second keep-alive goes missing. Test every failsafe with the wheels off the
 
 | Folder | Contents |
 |---|---|
-| `firmware/araTrain_Main` | Main board sketch (v1.7, needs the OneWire and DallasTemperature libraries). Keeps its settings in flash; name and PIN set from the app |
+| `firmware/araTrain_Main` | Main board sketch (v1.8, needs the OneWire and DallasTemperature libraries). Keeps its settings in flash; name and PIN set from the app |
 | `firmware/araTrain_Sound` | Sound board sketch (v0.7) |
 | `hardware/araTrain_Controller` | Main board KiCad project (v2.3), BOM and README |
 | `hardware/araTrain_Sound` | Sound board KiCad project (v1.4), BOM and README |
