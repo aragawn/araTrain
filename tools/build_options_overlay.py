@@ -99,7 +99,9 @@ def overlay(base_png, pcb, groups, num0):
             d.rounded_rectangle(r, radius=6, fill=col + ((70,) if gi else (90,)), outline=col + (255,), width=3)
         if gi:                          # number badge on the group's biggest part
             x1, y1, x2, y2 = max(boxes, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
-            badges.append((num0 + gi - 1, col, (X((x1 + x2) / 2), Y((y1 + y2) / 2))))
+            cx = min(max(X((x1 + x2) / 2), X(50) + 26), X(150) - 26)   # keep the badge on the board, clear of its edge
+            cy = min(max(Y((y1 + y2) / 2), Y(40) + 26), Y(140) - 26)
+            badges.append((num0 + gi - 1, col, (cx, cy)))
     out = Image.alpha_composite(base, lay); d = ImageDraw.Draw(out)
     F = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 22)
     for n, col, (cx, cy) in badges:

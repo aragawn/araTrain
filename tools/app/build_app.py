@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.7.0"
+APP_VERSION = "1.8.0"
 SRC = "template.html"
 OUT = "app"
 
@@ -121,6 +121,9 @@ js = rep(js, "  demoEngine();\n}", "  demoEngine();afterMode(m);\n}")
 js = rep(js, "function syncRear(){const b=$('rearBtn');b.textContent=st.auto?'Rear · auto':'Rear';b.setAttribute('aria-pressed',!st.auto&&st.lights[1])}", "function syncRear(){syncOutputs()}")
 js = rep(js, "function syncRelays(){document.querySelectorAll('.tog[data-r]').forEach(b=>b.setAttribute('aria-pressed',st.relays[+b.dataset.r]))}", "function syncRelays(){syncOutputs()}")
 js = rep(js, "if(st.w&4)w.push(['info','No sound module'])", "if((st.w&4)&&build.sound)w.push(['info','No sound module']);tempAlerts(w)")
+# the scene's head and tail lamps follow the Follow direction pair chosen in Settings
+js = rep(js, "let f=st.lights[0],r=st.lights[1];\n  if(st.auto){f=st.lights[0]&&dirNow>0;r=st.lights[0]&&dirNow<0}",
+         "const af=st.af??0,ar=st.ar??1;let f=st.lights[af],r=st.lights[ar];\n  if(st.auto){f=st.lights[af]&&dirNow>0;r=st.lights[af]&&dirNow<0}")
 # optional parts (Settings > Board build): battery alerts need the INA228, the speed readout needs the Hall sensor
 js = rep(js, "if(st.w&32)w.push(", "if((st.w&32)&&BUILD.ina)w.push(")
 js = rep(js, "if(st.w&16)w.push(", "if((st.w&16)&&BUILD.ina)w.push(")
@@ -154,7 +157,7 @@ async function attach(){
   retry=0;setMode('ble');setStatus('Connected to '+dev.name+'.');
   send('Z'+Math.floor(Date.now()/1000));
   """ + resend + """.forEach(c=>send(c));
-  send('I'+(build.syren2?1:0));sendFlash();
+  send('I'+(build.syren2?1:0));sendFlash();sendAuto();
 }
 /* after a dropout the throttle is put back to zero, so a reconnect can never set the train off again */
 function onDisconnect(){
@@ -253,6 +256,13 @@ page = f"""<!DOCTYPE html>
         <h3>Units</h3>
         <div class="unit"><span>Speed and distance</span><div class="seg" role="group" aria-label="Speed units"><button data-u="mi">mph</button><button data-u="km">km/h</button></div></div>
         <div class="unit"><span>Temperature</span><div class="seg" role="group" aria-label="Temperature units"><button data-t="f">°F</button><button data-t="c">°C</button></div></div>
+      </div>
+      <div class="box">
+        <h3>Follow direction</h3>
+        <p class="hint" style="margin-top:0">With Follow direction on (on the Drive screen), one button switches a pair of LED drivers that swap with the direction of travel, such as head and tail lamps.</p>
+        <label class="sl">Lit going forward<select id="autoF"></select></label>
+        <label class="sl">Lit in reverse<select id="autoR"></select></label>
+        <p class="hint"><span id="autoHint"></span> The forward driver's button switches both. Choosing the pair needs main board firmware v1.7 or later; older firmware always uses LED drivers 1 and 2.</p>
       </div>
       <div class="box" id="tempSet">
         <h3>Temperature probes</h3>
