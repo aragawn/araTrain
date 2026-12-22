@@ -43,6 +43,11 @@
   16 aux 2 lamp output), voices playing
 */
 
+// Tools > Pin Numbering must be "By GPIO number (legacy)": with "By Arduino pin" the I2C pins can land on the USB lines.
+#if defined(BOARD_HAS_PIN_REMAP) && !defined(BOARD_USES_HW_GPIO_NUMBERS)
+#error "Set Tools > Pin Numbering > By GPIO number (legacy), then compile again."
+#endif
+
 #include <Wire.h>
 #include <SPI.h>
 #include <SD.h>
