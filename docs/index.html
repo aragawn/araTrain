@@ -262,9 +262,9 @@ label.ck2 small{color:var(--mute);font-size:13px}
     <div class="ro"><span id="ro">0</span><small id="roUnit">mph · motor 0%</small></div>
     <div class="bat"><b id="vb">25.4</b> V <b id="socTop"></b></div>
     <svg id="loco" viewBox="0 -12 300 162" role="img" aria-label="Locomotive">
-      <defs><radialGradient id="glow"><stop offset="0" stop-color="#ffd65a" stop-opacity=".9"/><stop offset="1" stop-color="#ffd65a" stop-opacity="0"/></radialGradient></defs>
+      <defs><radialGradient id="glow"><stop offset="0" stop-color="#ffd65a" stop-opacity=".9"/><stop offset="1" stop-color="#ffd65a" stop-opacity="0"/></radialGradient><radialGradient id="glowR"><stop offset="0" stop-color="#ff3b3b" stop-opacity=".9"/><stop offset="1" stop-color="#ff3b3b" stop-opacity="0"/></radialGradient></defs>
       <ellipse id="beamF" cx="292" cy="60" rx="46" ry="20" fill="url(#glow)" opacity="0"/>
-      <ellipse id="beamR" cx="8" cy="16" rx="36" ry="16" fill="url(#glow)" opacity="0"/>
+      <ellipse id="beamR" cx="8" cy="16" rx="36" ry="16" fill="url(#glowR)" opacity="0"/>
       <!-- wheels, mostly behind the frame -->
       <g id="wheels" fill="#8f959c"><circle cx="96" cy="131" r="17"/><circle cx="206" cy="131" r="17"/></g>
       <!-- frame, couplers, fuel tank, axle boxes -->
@@ -292,7 +292,7 @@ label.ck2 small{color:var(--mute);font-size:13px}
       <rect x="227" y="11" width="13" height="4" rx="1.5" fill="#b81f26"/>
       <circle cx="263" cy="60" r="6" fill="#a41c22"/><circle id="hlF" cx="263" cy="60" r="3.6" fill="#555"/>
       <path d="M140 56h106M140 56v40M192 56v40M246 56v40" stroke="#1b1e24" stroke-width="2" fill="none" stroke-linejoin="round"/>
-      <circle cx="30" cy="16" r="5" fill="#a41c22"/><circle id="hlR" cx="30" cy="16" r="3" fill="#555"/>
+      <circle cx="30" cy="16" r="5" fill="#a41c22"/><circle id="hlR" cx="30" cy="16" r="3" fill="#5a1216"/>
     </svg>
     <div id="alerts" class="alerts" role="status" aria-live="polite"></div>
   </div>
@@ -611,7 +611,7 @@ function draw(){
   if(st.auto){f=st.lights[af]&&dirNow>0;r=st.lights[af]&&dirNow<0}
   const lv=(st.dim?st.dimPct:st.bright)/100;
   $('hlF').setAttribute('fill',f?'#ffd65a':'#555');$('beamF').setAttribute('opacity',f?lv:0);
-  $('hlR').setAttribute('fill',r?'#ff4a4a':'#555');$('beamR').setAttribute('opacity',r?.5*lv:0);
+  $('hlR').setAttribute('fill',r?'#ff3b3b':'#5a1216');$('beamR').setAttribute('opacity',r?.5*lv:0);
   $('cab').setAttribute('fill',st.lights[2]?'rgb(255,226,150)':'#2a3340');$('aux').setAttribute('fill',st.lights[3]?'#f2f2ee':'#555');
 }
 function frame(now){
