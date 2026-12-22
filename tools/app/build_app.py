@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.6.1"
+APP_VERSION = "1.7.0"
 SRC = "template.html"
 OUT = "app"
 
@@ -154,7 +154,7 @@ async function attach(){
   retry=0;setMode('ble');setStatus('Connected to '+dev.name+'.');
   send('Z'+Math.floor(Date.now()/1000));
   """ + resend + """.forEach(c=>send(c));
-  send('I'+(build.syren2?1:0));
+  send('I'+(build.syren2?1:0));sendFlash();
 }
 /* after a dropout the throttle is put back to zero, so a reconnect can never set the train off again */
 function onDisconnect(){
@@ -274,7 +274,7 @@ page = f"""<!DOCTYPE html>
       </div>
       <div class="box">
         <h3>Drive screen buttons</h3>
-        <p class="hint" style="margin-top:0">Each button switches one output on the board. Toggle buttons stay on until tapped again; hold buttons are on only while you press them.</p>
+        <p class="hint" style="margin-top:0">Each button switches one output on the board. Toggle buttons stay on until tapped again; hold buttons are on only while you press them. For an LED driver, "Flash when on" makes it flash instead of staying lit, and an "On / flash / off" button steps through those three with each tap. Flashing needs main board firmware v1.6 or later.</p>
         <div id="btnRows"></div>
         <div class="row2"><button id="addBtn">Add a button</button><button id="defBtn">Reset buttons</button></div>
       </div>

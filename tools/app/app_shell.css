@@ -45,7 +45,7 @@ main{flex:1;overflow-y:auto;overscroll-behavior:contain}
 label.ck{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;min-height:44px;padding:6px 0;border-top:1px solid var(--line)}
 label.ck input{width:20px;height:20px;accent-color:var(--blue);transform:translateY(3px)}
 label.ck small{flex-basis:100%;padding-left:30px;color:var(--mute);font-size:13px}
-.brow{display:grid;grid-template-columns:minmax(0,1fr) 104px 44px;gap:6px;margin-bottom:10px;padding:8px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.brow{display:grid;grid-template-columns:minmax(0,1fr) 150px 44px;gap:6px;margin-bottom:10px;padding:8px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
 .brow select[aria-label='Board output']{grid-column:1/-1;grid-row:2}
 .brow input,.brow select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 8px;font-size:15px}
 .brow .del{padding:0}
@@ -126,3 +126,8 @@ label.ck2 small{color:var(--mute);font-size:13px}
 #btBox input:disabled,#btSave:disabled{opacity:.5}
 #btPinRow[hidden]{display:none}
 #btSave{width:100%;margin-top:6px}
+.brow .bflash{grid-column:1/-1;grid-row:3;min-height:36px;display:flex;align-items:center;gap:8px}
+.brow .bflash[hidden]{display:none}
+#outBtns .tog.flashing{animation:btnflash 1s steps(1) infinite}
+@keyframes btnflash{50%{filter:brightness(.6)}}
+.brow select[aria-label='Button type']{min-width:0}

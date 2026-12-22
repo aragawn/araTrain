@@ -1,7 +1,15 @@
 # araTrain
 
 An open-source Bluetooth controller for a **7.25" gauge battery-electric ride-on locomotive**,
-driven from an Android phone.
+driven from an Android phone. It handles the motor through one or two SyRen 25 controllers, up to four LED
+drivers, a relay for an accessory, battery and temperature monitoring, speed and distance from a wheel sensor,
+and layered engine, horn and bell sounds.
+
+We've tried to keep it modular. The main board's minimum build is just the Nano ESP32, a SyRen 25 and one LED
+driver, and every other circuit is an option you can fit or leave off, including the separate sound board. The
+phone app follows the same idea: tell it what you've fitted on its Board build page, and it shows only those
+controls, readings and alerts, with Drive screen buttons you name for your own loco. The build-options picture
+below shows what each option adds to the boards.
 
 ![The two boards](hardware/boards_side_by_side.png)
 
@@ -21,7 +29,20 @@ driven from an Android phone.
   500 mA, so fit a 1 A fuse there.
 - **Phone app:** an installable Android web app over Bluetooth, with a configurable Drive screen.
 
-![Build options: the minimum build in grey, each optional circuit numbered and coloured](hardware/boards_build_options.png)
+![Build options: each optional circuit numbered and coloured; unshaded parts are the minimum build](hardware/boards_build_options.png)
+
+## The phone app
+
+**Open the app: [aragawn.github.io/araTrain](https://aragawn.github.io/araTrain/)**, in Chrome on an Android phone,
+then tap **Install** (or Add to Home screen). It works offline once installed, and its Demo mode runs without a
+locomotive, so you can try it first.
+
+<img src="docs/app_drive_screen.png" alt="The app's Drive screen: battery, speed and temperatures across the top, the locomotive, STOP, brake, direction, your named output buttons, sound buttons and the throttle" width="300">
+
+The Drive screen has STOP, the brake, direction and the throttle, the battery, speed and temperature readouts
+across the top, and your own buttons for the LED drivers and the relay, named for whatever they do on your loco.
+Gauges shows the battery, trip and temperatures in detail, and Settings holds the board build, button set-up,
+units, Bluetooth name and PIN. Full details are in [docs/README.md](docs/README.md).
 
 The two 100 × 100 mm boards slot together edge to edge into one 200 × 100 mm assembly.
 
@@ -35,7 +56,7 @@ half-second keep-alive goes missing. Test every failsafe with the wheels off the
 
 | Folder | Contents |
 |---|---|
-| `firmware/araTrain_Main` | Main board sketch (v1.5, needs the OneWire and DallasTemperature libraries). Keeps its settings in flash; name and PIN set from the app |
+| `firmware/araTrain_Main` | Main board sketch (v1.6, needs the OneWire and DallasTemperature libraries). Keeps its settings in flash; name and PIN set from the app |
 | `firmware/araTrain_Sound` | Sound board sketch (v0.7) |
 | `hardware/araTrain_Controller` | Main board KiCad project (v2.3), BOM and README |
 | `hardware/araTrain_Sound` | Sound board KiCad project (v1.4), BOM and README |
@@ -44,7 +65,7 @@ half-second keep-alive goes missing. Test every failsafe with the wheels off the
 
 ## Get started
 
-1. Read the build guide: `docs/guide.html` (or online at `https://<user>.github.io/araTrain/guide.html`).
+1. Read the build guide: `docs/guide.html` (or online at [aragawn.github.io/araTrain/guide.html](https://aragawn.github.io/araTrain/guide.html)).
 2. Build and bench-test the main board, then the power side, then the sound board.
 3. Install the phone app: see `docs/README.md`.
 
