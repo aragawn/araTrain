@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.9.0"
+APP_VERSION = "1.9.1"
 SRC = "template.html"
 OUT = "app"
 
@@ -97,6 +97,9 @@ assert len(boxes) == 3, len(boxes)
 speed_box, battery_box, settings_box = boxes
 assert settings_box.count('<label class="sl">Volume') == 1
 settings_box = settings_box.replace('<label class="sl">Volume', '<label class="sl" id="volRow">Volume<span id="volNote"></span>')
+# the guide's long hint under the momentum slider is left out of the app
+_h0 = settings_box.index('<p class="hint">Drag the throttle handle'); _h1 = settings_box.index('</p>', _h0) + 4
+settings_box = settings_box[:_h0].rstrip() + settings_box[_h1:]
 
 # ---------- script ----------
 js, _, _ = between(t, "<script>\n{\n", "\n}\n</script>")
@@ -305,6 +308,7 @@ page = f"""<!DOCTYPE html>
         <button id="installBtn" hidden>Install araTrain on this phone</button>
         <p class="hint" id="installMsg"></p>
         <p class="hint">araTrain app v{APP_VERSION} · works offline once installed · open source (MIT)</p>
+        <p class="hint" id="fwMsg">Main board firmware: connect to the locomotive to read it.</p>
       </div>
   </div>
 </section>

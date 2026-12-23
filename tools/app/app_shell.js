@@ -318,7 +318,18 @@ async function syncCfg(){
 $('gUnits').addEventListener('click',()=>touchCfg());
 
 /* ---------- Settings > Bluetooth: the locomotive's name and PIN ---------- */
+/* Settings > App: the main board's firmware version, read on connect and remembered for when the app is offline */
+function renderFw(){
+  let last=null;try{last=localStorage.getItem('araFw')}catch(_){}
+  if(st.mode==='ble'&&boardInfo&&boardInfo.fw){
+    try{localStorage.setItem('araFw',boardInfo.fw)}catch(_){}
+    $('fwMsg').textContent='Main board firmware v'+boardInfo.fw+' (connected).';
+  }else if(st.mode==='ble'&&cfgCh===null&&!boardInfo){
+    $('fwMsg').textContent='Main board firmware: older than v1.5 (it doesn\'t report its version).';
+  }else $('fwMsg').textContent=last?'Main board firmware v'+last+' (last connection).':'Main board firmware: connect to the locomotive to read it.';
+}
 function renderBt(){
+  renderFw();
   const live=st.mode==='ble'&&!!boardInfo;
   ['btName','btUsePin','btPin','btSave'].forEach(id=>$(id).disabled=!live);
   if(!live){

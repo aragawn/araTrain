@@ -442,7 +442,6 @@ label.ck2 small{color:var(--mute);font-size:13px}
         <label class="sl">LED brightness <span id="pv">100</span>%<input id="pbr" type="range" min="5" max="100" step="5" value="100"></label>
         <label class="sl">Dimmed brightness <span id="uv">25</span>%<input id="udim" type="range" min="5" max="100" step="5" value="25"></label>
         <label class="sl">Momentum <span id="mv">3</span>/10 (0 is quick, 10 is a heavy train)<input id="mom" type="range" min="0" max="10" value="3"></label>
-        <p class="hint">Drag the throttle handle up or down. Tapping the track doesn't make it jump, so a stray touch can't send the train off at speed. The brake stays on until you tap it again, and the throttle has no effect while it's on. LED drivers 1 to 4 can light anything you like: name each one on its button. With "Follow direction" on, a pair of LED drivers swaps with the direction of travel, which suits head and tail lamps: the forward driver's button switches both, the forward one lit going forward and the other in reverse. Settings chooses the pair (LED drivers 1 and 2 to start with). Switching the reverse driver on by hand turns Follow direction off. Leave any of them unwired if you don't need them. Relay switches the carrier board's relay (up to 2 A at 30 V DC), for a horn, a fan, a smoke unit or anything else. It stays as it is if the phone disconnects, and is off at power-up.</p>
         <h3 style="margin-top:14px">Sent to the train</h3>
         <pre id="log" aria-live="off"></pre>
       </div>
@@ -452,7 +451,8 @@ label.ck2 small{color:var(--mute);font-size:13px}
         <p class="hint" id="wakeMsg">Stops the phone going to sleep mid-run. Closing or leaving the app still stops the train: the controller needs the app's keep-alive every half second.</p>
         <button id="installBtn" hidden>Install araTrain on this phone</button>
         <p class="hint" id="installMsg"></p>
-        <p class="hint">araTrain app v1.9.0 · works offline once installed · open source (MIT)</p>
+        <p class="hint">araTrain app v1.9.1 · works offline once installed · open source (MIT)</p>
+        <p class="hint" id="fwMsg">Main board firmware: connect to the locomotive to read it.</p>
       </div>
   </div>
 </section>
@@ -1042,7 +1042,18 @@ async function syncCfg(){
 $('gUnits').addEventListener('click',()=>touchCfg());
 
 /* ---------- Settings > Bluetooth: the locomotive's name and PIN ---------- */
+/* Settings > App: the main board's firmware version, read on connect and remembered for when the app is offline */
+function renderFw(){
+  let last=null;try{last=localStorage.getItem('araFw')}catch(_){}
+  if(st.mode==='ble'&&boardInfo&&boardInfo.fw){
+    try{localStorage.setItem('araFw',boardInfo.fw)}catch(_){}
+    $('fwMsg').textContent='Main board firmware v'+boardInfo.fw+' (connected).';
+  }else if(st.mode==='ble'&&cfgCh===null&&!boardInfo){
+    $('fwMsg').textContent='Main board firmware: older than v1.5 (it doesn\'t report its version).';
+  }else $('fwMsg').textContent=last?'Main board firmware v'+last+' (last connection).':'Main board firmware: connect to the locomotive to read it.';
+}
 function renderBt(){
+  renderFw();
   const live=st.mode==='ble'&&!!boardInfo;
   ['btName','btUsePin','btPin','btSave'].forEach(id=>$(id).disabled=!live);
   if(!live){
