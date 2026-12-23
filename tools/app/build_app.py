@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.10.1"
+APP_VERSION = "1.12.0"
 SRC = "template.html"
 OUT = "app"
 
@@ -100,14 +100,19 @@ settings_box = settings_box.replace('<label class="sl">Volume', '<label class="s
 # v1.10: brightness and dimmed brightness for each LED driver (filled in by renderLampLv), in place of one pair for all
 for _a, _b in (('<label class="sl">LED brightness <span id="pv">100</span>%<input id="pbr" type="range" min="5" max="100" step="5" value="100"></label>',
                 ''),
-               ('<h3 style="margin-top:14px">Sent to the train</h3>',
-                '<h3 style="margin-top:14px">Lamp brightness</h3><p class="hint" style="margin-top:0">Each LED driver has its own level, and its own level when the lamps are dimmed.</p>'
-                '<div id="lampLv"></div><p class="hint" id="lampLvNote" hidden></p><h3 style="margin-top:14px">Sent to the train</h3>'),
                ('<label class="sl">Dimmed brightness <span id="uv">25</span>%<input id="udim" type="range" min="5" max="100" step="5" value="25"></label>', '')):
     assert settings_box.count(_a) == 1, _a[:60]; settings_box = settings_box.replace(_a, _b)
 # the guide's long hint under the momentum slider is left out of the app
 _h0 = settings_box.index('<p class="hint">Drag the throttle handle'); _h1 = settings_box.index('</p>', _h0) + 4
 settings_box = settings_box[:_h0].rstrip() + settings_box[_h1:]
+
+# v1.11: Settings is a menu of pages, like Board build. Pull the guide's controls out of its one settings box.
+def _grab(src, start, end):
+    a = src.index(start); b = src.index(end, a) + len(end); return src[a:b]
+vol_html = _grab(settings_box, '<label class="sl" id="volRow">', '</label>')
+ymax_html = _grab(settings_box, '<label class="sl">Speed limit', '</label>')
+mom_html = _grab(settings_box, '<label class="sl">Momentum', '</label>')
+assert settings_box.count('<pre id="log" aria-live="off"></pre>') == 1
 
 # ---------- script ----------
 js, _, _ = between(t, "<script>\n{\n", "\n}\n</script>")
@@ -143,6 +148,10 @@ js = rep(js, "let f=st.lights[0],r=st.lights[1];\n  if(st.auto){f=st.lights[0]&&
 js = rep(js, "function setDir(d){st.dir=d;$('fwd').setAttribute('aria-pressed',d>0);$('rev').setAttribute('aria-pressed',d<0);sendThrottle();draw()}",
          "function setDir(d){st.dir=d;$('fwd').setAttribute('aria-pressed',d>0);$('rev').setAttribute('aria-pressed',d<0);sendThrottle();draw();syncOutputs()}")
 js = rep(js, "send('T'+st.dir*st.thr)},100)", "send(tCmd())},100)")
+# v1.11: the demo battery follows the battery set in Settings (12 or 24 V, amp-hours)
+js = rep(js, "st.vb=25.4-st.ah*.02-st.amps*.05;", "st.vb=(25.4-st.ah*.02-st.amps*.05)*(window.BATT_V||24)/24;")
+js = rep(js, "(st.vb<23?1:0)", "(st.vb<23*(window.BATT_V||24)/24?1:0)")
+js = rep(js, "st.vb=25.4;st.ah=12.5;st.cap=70;", "st.vb=25.4*(window.BATT_V||24)/24;st.ah=12.5;st.cap=window.BATT_AH||70;")
 js = rep(js, "$('pbr').addEventListener('input',e=>{st.bright=+e.target.value;$('pv').textContent=st.bright;draw()});\n", "")
 js = rep(js, "$('pbr').addEventListener('change',()=>send('P'+st.bright));\n", "")
 js = rep(js, "$('udim').addEventListener('input',e=>{st.dimPct=+e.target.value;$('uv').textContent=st.dimPct;draw()});\n", "")
@@ -185,7 +194,7 @@ async function attach(){
   retry=0;setMode('ble');setStatus('Connected to '+dev.name+'.');
   send('Z'+Math.floor(Date.now()/1000));
   """ + resend + """.forEach(c=>send(c));
-  send('I'+(build.syren2?1:0));sendFlash();sendAuto();sendLamps();
+  send('I'+(build.syren2?1:0));sendFlash();sendAuto();sendLamps();sendBatt();
 }
 /* after a dropout the throttle is put back to zero, so a reconnect can never set the train off again */
 function onDisconnect(){
@@ -268,24 +277,63 @@ page = f"""<!DOCTYPE html>
 </section>
 <section class="pane" id="p-settings" aria-label="Settings">
   <div class="wrap side">
-      <div class="box">
-        <h3>Board build</h3>
-        <p class="hint" style="margin-top:0" id="buildSum"></p>
-        <button class="go" id="buildGo">Board build<span aria-hidden="true">›</span></button>
-      </div>
-      <div class="box" id="btBox">
-        <h3>Bluetooth</h3>
-        <p class="hint" style="margin-top:0" id="btMsg">Connect to the locomotive to change its Bluetooth name and PIN.</p>
-        <label class="sl">Name<input type="text" id="btName" maxlength="20" autocomplete="off" spellcheck="false"></label>
-        <label class="ck2"><input type="checkbox" id="btUsePin"> Ask for a PIN when a phone pairs</label>
-        <label class="sl" id="btPinRow">PIN, 6 digits<input type="text" id="btPin" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="unchanged"></label>
-        <button class="tog wide" id="btSave">Save to the locomotive</button>
-        <p class="hint">The locomotive restarts to use a new name or PIN (only while it's stopped) and the app reconnects. After changing the PIN, remove the locomotive in the phone's own Bluetooth settings (Forget or Unpair) so the phone asks for the new one. Forgotten the PIN? Plug the main board into a computer by USB, open the Arduino Serial Monitor at 115200 baud and send <b>reset ble</b>.</p>
+      <div class="box menu">
+        <h3>Settings</h3>
+        <button class="go" id="buildGo" data-to="p-build"><span class="gt">Board build<small id="buildSum"></small></span><span aria-hidden="true">›</span></button>
+        <button class="go" data-to="p-drv"><span class="gt">Driving<small>Speed limit and momentum</small></span><span aria-hidden="true">›</span></button>
+        <button class="go" data-to="p-bat"><span class="gt">Battery<small>12 or 24 V, and its amp-hours</small></span><span aria-hidden="true">›</span></button>
+        <button class="go" data-to="p-btns"><span class="gt">Drive screen buttons<small>The buttons, and Follow direction</small></span><span aria-hidden="true">›</span></button>
+        <button class="go" data-to="p-lamps"><span class="gt">Lamp brightness<small>A level for each LED driver</small></span><span aria-hidden="true">›</span></button>
+        <button class="go" data-to="p-snd"><span class="gt">Sound<small>Volume</small></span><span aria-hidden="true">›</span></button>
+        <button class="go" data-to="p-temps"><span class="gt">Temperature probes<small>Labels, alerts and the speed cap</small></span><span aria-hidden="true">›</span></button>
+        <button class="go" data-to="p-bt"><span class="gt">Bluetooth<small>Name and PIN</small></span><span aria-hidden="true">›</span></button>
+        <button class="go" data-to="p-units"><span class="gt">Units<small>mph or km/h, °F or °C</small></span><span aria-hidden="true">›</span></button>
       </div>
       <div class="box">
-        <h3>Units</h3>
-        <div class="unit"><span>Speed and distance</span><div class="seg" role="group" aria-label="Speed units"><button data-u="mi">mph</button><button data-u="km">km/h</button></div></div>
-        <div class="unit"><span>Temperature</span><div class="seg" role="group" aria-label="Temperature units"><button data-t="f">°F</button><button data-t="c">°C</button></div></div>
+        <h3>Sent to the train</h3>
+        <pre id="log" aria-live="off"></pre>
+      </div>
+      <div class="box">
+        <h3>App</h3>
+        <button class="tog wide" id="wakeT" aria-pressed="true">Keep screen on while connected</button>
+        <p class="hint" id="wakeMsg">Stops the phone going to sleep mid-run. Closing or leaving the app still stops the train: the controller needs the app's keep-alive every half second.</p>
+        <button id="installBtn" hidden>Install araTrain on this phone</button>
+        <p class="hint" id="installMsg"></p>
+        <p class="hint">araTrain app v{APP_VERSION} · works offline once installed · open source (MIT)</p>
+        <p class="hint" id="fwMsg">Main board firmware: connect to the locomotive to read it.</p>
+      </div>
+  </div>
+</section>
+<section class="pane" id="p-drv" data-sub aria-label="Driving">
+  <div class="wrap side">
+      <button class="back"><span aria-hidden="true">‹</span> Settings</button>
+      <div class="box">
+        <h3>Driving</h3>
+        {ymax_html}
+        {mom_html}
+      </div>
+  </div>
+</section>
+<section class="pane" id="p-bat" data-sub aria-label="Battery">
+  <div class="wrap side">
+      <button class="back"><span aria-hidden="true">‹</span> Settings</button>
+      <div class="box">
+        <h3>Battery</h3>
+        <div class="unit"><span>Battery voltage</span><div class="seg" role="group" aria-label="Battery voltage"><button data-bv="12">12 V</button><button data-bv="24">24 V</button></div></div>
+        <label class="sl">Battery capacity (amp-hours)<input id="battAh" type="number" min="1" max="250" step="1" value="70" inputmode="numeric"></label>
+        <p class="hint">Used for the low-battery warning, the charge gauge and the resting-voltage check. Kept on the locomotive (main board firmware v2.2 or later).</p>
+        <p class="hint" id="battNote" hidden></p>
+      </div>
+  </div>
+</section>
+<section class="pane" id="p-btns" data-sub aria-label="Drive screen buttons">
+  <div class="wrap side">
+      <button class="back"><span aria-hidden="true">‹</span> Settings</button>
+      <div class="box">
+        <h3>Drive screen buttons</h3>
+        <p class="hint" style="margin-top:0">Each button switches one output on the board. Toggle buttons stay on until tapped again; hold buttons are on only while you press them. For an LED driver, "Flash when on" makes it flash instead of staying lit, and an "On / flash / off" button steps through those three with each tap. Flashing needs main board firmware v1.6 or later.</p>
+        <div id="btnRows"></div>
+        <div class="row2"><button id="addBtn">Add a button</button><button id="defBtn">Reset buttons</button></div>
       </div>
       <div class="box">
         <h3>Follow direction</h3>
@@ -294,6 +342,30 @@ page = f"""<!DOCTYPE html>
         <label class="sl">Reverse button<select id="autoR"></select></label>
         <p class="hint"><span id="autoHint"></span> The buttons must be on two different LED drivers. Choosing them needs main board firmware v1.7 or later (older firmware always uses LED drivers 1 and 2); with v1.8 or later the locomotive also swaps its lamps when you flip direction at a standstill.</p>
       </div>
+  </div>
+</section>
+<section class="pane" id="p-lamps" data-sub aria-label="Lamp brightness">
+  <div class="wrap side">
+      <button class="back"><span aria-hidden="true">‹</span> Settings</button>
+      <div class="box">
+        <h3>Lamp brightness</h3>
+        <p class="hint" style="margin-top:0">Each LED driver has its own level, and its own level when the lamps are dimmed.</p>
+        <div id="lampLv"></div><p class="hint" id="lampLvNote" hidden></p>
+      </div>
+  </div>
+</section>
+<section class="pane" id="p-snd" data-sub aria-label="Sound">
+  <div class="wrap side">
+      <button class="back"><span aria-hidden="true">‹</span> Settings</button>
+      <div class="box">
+        <h3>Sound</h3>
+        {vol_html}
+      </div>
+  </div>
+</section>
+<section class="pane" id="p-temps" data-sub aria-label="Temperature probes">
+  <div class="wrap side">
+      <button class="back"><span aria-hidden="true">‹</span> Settings</button>
       <div class="box" id="tempSet">
         <h3>Temperature probes</h3>
         <p class="hint" style="margin-top:0" id="tNone">No probes fitted. Tick temperature probe 1 or 2 on the Board build page to set them up here.</p>
@@ -312,25 +384,33 @@ page = f"""<!DOCTYPE html>
           <label class="ck2"><input type="checkbox" id="tShow2"> Also show on the Drive screen (right)</label>
         </div>
       </div>
-      <div class="box">
-        <h3>Drive screen buttons</h3>
-        <p class="hint" style="margin-top:0">Each button switches one output on the board. Toggle buttons stay on until tapped again; hold buttons are on only while you press them. For an LED driver, "Flash when on" makes it flash instead of staying lit, and an "On / flash / off" button steps through those three with each tap. Flashing needs main board firmware v1.6 or later.</p>
-        <div id="btnRows"></div>
-        <div class="row2"><button id="addBtn">Add a button</button><button id="defBtn">Reset buttons</button></div>
-      </div>
-      {settings_box}
-      <div class="box">
-        <h3>App</h3>
-        <button class="tog wide" id="wakeT" aria-pressed="true">Keep screen on while connected</button>
-        <p class="hint" id="wakeMsg">Stops the phone going to sleep mid-run. Closing or leaving the app still stops the train: the controller needs the app's keep-alive every half second.</p>
-        <button id="installBtn" hidden>Install araTrain on this phone</button>
-        <p class="hint" id="installMsg"></p>
-        <p class="hint">araTrain app v{APP_VERSION} · works offline once installed · open source (MIT)</p>
-        <p class="hint" id="fwMsg">Main board firmware: connect to the locomotive to read it.</p>
+  </div>
+</section>
+<section class="pane" id="p-bt" data-sub aria-label="Bluetooth">
+  <div class="wrap side">
+      <button class="back"><span aria-hidden="true">‹</span> Settings</button>
+      <div class="box" id="btBox">
+        <h3>Bluetooth</h3>
+        <p class="hint" style="margin-top:0" id="btMsg">Connect to the locomotive to change its Bluetooth name and PIN.</p>
+        <label class="sl">Name<input type="text" id="btName" maxlength="20" autocomplete="off" spellcheck="false"></label>
+        <label class="ck2"><input type="checkbox" id="btUsePin"> Ask for a PIN when a phone pairs</label>
+        <label class="sl" id="btPinRow">PIN, 6 digits<input type="text" id="btPin" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="unchanged"></label>
+        <button class="tog wide" id="btSave">Save to the locomotive</button>
+        <p class="hint">The locomotive restarts to use a new name or PIN (only while it's stopped) and the app reconnects. After changing the PIN, remove the locomotive in the phone's own Bluetooth settings (Forget or Unpair) so the phone asks for the new one. Forgotten the PIN? Plug the main board into a computer by USB, open the Arduino Serial Monitor at 115200 baud and send <b>reset ble</b>.</p>
       </div>
   </div>
 </section>
-<section class="pane" id="p-build" aria-label="Board build">
+<section class="pane" id="p-units" data-sub aria-label="Units">
+  <div class="wrap side">
+      <button class="back"><span aria-hidden="true">‹</span> Settings</button>
+      <div class="box">
+        <h3>Units</h3>
+        <div class="unit"><span>Speed and distance</span><div class="seg" role="group" aria-label="Speed units"><button data-u="mi">mph</button><button data-u="km">km/h</button></div></div>
+        <div class="unit"><span>Temperature</span><div class="seg" role="group" aria-label="Temperature units"><button data-t="f">°F</button><button data-t="c">°C</button></div></div>
+      </div>
+  </div>
+</section>
+<section class="pane" id="p-build" data-sub aria-label="Board build">
   <div class="wrap side">
       <button class="back" id="buildBack"><span aria-hidden="true">‹</span> Settings</button>
       <div class="box">

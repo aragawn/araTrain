@@ -1,5 +1,5 @@
 /*
-  araTrain Main Controller - firmware v2.1 (7.25" gauge ride-on, SyRen 25)
+  araTrain Main Controller - firmware v2.2 (7.25" gauge ride-on, SyRen 25)
   -------------------------------------------------------------------------
   Arduino Nano ESP32. Handles everything that moves or must be safe:
     - Bluetooth Low Energy link to the phone app
@@ -73,6 +73,7 @@
     D<b>    dim the lamps (1) / full brightness (0)
     P<n>    lamp brightness 5..100 %, every LED driver
     U<n>    dimmed brightness 5..100 %, every LED driver
+    v<12|24> battery voltage; h<n> battery amp-hours 1..250 (v2.2)
     P<d>=<n> / U<d>=<n>   the same for LED driver d (0..3) alone (v2.0)
     A<b>    follow direction on (1) / off (0)
     A<b><f><r> the same, and which LED drivers (0-3) it uses: f lights going forward, r in reverse,
@@ -96,7 +97,7 @@
             otherwise they apply at the next power-up.
     K       keep-alive (app sends every 500 ms)
   CONFIG characteristic (v1.5), read / write, up to 512 bytes:
-    read:   {"fw":"2.1","n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
+    read:   {"fw":"2.2","n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
     write:  the app's settings JSON (up to 440 bytes). Stored as-is; the board doesn't read it.
   STATUS notifies 17 bytes, little-endian (fits one BLE packet):
     [0] format 1   [1] speed % (int8)   [2] target (int8)   [3] warning bits
@@ -174,12 +175,18 @@ const unsigned long KEEPALIVE_TIMEOUT = 2000;   // ms without commands -> stop (
 const bool    USE_ESTOP_INPUT = true;  // bench testing without the button: jumper D10 to GND
 const unsigned long ESTOP_DEBOUNCE_MS = 100; // the contact must read open this long (v1.9: 30 ms, v2.0: 100 ms), so noise or a jolt can't trip it
 const bool    RGB_SWAP_GREEN_BLUE = false; // a few early Nano ESP32 boards have the RGB LED's green and blue swapped
-const float   VBAT_LOW       = 23.0;   // 2 x 12 V AGM under load (~11.5 V each)
+// v2.2: the battery (12 V or 24 V, and its amp-hours) is set in the app's Settings and kept on the board.
+// These are the defaults. Low battery, "freshly charged" and resting voltages scale with the number of 12 V blocks.
+const int     BATT_VOLTS_DEFAULT = 24;   // 2 x 12 V AGM in series
+const float   VBAT_LOW_PER_12V   = 11.5; // under load, per 12 V block
 const uint8_t INA_ADDR       = 0x40;   // INA228, A0 and A1 to GND
 const float   SHUNT_OHMS     = 0.0015; // 50 A / 75 mV shunt = 1.5 milliohm
 const float   MAX_AMPS       = 50.0;   // sets the INA228's current resolution
-const float   BATTERY_AH     = 70.0;   // 2 x 12 V 70 Ah in series = 70 Ah at 24 V
-const float   AUTO_RESET_FULL_V = 25.6;// at switch-on, a resting battery at or above this resets the gauge (0 = off)
+const float   BATTERY_AH_DEFAULT = 70.0; // 2 x 12 V 70 Ah in series = 70 Ah at 24 V
+const float   AUTO_RESET_FULL_PER_12V = 12.8; // at switch-on, a resting battery at or above this (per 12 V block) resets the gauge (0 = off)
+volatile int   battVolts = BATT_VOLTS_DEFAULT;   // 12 or 24
+volatile float battAh    = BATTERY_AH_DEFAULT;   // 1..250
+inline int battBlocks() { return battVolts >= 24 ? 2 : 1; }
 const float   PEUKERT        = 1.10;   // typical AGM; 1.00 turns the heavy-load correction off
 const float   CHARGE_EFF     = 0.90;   // share of regenerated amp-hours credited back (lead-acid is not 100% efficient)
 const uint32_t REST_SECONDS  = 8UL * 3600;   // rest needed before resting voltage is trusted
@@ -321,6 +328,8 @@ void settingsLoad() {
   tempLimit[0] = constrain(setPrefs.getInt("tlim1", tempLimit[0]), 0, 150);
   tempLimit[1] = constrain(setPrefs.getInt("tlim2", tempLimit[1]), 0, 150);
   syren2Fitted = setPrefs.getBool("syren2", SYREN2_FITTED);
+  battVolts    = setPrefs.getInt("bv", BATT_VOLTS_DEFAULT) == 12 ? 12 : 24;
+  battAh       = constrain(setPrefs.getFloat("bah", BATTERY_AH_DEFAULT), 1.0f, 250.0f);
   int af = setPrefs.getInt("autof", 0), ar = setPrefs.getInt("autor", 1);
   if (af >= 0 && af < NUM_LAMPS && ar >= 0 && ar < NUM_LAMPS && af != ar) { autoFront = af; autoRear = ar; }
   bleName      = setPrefs.getString("name", DEVICE_NAME);
@@ -343,6 +352,7 @@ void settingsSave() {
   setPrefs.putInt("vol", volume);
   setPrefs.putInt("tlim1", tempLimit[0]); setPrefs.putInt("tlim2", tempLimit[1]);
   setPrefs.putBool("syren2", syren2Fitted);
+  setPrefs.putInt("bv", battVolts); setPrefs.putFloat("bah", battAh);
   setPrefs.putInt("autof", autoFront); setPrefs.putInt("autor", autoRear);   // Preferences skips the write when a value hasn't changed
   setDirty = false;
 }
@@ -350,7 +360,7 @@ void settingsSave() {
 // What the app reads from the CONFIG characteristic
 void configPublish() {
   if (!configChar) return;
-  String j = "{\"fw\":\"2.1\",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
+  String j = "{\"fw\":\"2.2\",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
              ",\"c\":" + (appCfg.length() ? appCfg : String("0")) + "}";
   configChar->setValue((uint8_t*)j.c_str(), j.length());
 }
@@ -574,9 +584,8 @@ void soundTask(void*) {
   uint32_t savedOff = prefs.getUInt("off", 0);   // phone clock when last running (0 = unknown)
   unsigned long lastPoll = 0, lastTimeSave = 0;
   bool firstReading = true, restChecked = false, staleCleared = false;
-  const float I20 = BATTERY_AH / 20.0;   // the 20-hour rate the capacity is quoted at
   ahUsed = effAh; ahKnown = true;
-  socPct = constrain(100.0f * (1 - effAh / BATTERY_AH), 0.0f, 100.0f);
+  socPct = constrain(100.0f * (1 - effAh / battAh), 0.0f, 100.0f);
 
   float odoM = prefs.getFloat("odo", 0), tripM = prefs.getFloat("trip", 0), lastOdoSave = odoM;
   float cal = prefs.getFloat("cal", 1.0);
@@ -636,6 +645,7 @@ void soundTask(void*) {
         float dq = q - qPrev; qPrev = q;   // amp-hours since the last reading (+ = discharge)
         if (dq > 0) {
           float amps = dt > 0 ? dq * 3600 / dt : 0;
+          const float I20 = battAh / 20.0;  // the 20-hour rate the capacity is quoted at
           float k = (PEUKERT > 1 && amps > I20) ? powf(amps / I20, PEUKERT - 1) : 1;   // heavy loads cost more
           effAh += dq * k;
           drawnSinceBoot += dq;
@@ -645,7 +655,7 @@ void soundTask(void*) {
 
         if (firstReading) {                // freshly charged battery at switch-on: start at 100%
           firstReading = false;
-          if (AUTO_RESET_FULL_V > 0 && v >= AUTO_RESET_FULL_V && fabs(a) < 2.0 && effAh > 0.5) {
+          if (AUTO_RESET_FULL_PER_12V > 0 && v >= AUTO_RESET_FULL_PER_12V * battBlocks() && fabs(a) < 2.0 && effAh > 0.5) {
             inaResetReq = true; Serial.println("Battery looks fully charged - gauge reset");
           }
         }
@@ -657,8 +667,8 @@ void soundTask(void*) {
           restChecked = true;
           uint32_t now = pu + (millis() - phoneUnixMs) / 1000;
           if (savedOff && now > savedOff && now - savedOff >= REST_SECONDS && fabs(a) < 1.0 && drawnSinceBoot < 0.2) {
-            float s = socFromRestingVolts(v / 2);         // two 12 V batteries in series
-            effAh = BATTERY_AH * (1 - s / 100);
+            float s = socFromRestingVolts(v / battBlocks());   // per 12 V block
+            effAh = battAh * (1 - s / 100);
             socRested = true;
             Serial.printf("Rested %lu h: resting voltage %.2f V -> %.0f%%\n", (unsigned long)((now - savedOff) / 3600), v, s);
           }
@@ -672,9 +682,9 @@ void soundTask(void*) {
         }
 
         if (effAh < 0) effAh = 0;
-        if (effAh > BATTERY_AH * 1.2) effAh = BATTERY_AH * 1.2;
+        if (effAh > battAh * 1.2) effAh = battAh * 1.2;
         ahUsed = effAh;
-        socPct = constrain(100.0f * (1 - effAh / BATTERY_AH), 0.0f, 100.0f);
+        socPct = constrain(100.0f * (1 - effAh / battAh), 0.0f, 100.0f);
         if (fabs(effAh - lastSaved) >= 0.1 || (effAh == 0 && lastSaved != 0)) {
           prefs.putFloat("ah", effAh); lastSaved = effAh;  // about 700 writes per full discharge
         }
@@ -702,6 +712,8 @@ void handleCommand(const char* c) {
               else if (c[1] == '+') lastDir = 1;
               stopping = false;
               break;
+    case 'v': battVolts = (n == 12) ? 12 : 24; settingsChanged(); break;          // v2.2: battery 12 or 24 V
+    case 'h': battAh = constrain((float)n, 1.0f, 250.0f); settingsChanged(); break;   // v2.2: battery amp-hours
     case 'X': targetSpeed = 0; stopping = true; Serial.println("STOP (X) from the app"); break;
     case 'B': braking = (n == 1); sound(SND_BRAKE, braking); break;
     case 'M': momentum = constrain(n, 0, 10); settingsChanged(); break;
@@ -825,7 +837,7 @@ void setup() {
     unsigned long t0 = millis();
     while (!Serial && millis() - t0 < 8000) delay(10);
     delay(300);
-    Serial.printf("\naraTrain firmware v2.1 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
+    Serial.printf("\naraTrain firmware v2.2 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
   }
   cmdQueue = xQueueCreate(16, 24);       // first: applyLights() below already queues a message for the sound board
   sndQueue = xQueueCreate(32, sizeof(SndMsg));
@@ -949,7 +961,7 @@ void loop() {
   static bool serialWas = false; static unsigned long lastBeat = 0;
   bool serialNow = (bool)Serial;
   if (serialNow && !serialWas) {
-    Serial.printf("\naraTrain firmware v2.1 running. Bluetooth %s as %s. Send \"reset ble\" to clear the name and PIN.\n",
+    Serial.printf("\naraTrain firmware v2.2 running. Bluetooth %s as %s. Send \"reset ble\" to clear the name and PIN.\n",
                   connected ? "connected" : "advertising", bleName.c_str());
     lastBeat = now;
   }
@@ -1010,7 +1022,7 @@ void loop() {
   bool vbatValid = inaOk || USE_A0_FALLBACK;
   if (inaOk) vbat = inaV;
   else if (USE_A0_FALLBACK) vbat += (analogReadMilliVolts(PIN_VBAT) / 1000.0 * VBAT_DIVIDER * VBAT_CAL - vbat) * 0.02;
-  if (vbatValid && vbat < VBAT_LOW) { if (!lowSince) lowSince = now; if (now - lowSince > 10000) lowBatt = true; }
+  if (vbatValid && vbat < VBAT_LOW_PER_12V * battBlocks()) { if (!lowSince) lowSince = now; if (now - lowSince > 10000) lowBatt = true; }
   else { lowSince = 0; lowBatt = false; }
 
   tempUpdate(now);
@@ -1110,7 +1122,7 @@ void loop() {
     uint8_t b[17] = { 1, (uint8_t)(int8_t)round(currentSpeed), (uint8_t)(int8_t)targetSpeed, (uint8_t)w,
                       (uint8_t)(cv & 0xFF), (uint8_t)(cv >> 8), (uint8_t)(da & 0xFF), (uint8_t)((uint16_t)da >> 8),
                       (uint8_t)(wt & 0xFF), (uint8_t)((uint16_t)wt >> 8), (uint8_t)(ac & 0xFF), (uint8_t)(ac >> 8),
-                      (uint8_t)BATTERY_AH, (uint8_t)(ahKnown && sp >= 0 ? (int)round(sp) : 0xFF),
+                      (uint8_t)constrain((int)round(battAh), 1, 250), (uint8_t)(ahKnown && sp >= 0 ? (int)round(sp) : 0xFF),
                       (uint8_t)((socRested ? 1 : 0) | (relayOn[0] ? 2 : 0)), (uint8_t)(mms & 0xFF), (uint8_t)(mms >> 8) };
     statusChar->setValue(b, sizeof(b));
     statusChar->notify();

@@ -249,6 +249,13 @@ label.ck2 small{color:var(--mute);font-size:13px}
 .lamplv:first-child{border-top:0;margin-top:4px}
 .lamplv .lvname{font-weight:600;font-size:14px;margin-top:8px;color:var(--ink,inherit)}
 .lamplv .sl{margin-top:4px}
+/* v1.11: battery capacity field */
+#battAh{display:block;width:100%;min-height:44px;margin-top:4px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;font-size:16px}
+/* v1.12: Settings is a menu of pages */
+.menu button.go{margin-top:8px;text-align:left}
+.menu button.go:first-of-type{margin-top:2px}
+.menu .gt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 0}
+.menu .gt small{font-size:13px;font-weight:400;color:var(--mute);line-height:1.25}
 
 </style>
 </head>
@@ -390,24 +397,63 @@ label.ck2 small{color:var(--mute);font-size:13px}
 </section>
 <section class="pane" id="p-settings" aria-label="Settings">
   <div class="wrap side">
-      <div class="box">
-        <h3>Board build</h3>
-        <p class="hint" style="margin-top:0" id="buildSum"></p>
-        <button class="go" id="buildGo">Board build<span aria-hidden="true">›</span></button>
-      </div>
-      <div class="box" id="btBox">
-        <h3>Bluetooth</h3>
-        <p class="hint" style="margin-top:0" id="btMsg">Connect to the locomotive to change its Bluetooth name and PIN.</p>
-        <label class="sl">Name<input type="text" id="btName" maxlength="20" autocomplete="off" spellcheck="false"></label>
-        <label class="ck2"><input type="checkbox" id="btUsePin"> Ask for a PIN when a phone pairs</label>
-        <label class="sl" id="btPinRow">PIN, 6 digits<input type="text" id="btPin" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="unchanged"></label>
-        <button class="tog wide" id="btSave">Save to the locomotive</button>
-        <p class="hint">The locomotive restarts to use a new name or PIN (only while it's stopped) and the app reconnects. After changing the PIN, remove the locomotive in the phone's own Bluetooth settings (Forget or Unpair) so the phone asks for the new one. Forgotten the PIN? Plug the main board into a computer by USB, open the Arduino Serial Monitor at 115200 baud and send <b>reset ble</b>.</p>
+      <div class="box menu">
+        <h3>Settings</h3>
+        <button class="go" id="buildGo" data-to="p-build"><span class="gt">Board build<small id="buildSum"></small></span><span aria-hidden="true">›</span></button>
+        <button class="go" data-to="p-drv"><span class="gt">Driving<small>Speed limit and momentum</small></span><span aria-hidden="true">›</span></button>
+        <button class="go" data-to="p-bat"><span class="gt">Battery<small>12 or 24 V, and its amp-hours</small></span><span aria-hidden="true">›</span></button>
+        <button class="go" data-to="p-btns"><span class="gt">Drive screen buttons<small>The buttons, and Follow direction</small></span><span aria-hidden="true">›</span></button>
+        <button class="go" data-to="p-lamps"><span class="gt">Lamp brightness<small>A level for each LED driver</small></span><span aria-hidden="true">›</span></button>
+        <button class="go" data-to="p-snd"><span class="gt">Sound<small>Volume</small></span><span aria-hidden="true">›</span></button>
+        <button class="go" data-to="p-temps"><span class="gt">Temperature probes<small>Labels, alerts and the speed cap</small></span><span aria-hidden="true">›</span></button>
+        <button class="go" data-to="p-bt"><span class="gt">Bluetooth<small>Name and PIN</small></span><span aria-hidden="true">›</span></button>
+        <button class="go" data-to="p-units"><span class="gt">Units<small>mph or km/h, °F or °C</small></span><span aria-hidden="true">›</span></button>
       </div>
       <div class="box">
-        <h3>Units</h3>
-        <div class="unit"><span>Speed and distance</span><div class="seg" role="group" aria-label="Speed units"><button data-u="mi">mph</button><button data-u="km">km/h</button></div></div>
-        <div class="unit"><span>Temperature</span><div class="seg" role="group" aria-label="Temperature units"><button data-t="f">°F</button><button data-t="c">°C</button></div></div>
+        <h3>Sent to the train</h3>
+        <pre id="log" aria-live="off"></pre>
+      </div>
+      <div class="box">
+        <h3>App</h3>
+        <button class="tog wide" id="wakeT" aria-pressed="true">Keep screen on while connected</button>
+        <p class="hint" id="wakeMsg">Stops the phone going to sleep mid-run. Closing or leaving the app still stops the train: the controller needs the app's keep-alive every half second.</p>
+        <button id="installBtn" hidden>Install araTrain on this phone</button>
+        <p class="hint" id="installMsg"></p>
+        <p class="hint">araTrain app v1.12.0 · works offline once installed · open source (MIT)</p>
+        <p class="hint" id="fwMsg">Main board firmware: connect to the locomotive to read it.</p>
+      </div>
+  </div>
+</section>
+<section class="pane" id="p-drv" data-sub aria-label="Driving">
+  <div class="wrap side">
+      <button class="back"><span aria-hidden="true">‹</span> Settings</button>
+      <div class="box">
+        <h3>Driving</h3>
+        <label class="sl">Speed limit <span id="yv">60</span>% (start low with passengers)<input id="ymax" type="range" min="10" max="100" step="5" value="60"></label>
+        <label class="sl">Momentum <span id="mv">3</span>/10 (0 is quick, 10 is a heavy train)<input id="mom" type="range" min="0" max="10" value="3"></label>
+      </div>
+  </div>
+</section>
+<section class="pane" id="p-bat" data-sub aria-label="Battery">
+  <div class="wrap side">
+      <button class="back"><span aria-hidden="true">‹</span> Settings</button>
+      <div class="box">
+        <h3>Battery</h3>
+        <div class="unit"><span>Battery voltage</span><div class="seg" role="group" aria-label="Battery voltage"><button data-bv="12">12 V</button><button data-bv="24">24 V</button></div></div>
+        <label class="sl">Battery capacity (amp-hours)<input id="battAh" type="number" min="1" max="250" step="1" value="70" inputmode="numeric"></label>
+        <p class="hint">Used for the low-battery warning, the charge gauge and the resting-voltage check. Kept on the locomotive (main board firmware v2.2 or later).</p>
+        <p class="hint" id="battNote" hidden></p>
+      </div>
+  </div>
+</section>
+<section class="pane" id="p-btns" data-sub aria-label="Drive screen buttons">
+  <div class="wrap side">
+      <button class="back"><span aria-hidden="true">‹</span> Settings</button>
+      <div class="box">
+        <h3>Drive screen buttons</h3>
+        <p class="hint" style="margin-top:0">Each button switches one output on the board. Toggle buttons stay on until tapped again; hold buttons are on only while you press them. For an LED driver, "Flash when on" makes it flash instead of staying lit, and an "On / flash / off" button steps through those three with each tap. Flashing needs main board firmware v1.6 or later.</p>
+        <div id="btnRows"></div>
+        <div class="row2"><button id="addBtn">Add a button</button><button id="defBtn">Reset buttons</button></div>
       </div>
       <div class="box">
         <h3>Follow direction</h3>
@@ -416,6 +462,30 @@ label.ck2 small{color:var(--mute);font-size:13px}
         <label class="sl">Reverse button<select id="autoR"></select></label>
         <p class="hint"><span id="autoHint"></span> The buttons must be on two different LED drivers. Choosing them needs main board firmware v1.7 or later (older firmware always uses LED drivers 1 and 2); with v1.8 or later the locomotive also swaps its lamps when you flip direction at a standstill.</p>
       </div>
+  </div>
+</section>
+<section class="pane" id="p-lamps" data-sub aria-label="Lamp brightness">
+  <div class="wrap side">
+      <button class="back"><span aria-hidden="true">‹</span> Settings</button>
+      <div class="box">
+        <h3>Lamp brightness</h3>
+        <p class="hint" style="margin-top:0">Each LED driver has its own level, and its own level when the lamps are dimmed.</p>
+        <div id="lampLv"></div><p class="hint" id="lampLvNote" hidden></p>
+      </div>
+  </div>
+</section>
+<section class="pane" id="p-snd" data-sub aria-label="Sound">
+  <div class="wrap side">
+      <button class="back"><span aria-hidden="true">‹</span> Settings</button>
+      <div class="box">
+        <h3>Sound</h3>
+        <label class="sl" id="volRow">Volume<span id="volNote"></span> <span id="vv">20</span>/30<input id="vol" type="range" min="0" max="30" value="20"></label>
+      </div>
+  </div>
+</section>
+<section class="pane" id="p-temps" data-sub aria-label="Temperature probes">
+  <div class="wrap side">
+      <button class="back"><span aria-hidden="true">‹</span> Settings</button>
       <div class="box" id="tempSet">
         <h3>Temperature probes</h3>
         <p class="hint" style="margin-top:0" id="tNone">No probes fitted. Tick temperature probe 1 or 2 on the Board build page to set them up here.</p>
@@ -434,34 +504,33 @@ label.ck2 small{color:var(--mute);font-size:13px}
           <label class="ck2"><input type="checkbox" id="tShow2"> Also show on the Drive screen (right)</label>
         </div>
       </div>
-      <div class="box">
-        <h3>Drive screen buttons</h3>
-        <p class="hint" style="margin-top:0">Each button switches one output on the board. Toggle buttons stay on until tapped again; hold buttons are on only while you press them. For an LED driver, "Flash when on" makes it flash instead of staying lit, and an "On / flash / off" button steps through those three with each tap. Flashing needs main board firmware v1.6 or later.</p>
-        <div id="btnRows"></div>
-        <div class="row2"><button id="addBtn">Add a button</button><button id="defBtn">Reset buttons</button></div>
-      </div>
-      <div class="box">
-        <h3>Settings</h3>
-        <label class="sl" id="volRow">Volume<span id="volNote"></span> <span id="vv">20</span>/30<input id="vol" type="range" min="0" max="30" value="20"></label>
-        <label class="sl">Speed limit <span id="yv">60</span>% (start low with passengers)<input id="ymax" type="range" min="10" max="100" step="5" value="60"></label>
-        
-        
-        <label class="sl">Momentum <span id="mv">3</span>/10 (0 is quick, 10 is a heavy train)<input id="mom" type="range" min="0" max="10" value="3"></label>
-        <h3 style="margin-top:14px">Lamp brightness</h3><p class="hint" style="margin-top:0">Each LED driver has its own level, and its own level when the lamps are dimmed.</p><div id="lampLv"></div><p class="hint" id="lampLvNote" hidden></p><h3 style="margin-top:14px">Sent to the train</h3>
-        <pre id="log" aria-live="off"></pre>
-      </div>
-      <div class="box">
-        <h3>App</h3>
-        <button class="tog wide" id="wakeT" aria-pressed="true">Keep screen on while connected</button>
-        <p class="hint" id="wakeMsg">Stops the phone going to sleep mid-run. Closing or leaving the app still stops the train: the controller needs the app's keep-alive every half second.</p>
-        <button id="installBtn" hidden>Install araTrain on this phone</button>
-        <p class="hint" id="installMsg"></p>
-        <p class="hint">araTrain app v1.10.1 · works offline once installed · open source (MIT)</p>
-        <p class="hint" id="fwMsg">Main board firmware: connect to the locomotive to read it.</p>
+  </div>
+</section>
+<section class="pane" id="p-bt" data-sub aria-label="Bluetooth">
+  <div class="wrap side">
+      <button class="back"><span aria-hidden="true">‹</span> Settings</button>
+      <div class="box" id="btBox">
+        <h3>Bluetooth</h3>
+        <p class="hint" style="margin-top:0" id="btMsg">Connect to the locomotive to change its Bluetooth name and PIN.</p>
+        <label class="sl">Name<input type="text" id="btName" maxlength="20" autocomplete="off" spellcheck="false"></label>
+        <label class="ck2"><input type="checkbox" id="btUsePin"> Ask for a PIN when a phone pairs</label>
+        <label class="sl" id="btPinRow">PIN, 6 digits<input type="text" id="btPin" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="unchanged"></label>
+        <button class="tog wide" id="btSave">Save to the locomotive</button>
+        <p class="hint">The locomotive restarts to use a new name or PIN (only while it's stopped) and the app reconnects. After changing the PIN, remove the locomotive in the phone's own Bluetooth settings (Forget or Unpair) so the phone asks for the new one. Forgotten the PIN? Plug the main board into a computer by USB, open the Arduino Serial Monitor at 115200 baud and send <b>reset ble</b>.</p>
       </div>
   </div>
 </section>
-<section class="pane" id="p-build" aria-label="Board build">
+<section class="pane" id="p-units" data-sub aria-label="Units">
+  <div class="wrap side">
+      <button class="back"><span aria-hidden="true">‹</span> Settings</button>
+      <div class="box">
+        <h3>Units</h3>
+        <div class="unit"><span>Speed and distance</span><div class="seg" role="group" aria-label="Speed units"><button data-u="mi">mph</button><button data-u="km">km/h</button></div></div>
+        <div class="unit"><span>Temperature</span><div class="seg" role="group" aria-label="Temperature units"><button data-t="f">°F</button><button data-t="c">°C</button></div></div>
+      </div>
+  </div>
+</section>
+<section class="pane" id="p-build" data-sub aria-label="Board build">
   <div class="wrap side">
       <button class="back" id="buildBack"><span aria-hidden="true">‹</span> Settings</button>
       <div class="box">
@@ -628,8 +697,8 @@ function frame(now){
     const pk=st.amps>st.cap/20?Math.pow(st.amps/(st.cap/20),.1):1;
     st.ah=Math.max(0,st.ah+(st.amps>0?st.amps*pk:st.amps*.9)*dt/3600);st.soc=Math.max(0,Math.min(100,100-st.ah/st.cap*100));
     st.ips=Math.abs(st.cur)*1.76;const dm=st.ips*0.0254*dt;st.trip+=dm;st.odo+=dm;if(st.calOn)st.calPulses+=st.ips*dt/(Math.PI*5/8);
-    st.vb=25.4-st.ah*.02-st.amps*.05;st.watts=st.vb*st.amps;
-    st.w=(st.stopping&&st.cur!==0?8:0)|(st.vb<23?1:0)|(st.soc<=50?32:0);
+    st.vb=(25.4-st.ah*.02-st.amps*.05)*(window.BATT_V||24)/24;st.watts=st.vb*st.amps;
+    st.w=(st.stopping&&st.cur!==0?8:0)|(st.vb<23*(window.BATT_V||24)/24?1:0)|(st.soc<=50?32:0);
     updEngine();
   }
   if(!reduce){tie=((tie-st.cur*dt*6)%52+52)%52;$('scene').style.setProperty('--tie',tie.toFixed(2)+'px')}
@@ -647,7 +716,7 @@ function setMode(m){
   if(m==='ble'){clearInterval(bellTimer)}
   demoEngine();afterMode(m);
 }
-$('demo').addEventListener('click',()=>{st.w=0;st.vb=25.4;st.ah=12.5;st.cap=70;st.soc=null;st.rested=false;userClosed=true;clearTimeout(retryTimer);if(dev&&dev.gatt.connected)dev.gatt.disconnect();setMode('demo');setStatus('Demo mode: the train below is simulated.')});
+$('demo').addEventListener('click',()=>{st.w=0;st.vb=25.4*(window.BATT_V||24)/24;st.ah=12.5;st.cap=window.BATT_AH||70;st.soc=null;st.rested=false;userClosed=true;clearTimeout(retryTimer);if(dev&&dev.gatt.connected)dev.gatt.disconnect();setMode('demo');setStatus('Demo mode: the train below is simulated.')});
 /* status packets from the main board */
 function onStatus(e){const d=e.target.value;
       if(d.byteLength>=13&&d.getUint8(0)===2){st.odo=d.getUint32(1,true);st.trip=d.getUint32(5,true);st.cal=d.getUint16(9,true)/10000;st.mag=d.getUint8(11)||8;const f=d.getUint8(12);const was=st.calOn;st.calOn=!!(f&1);st.calBad=!!(f&2);if(was&&!st.calOn)calDone();return}
@@ -673,7 +742,7 @@ async function attach(){
   retry=0;setMode('ble');setStatus('Connected to '+dev.name+'.');
   send('Z'+Math.floor(Date.now()/1000));
   ['Y'+st.ymax,'M'+st.mom,'V'+st.vol,'B'+(st.brake?1:0),'A'+(st.auto?1:0),...st.lights.map((v,i)=>'L'+i+(v?1:0)),'D'+(st.dim?1:0),'E'+(st.eng?1:0),'G'+(st.bell?1:0),tCmd()].forEach(c=>send(c));
-  send('I'+(build.syren2?1:0));sendFlash();sendAuto();sendLamps();
+  send('I'+(build.syren2?1:0));sendFlash();sendAuto();sendLamps();sendBatt();
 }
 /* after a dropout the throttle is put back to zero, so a reconnect can never set the train off again */
 function onDisconnect(){
@@ -728,7 +797,7 @@ function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 const store={get(k,d){try{const v=localStorage.getItem('ara-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
              set(k,v){try{localStorage.setItem('ara-'+k,JSON.stringify(v))}catch(e){}if(SYNC_KEYS.includes(k))touchCfg()}};
 /* settings that are also kept on the locomotive (firmware v1.5+), so a new phone picks them up */
-const SYNC_KEYS=['build','buttons','tnames','tlims','tcaps','tshow','tempc','ymax','mom','vol','brightL','dimL','autoleds'];
+const SYNC_KEYS=['build','buttons','tnames','tlims','tcaps','tshow','tempc','ymax','mom','vol','brightL','dimL','autoleds','battV','battAh'];
 let cfgCh=null,boardInfo=null,applying=false,pushTimer=null;
 
 /* readouts bar under the title: battery (and probe 1) on the left, speed (and probe 2) on the right */
@@ -743,19 +812,21 @@ setStatus=function(t){const e=$('status');e.textContent=t;e.classList.add('show'
 $('status').classList.remove('show');
 /* screens: Drive, Gauges, Settings. STOP stays one tap away on every screen. */
 const panes=document.querySelectorAll('.pane'),tabsB=document.querySelectorAll('.tabs [data-pane]');
+const SUBS=[...document.querySelectorAll('.pane[data-sub]')].map(p=>p.id);     /* pages inside Settings (v1.12) */
 function showPane(id){
   panes.forEach(p=>p.classList.toggle('on',p.id===id));
-  const tab=id==='p-build'?'p-settings':id;document.body.dataset.screen=id;
+  const tab=SUBS.includes(id)?'p-settings':id;document.body.dataset.screen=id;
   if(id==='p-drive')$('scene').appendChild($('status'));else document.querySelector('.tabs').before($('status'));                 /* Board build is a page inside Settings */
   tabsB.forEach(b=>b.setAttribute('aria-selected',b.dataset.pane===tab));
   $('stop2').hidden=id==='p-drive';$('main').scrollTop=0;
 }
-tabsB.forEach(b=>b.addEventListener('click',()=>{if(onBuild)history.back();showPane(b.dataset.pane)}));
-/* Board build page: opened from Settings; the phone's back button returns to Settings */
-let onBuild=false;
-$('buildGo').addEventListener('click',()=>{onBuild=true;history.pushState({build:1},'');showPane('p-build')});
-$('buildBack').addEventListener('click',()=>history.back());
-addEventListener('popstate',()=>{if(onBuild){onBuild=false;if($('p-build').classList.contains('on'))showPane('p-settings')}});
+tabsB.forEach(b=>b.addEventListener('click',()=>{if(onSub)history.back();showPane(b.dataset.pane)}));
+/* Settings pages (Board build, Driving, Battery …): opened from the Settings menu; the phone's back button returns to it */
+let onSub=false;
+document.querySelectorAll('.go[data-to]').forEach(b=>b.addEventListener('click',()=>{onSub=true;history.pushState({sub:b.dataset.to},'');showPane(b.dataset.to)}));
+document.querySelectorAll('.pane[data-sub] .back').forEach(b=>b.addEventListener('click',()=>history.back()));
+$('p-build').querySelector('.back').id='buildBack';
+addEventListener('popstate',()=>{if(onSub){onSub=false;if(SUBS.some(i=>$(i).classList.contains('on')))showPane('p-settings')}});
 $('stop2').addEventListener('click',()=>$('stop').click());
 $('stop').addEventListener('click',()=>buzz(80));
 
@@ -833,6 +904,23 @@ function renderLampLv(){
   });
   renderLampNote();
 }
+/* v1.11: the battery, 12 or 24 V and its amp-hours, kept on the board (firmware v2.2) */
+let battV=store.get('battV',24)===12?12:24,battAh=Math.round(+store.get('battAh',70))||70;
+window.BATT_V=battV;window.BATT_AH=battAh;
+function syncBattUi(){document.querySelectorAll('[data-bv]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.bv===battV));
+  $('battAh').value=battAh;window.BATT_V=battV;window.BATT_AH=battAh;renderBattNote()}
+function sendBatt(){if(fwAtLeast(2.2)){send('v'+battV);send('h'+battAh)}}
+function renderBattNote(){
+  const n=$('battNote'),old=st.mode==='ble'&&!fwAtLeast(2.2);
+  n.hidden=!old;n.textContent=old?'This main board firmware is fixed at 24 V and 70 Ah. Update it to v2.2 to use these settings.':'';
+}
+document.querySelectorAll('[data-bv]').forEach(b=>b.addEventListener('click',()=>{const v=+b.dataset.bv;if(v===battV)return;
+  if(st.mode==='demo'&&st.vb!=null)st.vb=st.vb*v/battV;
+  battV=v;store.set('battV',battV);syncBattUi();sendBatt();draw()}));
+$('battAh').addEventListener('change',e=>{const v=Math.round(+e.target.value);
+  if(!(v>=1&&v<=250)){e.target.value=battAh;return}
+  battAh=v;e.target.value=v;window.BATT_AH=v;store.set('battAh',v);if(st.mode==='demo')st.cap=v;sendBatt();draw()});
+syncBattUi();
 function renderLampNote(){
   const n=$('lampLvNote'),old=st.mode==='ble'&&!fwAtLeast(2);
   n.hidden=!old;n.textContent=old?'This main board firmware has one brightness for every lamp, so it uses LED driver 1\'s levels. Update it to v2.0 for a level per lamp.':'';
@@ -1044,7 +1132,7 @@ const cfgRev=()=>{try{return +localStorage.getItem('ara-cfgrev')||0}catch(e){ret
 function cfgObj(){
   return {r:cfgRev()||1,b:BUILD_KEYS.map(k=>build[k]?1:0).join(''),bt:btns.map(b=>b.f?[b.n,b.o,b.m,1]:[b.n,b.o,b.m]),
           tn:tNames,tl:tLims,tc:tCaps.map(x=>x?1:0),ts:tShows.map(x=>x?1:0),k:st.km?1:0,c:tempC?1:0,
-          a:[st.af,st.ar],y:+$('ymax').value,m:+$('mom').value,v:+$('vol').value,p:st.brightL,u:st.dimL};
+          a:[st.af,st.ar],y:+$('ymax').value,m:+$('mom').value,v:+$('vol').value,p:st.brightL,u:st.dimL,bv:battV,ba:battAh};
 }
 async function pushCfg(){
   if(!cfgCh)return;
@@ -1073,6 +1161,9 @@ function applyCfg(c){
     [['p','brightL'],['u','dimL']].forEach(([ck,k])=>{const v=c[ck];if(v==null)return;
       st[k]=Array.isArray(v)?lvOk(v,st[k][0]):(v>=5&&v<=100?Array(4).fill(+v):st[k]);store.set(k,st[k])});
     lampLvKey='';if(st.mode==='ble')sendLamps();
+    if(c.bv===12||c.bv===24){battV=c.bv;store.set('battV',battV)}
+    if(c.ba>=1&&c.ba<=250){battAh=Math.round(c.ba);store.set('battAh',battAh)}
+    syncBattUi();
     try{localStorage.setItem('ara-cfgrev',String(c.r||1))}catch(e){}
   }finally{applying=false}
   renderDrive();renderRows();renderGauges();renderTemps();syncUnits();lastAlerts=null;draw();
@@ -1109,7 +1200,7 @@ function renderFw(){
   }else $('fwMsg').textContent=last?'Main board firmware v'+last+' (last connection).':'Main board firmware: connect to the locomotive to read it.';
 }
 function renderBt(){
-  renderFw();renderLampNote();
+  renderFw();renderLampNote();renderBattNote();
   const live=st.mode==='ble'&&!!boardInfo;
   ['btName','btUsePin','btPin','btSave'].forEach(id=>$(id).disabled=!live);
   if(!live){

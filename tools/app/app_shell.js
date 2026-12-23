@@ -3,7 +3,7 @@ function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 const store={get(k,d){try{const v=localStorage.getItem('ara-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
              set(k,v){try{localStorage.setItem('ara-'+k,JSON.stringify(v))}catch(e){}if(SYNC_KEYS.includes(k))touchCfg()}};
 /* settings that are also kept on the locomotive (firmware v1.5+), so a new phone picks them up */
-const SYNC_KEYS=['build','buttons','tnames','tlims','tcaps','tshow','tempc','ymax','mom','vol','brightL','dimL','autoleds'];
+const SYNC_KEYS=['build','buttons','tnames','tlims','tcaps','tshow','tempc','ymax','mom','vol','brightL','dimL','autoleds','battV','battAh'];
 let cfgCh=null,boardInfo=null,applying=false,pushTimer=null;
 
 /* readouts bar under the title: battery (and probe 1) on the left, speed (and probe 2) on the right */
@@ -18,19 +18,21 @@ setStatus=function(t){const e=$('status');e.textContent=t;e.classList.add('show'
 $('status').classList.remove('show');
 /* screens: Drive, Gauges, Settings. STOP stays one tap away on every screen. */
 const panes=document.querySelectorAll('.pane'),tabsB=document.querySelectorAll('.tabs [data-pane]');
+const SUBS=[...document.querySelectorAll('.pane[data-sub]')].map(p=>p.id);     /* pages inside Settings (v1.12) */
 function showPane(id){
   panes.forEach(p=>p.classList.toggle('on',p.id===id));
-  const tab=id==='p-build'?'p-settings':id;document.body.dataset.screen=id;
+  const tab=SUBS.includes(id)?'p-settings':id;document.body.dataset.screen=id;
   if(id==='p-drive')$('scene').appendChild($('status'));else document.querySelector('.tabs').before($('status'));                 /* Board build is a page inside Settings */
   tabsB.forEach(b=>b.setAttribute('aria-selected',b.dataset.pane===tab));
   $('stop2').hidden=id==='p-drive';$('main').scrollTop=0;
 }
-tabsB.forEach(b=>b.addEventListener('click',()=>{if(onBuild)history.back();showPane(b.dataset.pane)}));
-/* Board build page: opened from Settings; the phone's back button returns to Settings */
-let onBuild=false;
-$('buildGo').addEventListener('click',()=>{onBuild=true;history.pushState({build:1},'');showPane('p-build')});
-$('buildBack').addEventListener('click',()=>history.back());
-addEventListener('popstate',()=>{if(onBuild){onBuild=false;if($('p-build').classList.contains('on'))showPane('p-settings')}});
+tabsB.forEach(b=>b.addEventListener('click',()=>{if(onSub)history.back();showPane(b.dataset.pane)}));
+/* Settings pages (Board build, Driving, Battery …): opened from the Settings menu; the phone's back button returns to it */
+let onSub=false;
+document.querySelectorAll('.go[data-to]').forEach(b=>b.addEventListener('click',()=>{onSub=true;history.pushState({sub:b.dataset.to},'');showPane(b.dataset.to)}));
+document.querySelectorAll('.pane[data-sub] .back').forEach(b=>b.addEventListener('click',()=>history.back()));
+$('p-build').querySelector('.back').id='buildBack';
+addEventListener('popstate',()=>{if(onSub){onSub=false;if(SUBS.some(i=>$(i).classList.contains('on')))showPane('p-settings')}});
 $('stop2').addEventListener('click',()=>$('stop').click());
 $('stop').addEventListener('click',()=>buzz(80));
 
@@ -108,6 +110,23 @@ function renderLampLv(){
   });
   renderLampNote();
 }
+/* v1.11: the battery, 12 or 24 V and its amp-hours, kept on the board (firmware v2.2) */
+let battV=store.get('battV',24)===12?12:24,battAh=Math.round(+store.get('battAh',70))||70;
+window.BATT_V=battV;window.BATT_AH=battAh;
+function syncBattUi(){document.querySelectorAll('[data-bv]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.bv===battV));
+  $('battAh').value=battAh;window.BATT_V=battV;window.BATT_AH=battAh;renderBattNote()}
+function sendBatt(){if(fwAtLeast(2.2)){send('v'+battV);send('h'+battAh)}}
+function renderBattNote(){
+  const n=$('battNote'),old=st.mode==='ble'&&!fwAtLeast(2.2);
+  n.hidden=!old;n.textContent=old?'This main board firmware is fixed at 24 V and 70 Ah. Update it to v2.2 to use these settings.':'';
+}
+document.querySelectorAll('[data-bv]').forEach(b=>b.addEventListener('click',()=>{const v=+b.dataset.bv;if(v===battV)return;
+  if(st.mode==='demo'&&st.vb!=null)st.vb=st.vb*v/battV;
+  battV=v;store.set('battV',battV);syncBattUi();sendBatt();draw()}));
+$('battAh').addEventListener('change',e=>{const v=Math.round(+e.target.value);
+  if(!(v>=1&&v<=250)){e.target.value=battAh;return}
+  battAh=v;e.target.value=v;window.BATT_AH=v;store.set('battAh',v);if(st.mode==='demo')st.cap=v;sendBatt();draw()});
+syncBattUi();
 function renderLampNote(){
   const n=$('lampLvNote'),old=st.mode==='ble'&&!fwAtLeast(2);
   n.hidden=!old;n.textContent=old?'This main board firmware has one brightness for every lamp, so it uses LED driver 1\'s levels. Update it to v2.0 for a level per lamp.':'';
@@ -319,7 +338,7 @@ const cfgRev=()=>{try{return +localStorage.getItem('ara-cfgrev')||0}catch(e){ret
 function cfgObj(){
   return {r:cfgRev()||1,b:BUILD_KEYS.map(k=>build[k]?1:0).join(''),bt:btns.map(b=>b.f?[b.n,b.o,b.m,1]:[b.n,b.o,b.m]),
           tn:tNames,tl:tLims,tc:tCaps.map(x=>x?1:0),ts:tShows.map(x=>x?1:0),k:st.km?1:0,c:tempC?1:0,
-          a:[st.af,st.ar],y:+$('ymax').value,m:+$('mom').value,v:+$('vol').value,p:st.brightL,u:st.dimL};
+          a:[st.af,st.ar],y:+$('ymax').value,m:+$('mom').value,v:+$('vol').value,p:st.brightL,u:st.dimL,bv:battV,ba:battAh};
 }
 async function pushCfg(){
   if(!cfgCh)return;
@@ -348,6 +367,9 @@ function applyCfg(c){
     [['p','brightL'],['u','dimL']].forEach(([ck,k])=>{const v=c[ck];if(v==null)return;
       st[k]=Array.isArray(v)?lvOk(v,st[k][0]):(v>=5&&v<=100?Array(4).fill(+v):st[k]);store.set(k,st[k])});
     lampLvKey='';if(st.mode==='ble')sendLamps();
+    if(c.bv===12||c.bv===24){battV=c.bv;store.set('battV',battV)}
+    if(c.ba>=1&&c.ba<=250){battAh=Math.round(c.ba);store.set('battAh',battAh)}
+    syncBattUi();
     try{localStorage.setItem('ara-cfgrev',String(c.r||1))}catch(e){}
   }finally{applying=false}
   renderDrive();renderRows();renderGauges();renderTemps();syncUnits();lastAlerts=null;draw();
@@ -384,7 +406,7 @@ function renderFw(){
   }else $('fwMsg').textContent=last?'Main board firmware v'+last+' (last connection).':'Main board firmware: connect to the locomotive to read it.';
 }
 function renderBt(){
-  renderFw();renderLampNote();
+  renderFw();renderLampNote();renderBattNote();
   const live=st.mode==='ble'&&!!boardInfo;
   ['btName','btUsePin','btPin','btSave'].forEach(id=>$(id).disabled=!live);
   if(!live){
