@@ -1,6 +1,6 @@
 /* araTrain app service worker: keeps a copy of the app so it opens without signal at the track.
    The page itself is fetched fresh when online (so updates arrive), and from the cache when offline. */
-const CACHE = 'aratrain-1.9.0';
+const CACHE = 'aratrain-1.9.1';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'favicon-32.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
