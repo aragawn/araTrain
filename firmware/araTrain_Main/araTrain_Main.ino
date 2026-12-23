@@ -688,8 +688,9 @@ void soundTask(void*) {
 }
 
 // ---------------- Commands ----------------
+unsigned long cmdGapMax = 0;            // v2.0: longest wait between phone commands since the last serial heartbeat
 void handleCommand(const char* c) {
-  lastCmd = millis();
+  { unsigned long t = millis(); if (connected && lastCmd && t - lastCmd > cmdGapMax) cmdGapMax = t - lastCmd; lastCmd = t; }
   linkFault = false;
   if (c[0] != 'K') cmdFlashAt = lastCmd;
   int n = atoi(c + 1);
@@ -700,7 +701,7 @@ void handleCommand(const char* c) {
               else if (c[1] == '+') lastDir = 1;
               stopping = false;
               break;
-    case 'X': targetSpeed = 0; stopping = true; break;
+    case 'X': targetSpeed = 0; stopping = true; Serial.println("STOP (X) from the app"); break;
     case 'B': braking = (n == 1); sound(SND_BRAKE, braking); break;
     case 'M': momentum = constrain(n, 0, 10); settingsChanged(); break;
     case 'Y': maxSpeed = constrain(n, 10, 100); settingsChanged(); break;
@@ -940,6 +941,23 @@ void loop() {
     }
   }
 
+  // v2.0: a line when the Serial Monitor connects (start-up messages print before it can), then a heartbeat every 5 s
+  static bool serialWas = false; static unsigned long lastBeat = 0;
+  bool serialNow = (bool)Serial;
+  if (serialNow && !serialWas) {
+    Serial.printf("\naraTrain firmware v2.0 running. Bluetooth %s as %s. Send \"reset ble\" to clear the name and PIN.\n",
+                  connected ? "connected" : "advertising", bleName.c_str());
+    lastBeat = now;
+  }
+  serialWas = serialNow;
+  if (serialNow && now - lastBeat >= 5000) {
+    lastBeat = now;
+    Serial.printf("[%lu s] phone %s, longest gap between commands %lu ms, throttle %d, motor %.0f, e-stop %s%s\n",
+                  now / 1000, connected ? "connected" : "not connected", cmdGapMax, targetSpeed, currentSpeed,
+                  digitalRead(PIN_ESTOP) == HIGH ? "OPEN" : "closed", stopping ? ", stopping" : "");
+    cmdGapMax = 0;
+  }
+
   // Failsafes -> controlled stop
   if (justDisconnected) {
     justDisconnected = false;
@@ -953,7 +971,7 @@ void loop() {
   if (targetSpeed != 0 && now - lastCmd > KEEPALIVE_TIMEOUT) {
     targetSpeed = 0; stopping = true; linkFault = true;
     diagCause = 2; diagPending = true;
-    Serial.println("No keep-alive - stopping");
+    Serial.printf("No keep-alive for %lu ms - stopping\n", now - lastCmd);
   }
   // v1.9: debounced. A glitch on the e-stop wire (a motor reversing at speed) used to read as "open" for one pass
   // and stop the train. The real e-stop opens the contactor itself, so 30 ms here costs nothing in safety.
@@ -964,6 +982,7 @@ void loop() {
   else if (estopOpenSince) {           // closed again: tell the app how long it was open
     diagOpenMs = (uint16_t)min(now - estopOpenSince, 65000UL); diagTripped = estopTripped;
     diagCount++; diagCause = 1; diagPending = true;
+    Serial.printf("E-stop input was open %u ms (%s)\n", diagOpenMs, diagTripped ? "stopped the train" : "ignored");
     estopOpenSince = 0;
   }
   estop = estopRaw && now - estopOpenSince >= ESTOP_DEBOUNCE_MS;
