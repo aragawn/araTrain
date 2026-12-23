@@ -369,7 +369,7 @@ function onDiag(d){
   let m='';
   if(cause===1)m=trip?'Stopped by the e-stop input: it read open for '+ms+' ms. Move the throttle to drive on.'
                      :'The e-stop input read open for '+ms+' ms (too short to stop the train).';
-  else if(cause===2)m='Stopped: no signal from the phone for 1.5 s. Move the throttle to drive on.';
+  else if(cause===2)m='Stopped: no signal from the phone for 2 s. Move the throttle to drive on.';
   if(!m)return;
   log('board: '+m);if(trip||cause===2){setStatus(m);buzz([120,60,120])}
 }

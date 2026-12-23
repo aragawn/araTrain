@@ -456,7 +456,7 @@ label.ck2 small{color:var(--mute);font-size:13px}
         <p class="hint" id="wakeMsg">Stops the phone going to sleep mid-run. Closing or leaving the app still stops the train: the controller needs the app's keep-alive every half second.</p>
         <button id="installBtn" hidden>Install araTrain on this phone</button>
         <p class="hint" id="installMsg"></p>
-        <p class="hint">araTrain app v1.10.0 · works offline once installed · open source (MIT)</p>
+        <p class="hint">araTrain app v1.10.1 · works offline once installed · open source (MIT)</p>
         <p class="hint" id="fwMsg">Main board firmware: connect to the locomotive to read it.</p>
       </div>
   </div>
@@ -699,7 +699,7 @@ $('bt').addEventListener('click',async()=>{
     await attach();
   }catch(e){setStatus(e.name==='NotFoundError'?'No locomotive chosen.':'Could not connect: '+e.message);if(st.mode!=='ble')setMode('demo')}
 });
-setInterval(()=>{if(st.mode==='ble')send('K',true)},500);
+setInterval(()=>{if(st.mode==='ble')send('K',true)},250);   /* v1.10.1: 4 a second, so one slow radio packet can't trip the 2 s failsafe */
 
 /* ---------- speed panel: units, trip reset, wheel calibration ---------- */
 $('gUnits').addEventListener('click',()=>{st.km=!st.km;try{localStorage.setItem('otc-units',st.km?'km':'mi')}catch(e){};const v=+$('calDist').value||0;$('calDist').value=Math.round(st.km?v*0.3048:v/0.3048);draw()});
@@ -1094,7 +1094,7 @@ function onDiag(d){
   let m='';
   if(cause===1)m=trip?'Stopped by the e-stop input: it read open for '+ms+' ms. Move the throttle to drive on.'
                      :'The e-stop input read open for '+ms+' ms (too short to stop the train).';
-  else if(cause===2)m='Stopped: no signal from the phone for 1.5 s. Move the throttle to drive on.';
+  else if(cause===2)m='Stopped: no signal from the phone for 2 s. Move the throttle to drive on.';
   if(!m)return;
   log('board: '+m);if(trip||cause===2){setStatus(m);buzz([120,60,120])}
 }

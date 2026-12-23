@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.10.0"
+APP_VERSION = "1.10.1"
 SRC = "template.html"
 OUT = "app"
 
@@ -216,6 +216,8 @@ js = js[:a] + new + js[b:]
 
 app_js = open("app_src/app_shell.js").read()
 js = js + "\n" + app_js
+js = rep(js, "setInterval(()=>{if(st.mode==='ble')send('K',true)},500);",
+         "setInterval(()=>{if(st.mode==='ble')send('K',true)},250);   /* v1.10.1: 4 a second, so one slow radio packet can't trip the 2 s failsafe */")
 
 # ---------- page ----------
 page = f"""<!DOCTYPE html>
