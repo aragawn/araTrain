@@ -265,6 +265,11 @@ let tNames=store.get('tnames',['Motor','Battery']),tLims=store.get('tlims',[90,5
 /* Drive screen readouts: probe 1 on the left under the battery, probe 2 on the right under the speed */
 [['dT1','.bat'],['dT2','.ro']].forEach(([id,sel])=>{const d=document.createElement('div');d.id=id;d.className='tdrv';d.hidden=true;
   d.innerHTML='<small></small> <b></b>';document.querySelector('#gbar '+sel).appendChild(d)});
+/* v1.12.1: battery current under the voltage in the top bar: "draw" when taken from the battery, "regen" when braking puts it back */
+{const d=document.createElement('div');d.id='ampTop';d.className='ampTop';d.hidden=true;
+  const bat=document.querySelector('#gbar .bat');bat.insertBefore(d,$('dT1'));}
+setInterval(()=>{const e=$('ampTop'),a=st.amps,ok=build.ina&&a!=null&&isFinite(a);
+  e.hidden=!ok;if(ok){const r=Math.round(a*10)/10;e.textContent=Math.abs(r).toFixed(1)+' A '+(r<0?'regen':'draw')}},250);
 function tName(i){return (tNames[i]||'').trim()||('Probe '+(i+1))}
 function onTemp(d){
   const a=d.getInt16(1,true),b=d.getInt16(3,true),f=d.getUint8(7);

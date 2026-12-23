@@ -155,3 +155,5 @@ label.ck2 small{color:var(--mute);font-size:13px}
 .menu button.go:first-of-type{margin-top:2px}
 .menu .gt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 0}
 .menu .gt small{font-size:13px;font-weight:400;color:var(--mute);line-height:1.25}
+/* v1.12.1: battery current under the voltage */
+#gbar .ampTop{font:600 15px Barlow,Roboto,system-ui,sans-serif;margin-top:-2px;opacity:.92}
