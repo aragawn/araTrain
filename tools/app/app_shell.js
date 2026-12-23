@@ -3,7 +3,7 @@ function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 const store={get(k,d){try{const v=localStorage.getItem('ara-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
              set(k,v){try{localStorage.setItem('ara-'+k,JSON.stringify(v))}catch(e){}if(SYNC_KEYS.includes(k))touchCfg()}};
 /* settings that are also kept on the locomotive (firmware v1.5+), so a new phone picks them up */
-const SYNC_KEYS=['build','buttons','tnames','tlims','tcaps','tshow','tempc','ymax','mom','vol','brightL','dimL','autoleds','battV','battAh'];
+const SYNC_KEYS=['build','buttons','tnames','tlims','tcaps','tshow','tempc','ymax','mom','vol','brightL','dimL','autoleds','battV','battAh','battInv'];
 let cfgCh=null,boardInfo=null,applying=false,pushTimer=null;
 
 /* readouts bar under the title: battery (and probe 1) on the left, speed (and probe 2) on the right */
@@ -111,15 +111,18 @@ function renderLampLv(){
   renderLampNote();
 }
 /* v1.11: the battery, 12 or 24 V and its amp-hours, kept on the board (firmware v2.2) */
-let battV=store.get('battV',24)===12?12:24,battAh=Math.round(+store.get('battAh',70))||70;
+let battV=store.get('battV',24)===12?12:24,battAh=Math.round(+store.get('battAh',70))||70,battInv=!!store.get('battInv',false);
 window.BATT_V=battV;window.BATT_AH=battAh;
 function syncBattUi(){document.querySelectorAll('[data-bv]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.bv===battV));
+  document.querySelectorAll('[data-bi]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.bi==='1')===battInv));
   $('battAh').value=battAh;window.BATT_V=battV;window.BATT_AH=battAh;renderBattNote()}
-function sendBatt(){if(fwAtLeast(2.2)){send('v'+battV);send('h'+battAh)}}
+function sendBatt(){if(fwAtLeast(2.2)){send('v'+battV);send('h'+battAh)}if(fwAtLeast(2.3))send('r'+(battInv?1:0))}
 function renderBattNote(){
   const n=$('battNote'),old=st.mode==='ble'&&!fwAtLeast(2.2);
   n.hidden=!old;n.textContent=old?'This main board firmware is fixed at 24 V and 70 Ah. Update it to v2.2 to use these settings.':'';
 }
+document.querySelectorAll('[data-bi]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.bi==='1';if(v===battInv)return;
+  battInv=v;store.set('battInv',battInv);syncBattUi();sendBatt()}));
 document.querySelectorAll('[data-bv]').forEach(b=>b.addEventListener('click',()=>{const v=+b.dataset.bv;if(v===battV)return;
   if(st.mode==='demo'&&st.vb!=null)st.vb=st.vb*v/battV;
   battV=v;store.set('battV',battV);syncBattUi();sendBatt();draw()}));
@@ -343,7 +346,7 @@ const cfgRev=()=>{try{return +localStorage.getItem('ara-cfgrev')||0}catch(e){ret
 function cfgObj(){
   return {r:cfgRev()||1,b:BUILD_KEYS.map(k=>build[k]?1:0).join(''),bt:btns.map(b=>b.f?[b.n,b.o,b.m,1]:[b.n,b.o,b.m]),
           tn:tNames,tl:tLims,tc:tCaps.map(x=>x?1:0),ts:tShows.map(x=>x?1:0),k:st.km?1:0,c:tempC?1:0,
-          a:[st.af,st.ar],y:+$('ymax').value,m:+$('mom').value,v:+$('vol').value,p:st.brightL,u:st.dimL,bv:battV,ba:battAh};
+          a:[st.af,st.ar],y:+$('ymax').value,m:+$('mom').value,v:+$('vol').value,p:st.brightL,u:st.dimL,bv:battV,ba:battAh,bi:battInv?1:0};
 }
 async function pushCfg(){
   if(!cfgCh)return;
@@ -374,6 +377,7 @@ function applyCfg(c){
     lampLvKey='';if(st.mode==='ble')sendLamps();
     if(c.bv===12||c.bv===24){battV=c.bv;store.set('battV',battV)}
     if(c.ba>=1&&c.ba<=250){battAh=Math.round(c.ba);store.set('battAh',battAh)}
+    if(c.bi!=null){battInv=!!c.bi;store.set('battInv',battInv)}
     syncBattUi();
     try{localStorage.setItem('ara-cfgrev',String(c.r||1))}catch(e){}
   }finally{applying=false}

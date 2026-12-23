@@ -1,5 +1,5 @@
 /*
-  araTrain Main Controller - firmware v2.2 (7.25" gauge ride-on, SyRen 25)
+  araTrain Main Controller - firmware v2.3 (7.25" gauge ride-on, SyRen 25)
   -------------------------------------------------------------------------
   Arduino Nano ESP32. Handles everything that moves or must be safe:
     - Bluetooth Low Energy link to the phone app
@@ -74,6 +74,7 @@
     P<n>    lamp brightness 5..100 %, every LED driver
     U<n>    dimmed brightness 5..100 %, every LED driver
     v<12|24> battery voltage; h<n> battery amp-hours 1..250 (v2.2)
+    r<1|0>  reverse the battery current reading, if the shunt is wired the other way (v2.3)
     P<d>=<n> / U<d>=<n>   the same for LED driver d (0..3) alone (v2.0)
     A<b>    follow direction on (1) / off (0)
     A<b><f><r> the same, and which LED drivers (0-3) it uses: f lights going forward, r in reverse,
@@ -97,7 +98,7 @@
             otherwise they apply at the next power-up.
     K       keep-alive (app sends every 500 ms)
   CONFIG characteristic (v1.5), read / write, up to 512 bytes:
-    read:   {"fw":"2.2","n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
+    read:   {"fw":"2.3","n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
     write:  the app's settings JSON (up to 440 bytes). Stored as-is; the board doesn't read it.
   STATUS notifies 17 bytes, little-endian (fits one BLE packet):
     [0] format 1   [1] speed % (int8)   [2] target (int8)   [3] warning bits
@@ -186,6 +187,7 @@ const float   BATTERY_AH_DEFAULT = 70.0; // 2 x 12 V 70 Ah in series = 70 Ah at 
 const float   AUTO_RESET_FULL_PER_12V = 12.8; // at switch-on, a resting battery at or above this (per 12 V block) resets the gauge (0 = off)
 volatile int   battVolts = BATT_VOLTS_DEFAULT;   // 12 or 24
 volatile float battAh    = BATTERY_AH_DEFAULT;   // 1..250
+volatile bool  inaInvert = false;   // v2.3: shunt or INA228 sense leads the other way round: flip current and charge
 inline int battBlocks() { return battVolts >= 24 ? 2 : 1; }
 const float   PEUKERT        = 1.10;   // typical AGM; 1.00 turns the heavy-load correction off
 const float   CHARGE_EFF     = 0.90;   // share of regenerated amp-hours credited back (lead-acid is not 100% efficient)
@@ -330,6 +332,7 @@ void settingsLoad() {
   syren2Fitted = setPrefs.getBool("syren2", SYREN2_FITTED);
   battVolts    = setPrefs.getInt("bv", BATT_VOLTS_DEFAULT) == 12 ? 12 : 24;
   battAh       = constrain(setPrefs.getFloat("bah", BATTERY_AH_DEFAULT), 1.0f, 250.0f);
+  inaInvert    = setPrefs.getBool("inainv", false);
   int af = setPrefs.getInt("autof", 0), ar = setPrefs.getInt("autor", 1);
   if (af >= 0 && af < NUM_LAMPS && ar >= 0 && ar < NUM_LAMPS && af != ar) { autoFront = af; autoRear = ar; }
   bleName      = setPrefs.getString("name", DEVICE_NAME);
@@ -352,7 +355,7 @@ void settingsSave() {
   setPrefs.putInt("vol", volume);
   setPrefs.putInt("tlim1", tempLimit[0]); setPrefs.putInt("tlim2", tempLimit[1]);
   setPrefs.putBool("syren2", syren2Fitted);
-  setPrefs.putInt("bv", battVolts); setPrefs.putFloat("bah", battAh);
+  setPrefs.putInt("bv", battVolts); setPrefs.putFloat("bah", battAh); setPrefs.putBool("inainv", inaInvert);
   setPrefs.putInt("autof", autoFront); setPrefs.putInt("autor", autoRear);   // Preferences skips the write when a value hasn't changed
   setDirty = false;
 }
@@ -360,7 +363,7 @@ void settingsSave() {
 // What the app reads from the CONFIG characteristic
 void configPublish() {
   if (!configChar) return;
-  String j = "{\"fw\":\"2.2\",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
+  String j = "{\"fw\":\"2.3\",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
              ",\"c\":" + (appCfg.length() ? appCfg : String("0")) + "}";
   configChar->setValue((uint8_t*)j.c_str(), j.length());
 }
@@ -640,6 +643,10 @@ void soundTask(void*) {
       lastIna = millis();
       float v, a, q;
       if (inaPoll(v, a, q)) {
+        static bool invWas = false;
+        bool inv = inaInvert;
+        if (inv) { a = -a; q = -q; }       // v2.3: + must mean drawn from the battery
+        if (inv != invWas) { invWas = inv; qPrev = q; }   // the setting just changed: don't count a jump
         inaV = v; inaA = a;
         float dt = (millis() - lastPoll) / 1000.0; lastPoll = millis();
         float dq = q - qPrev; qPrev = q;   // amp-hours since the last reading (+ = discharge)
@@ -714,6 +721,7 @@ void handleCommand(const char* c) {
               break;
     case 'v': battVolts = (n == 12) ? 12 : 24; settingsChanged(); break;          // v2.2: battery 12 or 24 V
     case 'h': battAh = constrain((float)n, 1.0f, 250.0f); settingsChanged(); break;   // v2.2: battery amp-hours
+    case 'r': inaInvert = (n == 1); settingsChanged(); break;                       // v2.3: reverse the current reading
     case 'X': targetSpeed = 0; stopping = true; Serial.println("STOP (X) from the app"); break;
     case 'B': braking = (n == 1); sound(SND_BRAKE, braking); break;
     case 'M': momentum = constrain(n, 0, 10); settingsChanged(); break;
@@ -837,7 +845,7 @@ void setup() {
     unsigned long t0 = millis();
     while (!Serial && millis() - t0 < 8000) delay(10);
     delay(300);
-    Serial.printf("\naraTrain firmware v2.2 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
+    Serial.printf("\naraTrain firmware v2.3 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
   }
   cmdQueue = xQueueCreate(16, 24);       // first: applyLights() below already queues a message for the sound board
   sndQueue = xQueueCreate(32, sizeof(SndMsg));
@@ -961,7 +969,7 @@ void loop() {
   static bool serialWas = false; static unsigned long lastBeat = 0;
   bool serialNow = (bool)Serial;
   if (serialNow && !serialWas) {
-    Serial.printf("\naraTrain firmware v2.2 running. Bluetooth %s as %s. Send \"reset ble\" to clear the name and PIN.\n",
+    Serial.printf("\naraTrain firmware v2.3 running. Bluetooth %s as %s. Send \"reset ble\" to clear the name and PIN.\n",
                   connected ? "connected" : "advertising", bleName.c_str());
     lastBeat = now;
   }
