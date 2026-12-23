@@ -3,7 +3,7 @@ function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 const store={get(k,d){try{const v=localStorage.getItem('ara-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
              set(k,v){try{localStorage.setItem('ara-'+k,JSON.stringify(v))}catch(e){}if(SYNC_KEYS.includes(k))touchCfg()}};
 /* settings that are also kept on the locomotive (firmware v1.5+), so a new phone picks them up */
-const SYNC_KEYS=['build','buttons','tnames','tlims','tcaps','tshow','tempc','ymax','mom','vol','bright','dimPct','autoleds'];
+const SYNC_KEYS=['build','buttons','tnames','tlims','tcaps','tshow','tempc','ymax','mom','vol','brightL','dimL','autoleds'];
 let cfgCh=null,boardInfo=null,applying=false,pushTimer=null;
 
 /* readouts bar under the title: battery (and probe 1) on the left, speed (and probe 2) on the right */
@@ -35,7 +35,7 @@ $('stop2').addEventListener('click',()=>$('stop').click());
 $('stop').addEventListener('click',()=>buzz(80));
 
 /* settings are remembered between visits and sent to the train on every connect */
-[['ymax','ymax'],['mom','mom'],['vol','vol'],['pbr','bright'],['udim','dimPct']].forEach(([id,k])=>{
+[['ymax','ymax'],['mom','mom'],['vol','vol']].forEach(([id,k])=>{
   const el=$(id),v=store.get(k,null);
   if(v!==null&&v>=+el.min&&v<=+el.max){el.value=v;el.dispatchEvent(new Event('input'))}
   el.addEventListener('change',()=>store.set(k,+el.value));
@@ -79,6 +79,39 @@ window.BUILD=build;                                       /* read by the driving
 let btns=store.get('buttons',null);if(!Array.isArray(btns))btns=DEF_BTNS.map(b=>({...b}));
 const fitted=o=>{const d=OUTS.find(x=>x.o===o);return !!d&&[].concat(d.need||[]).every(k=>build[k])};   /* need: one flag or a list */
 const outOn=o=>o[0]==='L'?!!st.lights[+o[1]]:!!st.relays[+o[1]];
+/* v1.10: brightness and dimmed brightness for each LED driver (firmware v2.0 keeps them per driver).
+   Older firmware has one pair for all, so it is sent LED driver 1's levels. Earlier app versions kept one pair: start from it. */
+const lvOk=(v,d)=>Array.isArray(v)&&v.length===4&&v.every(x=>x>=5&&x<=100)?v.map(Number):Array(4).fill(d);
+st.brightL=lvOk(store.get('brightL',null),store.get('bright',100));st.dimL=lvOk(store.get('dimL',null),store.get('dimPct',25));
+function sendLamp(i){
+  if(fwAtLeast(2))send('P'+i+'='+st.brightL[i]),send('U'+i+'='+st.dimL[i]);
+  else if(i===0)send('P'+st.brightL[0]),send('U'+st.dimL[0]);
+}
+function sendLamps(){if(fwAtLeast(2))for(let i=0;i<4;i++)sendLamp(i);else sendLamp(0)}
+let lampLvKey='';
+function renderLampLv(){
+  const ds=[0,1,2,3].filter(i=>fitted('L'+i));
+  const name=i=>{const b=btns.find(x=>x.o==='L'+i);return (b?b.n+' · ':'')+'LED driver '+(i+1)};
+  const key=ds.map(i=>name(i)).join('|');if(key===lampLvKey)return;lampLvKey=key;
+  const box=$('lampLv');box.replaceChildren();
+  ds.forEach(i=>{
+    const w=document.createElement('div');w.className='lamplv';
+    const h=document.createElement('div');h.className='lvname';h.textContent=name(i);w.appendChild(h);
+    [['brightL','Brightness'],['dimL','Dimmed']].forEach(([k,t])=>{
+      const l=document.createElement('label');l.className='sl';const v=document.createElement('span');v.textContent=st[k][i];
+      const r=document.createElement('input');r.type='range';r.min=5;r.max=100;r.step=5;r.value=st[k][i];r.setAttribute('aria-label',name(i)+' '+t.toLowerCase());
+      r.addEventListener('input',()=>{st[k][i]=+r.value;v.textContent=r.value;draw()});
+      r.addEventListener('change',()=>{store.set(k,st[k]);sendLamp(i)});
+      l.append(t+' ',v,'%',r);w.appendChild(l);
+    });
+    box.appendChild(w);
+  });
+  renderLampNote();
+}
+function renderLampNote(){
+  const n=$('lampLvNote'),old=st.mode==='ble'&&!fwAtLeast(2);
+  n.hidden=!old;n.textContent=old?'This main board firmware has one brightness for every lamp, so it uses LED driver 1\'s levels. Update it to v2.0 for a level per lamp.':'';
+}
 /* Follow direction is bound to two buttons, chosen in Settings: a forward button and a reverse button.
    Their LED drivers (af, ar) are what the board is told (A1fr, firmware v1.7+; older firmware always uses 1 and 2).
    With it on, either button switches the pair, and the button for the selected direction shows lit, as does its
@@ -117,6 +150,7 @@ function syncOutputs(){
     b.textContent=b.dataset.n+(fl?' · flashing':'')+hold});
 }
 function renderDrive(){
+  renderLampLv();
   /* Follow direction needs its forward and reverse buttons (on fitted LED drivers); without them it goes off and is hidden */
   const autoOk=st.af!==st.ar&&!!dirBtn(st.af)&&!!dirBtn(st.ar);
   if(!autoOk&&st.auto){setAuto(false);return}          /* setAuto draws the buttons again */
@@ -285,7 +319,7 @@ const cfgRev=()=>{try{return +localStorage.getItem('ara-cfgrev')||0}catch(e){ret
 function cfgObj(){
   return {r:cfgRev()||1,b:BUILD_KEYS.map(k=>build[k]?1:0).join(''),bt:btns.map(b=>b.f?[b.n,b.o,b.m,1]:[b.n,b.o,b.m]),
           tn:tNames,tl:tLims,tc:tCaps.map(x=>x?1:0),ts:tShows.map(x=>x?1:0),k:st.km?1:0,c:tempC?1:0,
-          a:[st.af,st.ar],y:+$('ymax').value,m:+$('mom').value,v:+$('vol').value,p:+$('pbr').value,u:+$('udim').value};
+          a:[st.af,st.ar],y:+$('ymax').value,m:+$('mom').value,v:+$('vol').value,p:st.brightL,u:st.dimL};
 }
 async function pushCfg(){
   if(!cfgCh)return;
@@ -309,7 +343,11 @@ function applyCfg(c){
     if(c.k!=null&&!!c.k!==!!st.km)$('gUnits').click();
     if(c.c!=null){tempC=!!c.c;store.set('tempc',tempC)}
     if(Array.isArray(c.a)&&c.a.length===2&&c.a[0]!==c.a[1]){st.af=+c.a[0];st.ar=+c.a[1];store.set('autoleds',[st.af,st.ar]);renderAutoSel()}
-    setSlider('ymax',c.y);setSlider('mom',c.m);setSlider('vol',c.v);setSlider('pbr',c.p);setSlider('udim',c.u);
+    setSlider('ymax',c.y);setSlider('mom',c.m);setSlider('vol',c.v);
+    /* lamp levels: a list per driver (app v1.10), or one number for all (earlier versions) */
+    [['p','brightL'],['u','dimL']].forEach(([ck,k])=>{const v=c[ck];if(v==null)return;
+      st[k]=Array.isArray(v)?lvOk(v,st[k][0]):(v>=5&&v<=100?Array(4).fill(+v):st[k]);store.set(k,st[k])});
+    lampLvKey='';if(st.mode==='ble')sendLamps();
     try{localStorage.setItem('ara-cfgrev',String(c.r||1))}catch(e){}
   }finally{applying=false}
   renderDrive();renderRows();renderGauges();renderTemps();syncUnits();lastAlerts=null;draw();
@@ -325,6 +363,16 @@ async function syncCfg(){
 $('gUnits').addEventListener('click',()=>touchCfg());
 
 /* ---------- Settings > Bluetooth: the locomotive's name and PIN ---------- */
+/* firmware v2.0: why the board stopped the train, and each time the e-stop input read open (packet type 4) */
+function onDiag(d){
+  const cause=d.getUint8(1),ms=d.getUint16(2,true),trip=d.getUint8(5)===1;
+  let m='';
+  if(cause===1)m=trip?'Stopped by the e-stop input: it read open for '+ms+' ms. Move the throttle to drive on.'
+                     :'The e-stop input read open for '+ms+' ms (too short to stop the train).';
+  else if(cause===2)m='Stopped: no signal from the phone for 1.5 s. Move the throttle to drive on.';
+  if(!m)return;
+  log('board: '+m);if(trip||cause===2){setStatus(m);buzz([120,60,120])}
+}
 /* Settings > App: the main board's firmware version, read on connect and remembered for when the app is offline */
 function renderFw(){
   let last=null;try{last=localStorage.getItem('araFw')}catch(_){}
@@ -336,7 +384,7 @@ function renderFw(){
   }else $('fwMsg').textContent=last?'Main board firmware v'+last+' (last connection).':'Main board firmware: connect to the locomotive to read it.';
 }
 function renderBt(){
-  renderFw();
+  renderFw();renderLampNote();
   const live=st.mode==='ble'&&!!boardInfo;
   ['btName','btUsePin','btPin','btSave'].forEach(id=>$(id).disabled=!live);
   if(!live){

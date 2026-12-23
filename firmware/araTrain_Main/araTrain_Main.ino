@@ -1,5 +1,5 @@
 /*
-  araTrain Main Controller - firmware v1.9 (7.25" gauge ride-on, SyRen 25)
+  araTrain Main Controller - firmware v2.0 (7.25" gauge ride-on, SyRen 25)
   -------------------------------------------------------------------------
   Arduino Nano ESP32. Handles everything that moves or must be safe:
     - Bluetooth Low Energy link to the phone app
@@ -32,12 +32,13 @@
       TEMP_HOT_MAX % until it cools by TEMP_HYST degrees. A missing probe is
       simply reported as missing.
     - failsafes: phone disconnect, missing keep-alive, or wired e-stop -> stop
-      (v1.9: the e-stop input is debounced, 30 ms, so motor noise can't stop the train)
+      (v1.9: the e-stop input is debounced, 30 ms, so motor noise can't stop the train; v2.0: 100 ms, and the
+      app is told each time the input opens, for how long, and whether it stopped the train)
     - the electronics are powered from BEFORE the contactor, so this board stays
       awake when the e-stop drops traction power. It holds the throttle at zero
       and re-initialises the SyRen (autobaud) when traction power returns.
     - settings kept in flash (v1.5): speed limit, momentum, lamp brightness, dimmed
-      brightness, volume, temperature limits and whether SyRen 2 is fitted are saved
+      brightness (v2.0: for each LED driver), volume, temperature limits and whether SyRen 2 is fitted are saved
       when the app changes them and used from power-up, before any phone connects.
       The app's own settings (board build, buttons, probe labels, units) are kept
       here too, so a new phone picks them up. All of it survives firmware updates.
@@ -69,8 +70,9 @@
     Y<n>    speed limit 10..100 %
     L<i><b> lamp i (0 front, 1 rear, 2 aux 1, 3 aux 2) on/off   L11, L21
     D<b>    dim the lamps (1) / full brightness (0)
-    P<n>    lamp brightness 5..100 %
-    U<n>    dimmed brightness 5..100 %
+    P<n>    lamp brightness 5..100 %, every LED driver
+    U<n>    dimmed brightness 5..100 %, every LED driver
+    P<d>=<n> / U<d>=<n>   the same for LED driver d (0..3) alone (v2.0)
     A<b>    follow direction on (1) / off (0)
     A<b><f><r> the same, and which LED drivers (0-3) it uses: f lights going forward, r in reverse,
             both switched by f's L command. Saved. A101 = on, drivers 1 and 2 (the default)   (v1.7)
@@ -93,7 +95,7 @@
             otherwise they apply at the next power-up.
     K       keep-alive (app sends every 500 ms)
   CONFIG characteristic (v1.5), read / write, up to 512 bytes:
-    read:   {"fw":"1.9","n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
+    read:   {"fw":"2.0","n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
     write:  the app's settings JSON (up to 440 bytes). Stored as-is; the board doesn't read it.
   STATUS notifies 17 bytes, little-endian (fits one BLE packet):
     [0] format 1   [1] speed % (int8)   [2] target (int8)   [3] warning bits
@@ -169,7 +171,7 @@ const float   STOP_SECONDS   = 2.0;    // full speed -> 0 on STOP or a failsafe
 const float   BRAKE_SECONDS  = 3.0;    // full speed -> 0 while brake is held
 const unsigned long KEEPALIVE_TIMEOUT = 1500;   // ms without commands -> stop
 const bool    USE_ESTOP_INPUT = true;  // bench testing without the button: jumper D10 to GND
-const unsigned long ESTOP_DEBOUNCE_MS = 30;  // v1.9: the contact must read open this long, so motor noise can't trip it
+const unsigned long ESTOP_DEBOUNCE_MS = 100; // the contact must read open this long (v1.9: 30 ms, v2.0: 100 ms), so noise or a jolt can't trip it
 const bool    RGB_SWAP_GREEN_BLUE = false; // a few early Nano ESP32 boards have the RGB LED's green and blue swapped
 const float   VBAT_LOW       = 23.0;   // 2 x 12 V AGM under load (~11.5 V each)
 const uint8_t INA_ADDR       = 0x40;   // INA228, A0 and A1 to GND
@@ -222,6 +224,11 @@ int   momentum = 3;
 int   maxSpeed = 60;
 bool  braking = false, stopping = false, estop = false, lowBatt = false;
 bool  linkFault = false;            // phone link lost while moving; cleared by the next command
+// v2.0 diagnostics, sent to the app as packet type 4: why the board last stopped the train, and every time the
+// e-stop input read open (how long, and whether that was long enough to stop the train)
+uint8_t  diagCause = 0, diagCount = 0;   // cause: 1 e-stop input opened, 2 keep-alive lost
+uint16_t diagOpenMs = 0;
+bool     diagTripped = false, diagPending = false;
 unsigned long cmdFlashAt = 0;       // when the last command (other than keep-alive) arrived
 bool  syrenReady = false;          // SyRen has had its autobaud byte since it last powered up
 unsigned long syrenInitAt = 2000;  // when to send it (ms); pushed back while traction power is off
@@ -229,7 +236,7 @@ bool  lights[NUM_LAMPS] = { true, false, false, false };
 bool  flashing[NUM_LAMPS] = { false, false, false, false };   // v1.6: flash while on, 1 Hz (0.5 s on, 0.5 s off)
 bool  lampsDimmed = false;
 bool  relayOn[NUM_RELAYS] = { false };
-int   brightPct = 100, dimPct = 25;
+int   brightPct[NUM_LAMPS] = {100, 100, 100, 100}, dimPct[NUM_LAMPS] = {25, 25, 25, 25};   // v2.0: each LED driver has its own
 float lampLevel[NUM_LAMPS] = { 0, 0, 0, 0 };         // current brightness 0..1, fades toward its target
 bool  autoHeadlights = true;
 int   autoFront = 0, autoRear = 1;     // v1.7: which LED drivers follow direction (set from the app, saved)
@@ -303,8 +310,12 @@ void settingsLoad() {
   setPrefs.begin("settings", false);
   maxSpeed     = constrain(setPrefs.getInt("ymax", maxSpeed), 10, 100);
   momentum     = constrain(setPrefs.getInt("mom", momentum), 0, 10);
-  brightPct    = constrain(setPrefs.getInt("bright", brightPct), 5, 100);
-  dimPct       = constrain(setPrefs.getInt("dim", dimPct), 5, 100);
+  int b0 = constrain(setPrefs.getInt("bright", 100), 5, 100), d0 = constrain(setPrefs.getInt("dim", 25), 5, 100);   // before v2.0: one for all
+  for (int i = 0; i < NUM_LAMPS; i++) {
+    char k[8];
+    snprintf(k, sizeof k, "bright%d", i); brightPct[i] = constrain(setPrefs.getInt(k, b0), 5, 100);
+    snprintf(k, sizeof k, "dim%d", i);    dimPct[i]    = constrain(setPrefs.getInt(k, d0), 5, 100);
+  }
   volume       = constrain(setPrefs.getInt("vol", volume), 0, 30);
   tempLimit[0] = constrain(setPrefs.getInt("tlim1", tempLimit[0]), 0, 150);
   tempLimit[1] = constrain(setPrefs.getInt("tlim2", tempLimit[1]), 0, 150);
@@ -323,7 +334,11 @@ void settingsChanged() { setDirty = true; setDirtyAt = millis(); }
 
 void settingsSave() {
   setPrefs.putInt("ymax", maxSpeed);  setPrefs.putInt("mom", momentum);
-  setPrefs.putInt("bright", brightPct); setPrefs.putInt("dim", dimPct);
+  for (int i = 0; i < NUM_LAMPS; i++) {
+    char k[8];
+    snprintf(k, sizeof k, "bright%d", i); setPrefs.putInt(k, brightPct[i]);
+    snprintf(k, sizeof k, "dim%d", i);    setPrefs.putInt(k, dimPct[i]);
+  }
   setPrefs.putInt("vol", volume);
   setPrefs.putInt("tlim1", tempLimit[0]); setPrefs.putInt("tlim2", tempLimit[1]);
   setPrefs.putBool("syren2", syren2Fitted);
@@ -334,7 +349,7 @@ void settingsSave() {
 // What the app reads from the CONFIG characteristic
 void configPublish() {
   if (!configChar) return;
-  String j = "{\"fw\":\"1.9\",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
+  String j = "{\"fw\":\"2.0\",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
              ",\"c\":" + (appCfg.length() ? appCfg : String("0")) + "}";
   configChar->setValue((uint8_t*)j.c_str(), j.length());
 }
@@ -462,15 +477,16 @@ void applyLights() {                   // called every 50 ms
   }
   bool flashPhase = (millis() / 500) % 2 == 0;
   for (int i = 0; i < NUM_LAMPS; i++) if (flashing[i] && on[i]) on[i] = flashPhase;
-  float target = (lampsDimmed ? dimPct : brightPct) / 100.0f;
+  float target[NUM_LAMPS];
+  for (int i = 0; i < NUM_LAMPS; i++) target[i] = (lampsDimmed ? dimPct[i] : brightPct[i]) / 100.0f;
   for (int i = 0; i < NUM_LAMPS; i++) {
-    float t = on[i] ? target : 0;
+    float t = on[i] ? target[i] : 0;
     float step = flashing[i] ? 1.0f : 0.1f;   // fade: full change in about half a second; a flashing lamp switches at once
     lampLevel[i] += constrain(t - lampLevel[i], -step, step);
     lampWrite(i, lampLevel[i]);
   }
   // aux 2 on the sound board: send its target brightness when it changes; the sound Nano fades to it
-  int aux2 = on[3] ? (int)round(target * 100) : 0;
+  int aux2 = on[3] ? (int)round(target[3] * 100) : 0;
   if (aux2 != lastSentAux2) { sound(SND_LAMP, 0, (uint8_t)aux2); lastSentAux2 = aux2; }
 }
 
@@ -691,8 +707,12 @@ void handleCommand(const char* c) {
     case 'L': { int i = c[1] - '0'; if (i >= 0 && i < NUM_LAMPS) lights[i] = (c[2] == '1'); } break;
     case 'F': { int i = c[1] - '0'; if (i >= 0 && i < NUM_LAMPS) flashing[i] = (c[2] == '1'); } break;
     case 'D': lampsDimmed = (n == 1); break;
-    case 'P': brightPct = constrain(n, 5, 100); settingsChanged(); break;
-    case 'U': dimPct = constrain(n, 5, 100); settingsChanged(); break;
+    case 'P': case 'U': {               // P<pct> / U<pct>: every LED driver; v2.0: P<driver>=<pct> / U<driver>=<pct>: one driver
+                int* lv = c[0] == 'P' ? brightPct : dimPct;
+                if (c[1] >= '0' && c[1] <= '9' && c[2] == '=') { int i = c[1] - '0'; if (i < NUM_LAMPS) lv[i] = constrain(atoi(c + 3), 5, 100); }
+                else for (int i = 0; i < NUM_LAMPS; i++) lv[i] = constrain(n, 5, 100);
+                settingsChanged();
+              } break;
     case 'A': autoHeadlights = (c[1] == '1');
               if (strlen(c) >= 4) {
                 int f = c[2] - '0', r = c[3] - '0';
@@ -803,7 +823,7 @@ void setup() {
     unsigned long t0 = millis();
     while (!Serial && millis() - t0 < 8000) delay(10);
     delay(300);
-    Serial.printf("\naraTrain firmware v1.9 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
+    Serial.printf("\naraTrain firmware v2.0 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
   }
   cmdQueue = xQueueCreate(16, 24);       // first: applyLights() below already queues a message for the sound board
   sndQueue = xQueueCreate(32, sizeof(SndMsg));
@@ -932,15 +952,22 @@ void loop() {
   }
   if (targetSpeed != 0 && now - lastCmd > KEEPALIVE_TIMEOUT) {
     targetSpeed = 0; stopping = true; linkFault = true;
+    diagCause = 2; diagPending = true;
     Serial.println("No keep-alive - stopping");
   }
   // v1.9: debounced. A glitch on the e-stop wire (a motor reversing at speed) used to read as "open" for one pass
   // and stop the train. The real e-stop opens the contactor itself, so 30 ms here costs nothing in safety.
   static unsigned long estopOpenSince = 0;
+  static bool estopTripped = false;
   bool estopRaw = USE_ESTOP_INPUT && digitalRead(PIN_ESTOP) == HIGH;  // contact open
-  if (!estopRaw) estopOpenSince = 0;
-  else if (!estopOpenSince) estopOpenSince = now ? now : 1;
+  if (estopRaw) { if (!estopOpenSince) { estopOpenSince = now ? now : 1; estopTripped = false; } }
+  else if (estopOpenSince) {           // closed again: tell the app how long it was open
+    diagOpenMs = (uint16_t)min(now - estopOpenSince, 65000UL); diagTripped = estopTripped;
+    diagCount++; diagCause = 1; diagPending = true;
+    estopOpenSince = 0;
+  }
   estop = estopRaw && now - estopOpenSince >= ESTOP_DEBOUNCE_MS;
+  if (estop) estopTripped = true;
   if (estop) {
     // Traction power is off (contactor open). Hold everything at zero; the
     // driver has to move the throttle again after the e-stop is released.
@@ -1023,6 +1050,13 @@ void loop() {
                       (uint8_t)cal, (uint8_t)(cal >> 8), (uint8_t)MAGNETS,
                       (uint8_t)((calActive ? 1 : 0) | (calRejected ? 2 : 0)) };
     statusChar->setValue(o, sizeof(o));
+    statusChar->notify();
+  }
+
+  if (connected && diagPending) {       // v2.0: packet type 4, see diagCause
+    diagPending = false;
+    uint8_t g[6] = { 4, diagCause, (uint8_t)(diagOpenMs & 0xFF), (uint8_t)(diagOpenMs >> 8), diagCount, (uint8_t)(diagTripped ? 1 : 0) };
+    statusChar->setValue(g, sizeof(g));
     statusChar->notify();
   }
 
