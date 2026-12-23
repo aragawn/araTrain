@@ -1,5 +1,5 @@
 /*
-  araTrain Main Controller - firmware v2.0 (7.25" gauge ride-on, SyRen 25)
+  araTrain Main Controller - firmware v2.1 (7.25" gauge ride-on, SyRen 25)
   -------------------------------------------------------------------------
   Arduino Nano ESP32. Handles everything that moves or must be safe:
     - Bluetooth Low Energy link to the phone app
@@ -32,6 +32,7 @@
       TEMP_HOT_MAX % until it cools by TEMP_HYST degrees. A missing probe is
       simply reported as missing.
     - failsafes: phone disconnect, missing keep-alive, or wired e-stop -> stop
+      (v2.1: fixed a false keep-alive stop when a command arrived as the clock ticked; timeout 2 s)
       (v1.9: the e-stop input is debounced, 30 ms, so motor noise can't stop the train; v2.0: 100 ms, and the
       app is told each time the input opens, for how long, and whether it stopped the train)
     - the electronics are powered from BEFORE the contactor, so this board stays
@@ -95,7 +96,7 @@
             otherwise they apply at the next power-up.
     K       keep-alive (app sends every 500 ms)
   CONFIG characteristic (v1.5), read / write, up to 512 bytes:
-    read:   {"fw":"2.0","n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
+    read:   {"fw":"2.1","n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
     write:  the app's settings JSON (up to 440 bytes). Stored as-is; the board doesn't read it.
   STATUS notifies 17 bytes, little-endian (fits one BLE packet):
     [0] format 1   [1] speed % (int8)   [2] target (int8)   [3] warning bits
@@ -169,7 +170,7 @@ const bool    SYREN2_REVERSED = false; // true if motor 2 faces the other way (o
 const uint8_t SOUND_ADDR     = 0x42;             // must match the sound module
 const float   STOP_SECONDS   = 2.0;    // full speed -> 0 on STOP or a failsafe
 const float   BRAKE_SECONDS  = 3.0;    // full speed -> 0 while brake is held
-const unsigned long KEEPALIVE_TIMEOUT = 1500;   // ms without commands -> stop
+const unsigned long KEEPALIVE_TIMEOUT = 2000;   // ms without commands -> stop (v2.1: 2 s; the app now sends every 250 ms)
 const bool    USE_ESTOP_INPUT = true;  // bench testing without the button: jumper D10 to GND
 const unsigned long ESTOP_DEBOUNCE_MS = 100; // the contact must read open this long (v1.9: 30 ms, v2.0: 100 ms), so noise or a jolt can't trip it
 const bool    RGB_SWAP_GREEN_BLUE = false; // a few early Nano ESP32 boards have the RGB LED's green and blue swapped
@@ -349,7 +350,7 @@ void settingsSave() {
 // What the app reads from the CONFIG characteristic
 void configPublish() {
   if (!configChar) return;
-  String j = "{\"fw\":\"2.0\",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
+  String j = "{\"fw\":\"2.1\",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
              ",\"c\":" + (appCfg.length() ? appCfg : String("0")) + "}";
   configChar->setValue((uint8_t*)j.c_str(), j.length());
 }
@@ -824,7 +825,7 @@ void setup() {
     unsigned long t0 = millis();
     while (!Serial && millis() - t0 < 8000) delay(10);
     delay(300);
-    Serial.printf("\naraTrain firmware v2.0 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
+    Serial.printf("\naraTrain firmware v2.1 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
   }
   cmdQueue = xQueueCreate(16, 24);       // first: applyLights() below already queues a message for the sound board
   sndQueue = xQueueCreate(32, sizeof(SndMsg));
@@ -910,6 +911,9 @@ void loop() {
 
   char buf[24];
   while (xQueueReceive(cmdQueue, buf, 0) == pdTRUE) handleCommand(buf);
+  // v2.1: read the clock again. handleCommand() stamps lastCmd with millis(); if that ticked past "now", now - lastCmd
+  // came out as -1, which unsigned is 4294967295 ms: a false "no keep-alive" that stopped the train at random.
+  now = millis();
 
   // v1.5: settings to flash, the app's settings JSON, restarts for a new name or PIN, recovery over USB
   if (setDirty && now - setDirtyAt > 2000) settingsSave();
@@ -945,7 +949,7 @@ void loop() {
   static bool serialWas = false; static unsigned long lastBeat = 0;
   bool serialNow = (bool)Serial;
   if (serialNow && !serialWas) {
-    Serial.printf("\naraTrain firmware v2.0 running. Bluetooth %s as %s. Send \"reset ble\" to clear the name and PIN.\n",
+    Serial.printf("\naraTrain firmware v2.1 running. Bluetooth %s as %s. Send \"reset ble\" to clear the name and PIN.\n",
                   connected ? "connected" : "advertising", bleName.c_str());
     lastBeat = now;
   }
@@ -968,7 +972,7 @@ void loop() {
     BLEDevice::startAdvertising();
     Serial.println("Phone disconnected - stopping");
   }
-  if (targetSpeed != 0 && now - lastCmd > KEEPALIVE_TIMEOUT) {
+  if (targetSpeed != 0 && (long)(now - lastCmd) > (long)KEEPALIVE_TIMEOUT) {
     targetSpeed = 0; stopping = true; linkFault = true;
     diagCause = 2; diagPending = true;
     Serial.printf("No keep-alive for %lu ms - stopping\n", now - lastCmd);
