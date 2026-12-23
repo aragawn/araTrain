@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.12.1"
+APP_VERSION = "1.13.0"
 SRC = "template.html"
 OUT = "app"
 
@@ -321,6 +321,8 @@ page = f"""<!DOCTYPE html>
         <h3>Battery</h3>
         <div class="unit"><span>Battery voltage</span><div class="seg" role="group" aria-label="Battery voltage"><button data-bv="12">12 V</button><button data-bv="24">24 V</button></div></div>
         <label class="sl">Battery capacity (amp-hours)<input id="battAh" type="number" min="1" max="250" step="1" value="70" inputmode="numeric"></label>
+        <div class="unit"><span>Current reading</span><div class="seg" role="group" aria-label="Current reading"><button data-bi="0">Normal</button><button data-bi="1">Reversed</button></div></div>
+        <p class="hint">Choose Reversed if the top bar says "regen" while the motor is driving or the lamps are on: the shunt or the INA228's sense leads are the other way round. Afterwards, press Reset after charging on the Gauges screen once the battery is full, because the gauge will have counted the wrong way. Needs main board firmware v2.3.</p>
         <p class="hint">Used for the low-battery warning, the charge gauge and the resting-voltage check. Kept on the locomotive (main board firmware v2.2 or later).</p>
         <p class="hint" id="battNote" hidden></p>
       </div>
