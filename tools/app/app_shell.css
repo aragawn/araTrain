@@ -148,3 +148,10 @@ label.ck2 small{color:var(--mute);font-size:13px}
 .lamplv:first-child{border-top:0;margin-top:4px}
 .lamplv .lvname{font-weight:600;font-size:14px;margin-top:8px;color:var(--ink,inherit)}
 .lamplv .sl{margin-top:4px}
+/* v1.11: battery capacity field */
+#battAh{display:block;width:100%;min-height:44px;margin-top:4px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;font-size:16px}
+/* v1.12: Settings is a menu of pages */
+.menu button.go{margin-top:8px;text-align:left}
+.menu button.go:first-of-type{margin-top:2px}
+.menu .gt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 0}
+.menu .gt small{font-size:13px;font-weight:400;color:var(--mute);line-height:1.25}
