@@ -91,7 +91,7 @@ const dirBtn=i=>btns.find(b=>b.o==='L'+i&&fitted(b.o));                         
 function tCmd(){return 'T'+(st.thr===0?(st.dir<0?'-':'+'):'')+st.dir*st.thr}
 const fwAtLeast=v=>{const f=boardInfo&&parseFloat(boardInfo.fw);return !!f&&f>=v};
 function sendAuto(){send('A'+(st.auto?1:0)+(fwAtLeast(1.7)?''+st.af+st.ar:''))}
-setAuto=function(on){st.auto=on;$('auto').setAttribute('aria-pressed',on);sendAuto();syncOutputs()};
+setAuto=function(on){st.auto=on;$('auto').setAttribute('aria-pressed',on);sendAuto();renderDrive()};   /* redraw: the pair joins into one button */
 /* flashing (firmware v1.6+): the board flashes an LED driver that is on while its flash flag is set */
 st.flash=[false,false,false,false];
 function setFlash(o,f){const i=+o[1];if(o[0]!=='L'||st.flash[i]===!!f)return;st.flash[i]=!!f;send('F'+i+(f?1:0))}
@@ -107,17 +107,28 @@ function setOut(o,on){
   syncOutputs();
 }
 function syncOutputs(){
-  document.querySelectorAll('#outBtns [data-o]').forEach(b=>{const o=b.dataset.o,auto=isPair(o),lit=auto?pairLit(o):outOn(o),
-    fl=o[0]==='L'&&lit&&st.flash[+o[1]];
+  document.querySelectorAll('#outBtns [data-o]').forEach(b=>{const o=b.dataset.o,hold=b.dataset.m==='h'?' (hold)':'';
+    if(b.dataset.pair){             /* Follow direction: one button switches the pair; it shows on or off, whichever end is lit */
+      const lit=!!st.lights[st.af],fl=lit&&st.flash[st.af];
+      b.setAttribute('aria-pressed',lit);b.classList.toggle('flashing',!!fl);
+      b.textContent='Following direction · '+(fl?'flashing':lit?'on':'off')+hold;return}
+    const lit=outOn(o),fl=o[0]==='L'&&lit&&st.flash[+o[1]];
     b.setAttribute('aria-pressed',lit);b.classList.toggle('flashing',!!fl);
-    b.textContent=b.dataset.n+(auto?' · auto':'')+(fl?' · flashing':'')+(b.dataset.m==='h'?' (hold)':'')});
+    b.textContent=b.dataset.n+(fl?' · flashing':'')+hold});
 }
 function renderDrive(){
+  /* Follow direction needs its forward and reverse buttons (on fitted LED drivers); without them it goes off and is hidden */
+  const autoOk=st.af!==st.ar&&!!dirBtn(st.af)&&!!dirBtn(st.ar);
+  if(!autoOk&&st.auto){setAuto(false);return}          /* setAuto draws the buttons again */
+  $('auto').hidden=!autoOk;$('dimBtn').classList.toggle('wide',!autoOk);
   const box=$('outBtns');box.replaceChildren();
-  const list=btns.filter(b=>fitted(b.o));
+  /* while following direction, the forward and reverse buttons become one wide button at the top */
+  const fb=st.auto?dirBtn(st.af):null,rb=st.auto?dirBtn(st.ar):null;
+  const rest=btns.filter(b=>fitted(b.o)&&b!==fb&&b!==rb),list=fb?[fb,...rest]:rest;
   list.forEach((c,k)=>{
     const b=document.createElement('button');b.className='tog';b.dataset.o=c.o;b.dataset.m=c.m;b.dataset.n=c.n||'Button';
-    if(list.length%2&&k===list.length-1)b.classList.add('wide');
+    if(c===fb){b.dataset.pair='1';b.classList.add('wide','follow')}
+    else if(rest.length%2&&c===rest[rest.length-1])b.classList.add('wide');
     if(c.m==='h'){
       const on=()=>{if(isPair(c.o)){if(!st.lights[st.af]){pairFlash(c.f);pairSet(true)}}else if(!outOn(c.o)){setFlash(c.o,c.f);setOut(c.o,true)}},
         off=()=>{if(isPair(c.o)){if(st.lights[st.af])pairSet(false)}else if(outOn(c.o))setOut(c.o,false)};
@@ -140,10 +151,6 @@ function renderDrive(){
   if(!list.length){const p=document.createElement('p');p.className='hint';p.textContent='No output buttons. Add some in Settings.';box.appendChild(p)}
   $('soundSec').hidden=!build.sound;$('volRow').hidden=!build.sound;
   $('volNote').textContent=build.amp?'':' (line level)';
-  /* Follow direction needs its forward and reverse buttons (on fitted LED drivers); without them it goes off and is hidden */
-  const autoOk=st.af!==st.ar&&!!dirBtn(st.af)&&!!dirBtn(st.ar);
-  if(!autoOk&&st.auto)setAuto(false);
-  $('auto').hidden=!autoOk;$('dimBtn').classList.toggle('wide',!autoOk);
   syncOutputs();
 }
 /* readings that need optional parts: speed and distance (Hall sensor), Battery (INA228) */
