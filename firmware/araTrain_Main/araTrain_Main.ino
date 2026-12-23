@@ -1,5 +1,5 @@
 /*
-  araTrain Main Controller - firmware v1.8 (7.25" gauge ride-on, SyRen 25)
+  araTrain Main Controller - firmware v1.9 (7.25" gauge ride-on, SyRen 25)
   -------------------------------------------------------------------------
   Arduino Nano ESP32. Handles everything that moves or must be safe:
     - Bluetooth Low Energy link to the phone app
@@ -32,6 +32,7 @@
       TEMP_HOT_MAX % until it cools by TEMP_HYST degrees. A missing probe is
       simply reported as missing.
     - failsafes: phone disconnect, missing keep-alive, or wired e-stop -> stop
+      (v1.9: the e-stop input is debounced, 30 ms, so motor noise can't stop the train)
     - the electronics are powered from BEFORE the contactor, so this board stays
       awake when the e-stop drops traction power. It holds the throttle at zero
       and re-initialises the SyRen (autobaud) when traction power returns.
@@ -43,6 +44,7 @@
     - Bluetooth name and PIN set from the app (v1.5). With a PIN, the phone must pair
       (enter the PIN once) before it can connect. To clear a forgotten name or PIN,
       open the Serial Monitor at 115200 baud and send:  reset ble
+      v1.9: the pairing is bonded (stored on the board), so a phone pairs once, not after every power-up.
     - OPTIONAL sound module on I2C (address 0x42). If it is missing, unplugged
       or hangs, driving is unaffected: all I2C traffic runs in its own task.
 
@@ -91,7 +93,7 @@
             otherwise they apply at the next power-up.
     K       keep-alive (app sends every 500 ms)
   CONFIG characteristic (v1.5), read / write, up to 512 bytes:
-    read:   {"fw":"1.8","n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
+    read:   {"fw":"1.9","n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
     write:  the app's settings JSON (up to 440 bytes). Stored as-is; the board doesn't read it.
   STATUS notifies 17 bytes, little-endian (fits one BLE packet):
     [0] format 1   [1] speed % (int8)   [2] target (int8)   [3] warning bits
@@ -167,6 +169,7 @@ const float   STOP_SECONDS   = 2.0;    // full speed -> 0 on STOP or a failsafe
 const float   BRAKE_SECONDS  = 3.0;    // full speed -> 0 while brake is held
 const unsigned long KEEPALIVE_TIMEOUT = 1500;   // ms without commands -> stop
 const bool    USE_ESTOP_INPUT = true;  // bench testing without the button: jumper D10 to GND
+const unsigned long ESTOP_DEBOUNCE_MS = 30;  // v1.9: the contact must read open this long, so motor noise can't trip it
 const bool    RGB_SWAP_GREEN_BLUE = false; // a few early Nano ESP32 boards have the RGB LED's green and blue swapped
 const float   VBAT_LOW       = 23.0;   // 2 x 12 V AGM under load (~11.5 V each)
 const uint8_t INA_ADDR       = 0x40;   // INA228, A0 and A1 to GND
@@ -331,7 +334,7 @@ void settingsSave() {
 // What the app reads from the CONFIG characteristic
 void configPublish() {
   if (!configChar) return;
-  String j = "{\"fw\":\"1.8\",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
+  String j = "{\"fw\":\"1.9\",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
              ",\"c\":" + (appCfg.length() ? appCfg : String("0")) + "}";
   configChar->setValue((uint8_t*)j.c_str(), j.length());
 }
@@ -800,7 +803,7 @@ void setup() {
     unsigned long t0 = millis();
     while (!Serial && millis() - t0 < 8000) delay(10);
     delay(300);
-    Serial.printf("\naraTrain firmware v1.8 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
+    Serial.printf("\naraTrain firmware v1.9 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
   }
   cmdQueue = xQueueCreate(16, 24);       // first: applyLights() below already queues a message for the sound board
   sndQueue = xQueueCreate(32, sizeof(SndMsg));
@@ -837,6 +840,13 @@ void setup() {
   if (pinSet) {                          // with a PIN the phone must pair, and every characteristic needs it
     BLESecurity* sec = new BLESecurity();
     sec->setStaticPIN(blePin);
+    // v1.9: bond, so the phone pairs once. setStaticPIN() asks for Secure Connections WITHOUT bonding, which left
+    // nothing stored here and the phone had to pair again after every power-up. Bonds are kept in flash.
+    esp_ble_auth_req_t auth = ESP_LE_AUTH_REQ_SC_MITM_BOND;
+    esp_ble_gap_set_security_param(ESP_BLE_SM_AUTHEN_REQ_MODE, &auth, sizeof(auth));
+    uint8_t keys = ESP_BLE_ENC_KEY_MASK | ESP_BLE_ID_KEY_MASK;
+    esp_ble_gap_set_security_param(ESP_BLE_SM_SET_INIT_KEY, &keys, sizeof(keys));
+    esp_ble_gap_set_security_param(ESP_BLE_SM_SET_RSP_KEY, &keys, sizeof(keys));
   }
   bootLog("Bluetooth service");
   BLEServer* server = BLEDevice::createServer();
@@ -924,7 +934,13 @@ void loop() {
     targetSpeed = 0; stopping = true; linkFault = true;
     Serial.println("No keep-alive - stopping");
   }
-  estop = USE_ESTOP_INPUT && digitalRead(PIN_ESTOP) == HIGH;  // contact open
+  // v1.9: debounced. A glitch on the e-stop wire (a motor reversing at speed) used to read as "open" for one pass
+  // and stop the train. The real e-stop opens the contactor itself, so 30 ms here costs nothing in safety.
+  static unsigned long estopOpenSince = 0;
+  bool estopRaw = USE_ESTOP_INPUT && digitalRead(PIN_ESTOP) == HIGH;  // contact open
+  if (!estopRaw) estopOpenSince = 0;
+  else if (!estopOpenSince) estopOpenSince = now ? now : 1;
+  estop = estopRaw && now - estopOpenSince >= ESTOP_DEBOUNCE_MS;
   if (estop) {
     // Traction power is off (contactor open). Hold everything at zero; the
     // driver has to move the throttle again after the e-stop is released.
