@@ -143,3 +143,8 @@ label.ck2 small{color:var(--mute);font-size:13px}
 #loco{overflow:visible}
 /* sleepers drawn once on a strip one pitch wider than the screen, slid by a transform: even spacing while driving */
 .scene::before{left:-52px;right:0;background:repeating-linear-gradient(90deg,#6b4a2e 0 26px,transparent 26px 52px);background-position-x:0;transform:translateX(var(--tie,0px));will-change:transform}
+/* v1.10: brightness and dimmed brightness for each LED driver */
+.lamplv{border-top:1px solid var(--line,#d9dde3);margin-top:12px;padding-top:4px}
+.lamplv:first-child{border-top:0;margin-top:4px}
+.lamplv .lvname{font-weight:600;font-size:14px;margin-top:8px;color:var(--ink,inherit)}
+.lamplv .sl{margin-top:4px}

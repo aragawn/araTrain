@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.9.2"
+APP_VERSION = "1.10.0"
 SRC = "template.html"
 OUT = "app"
 
@@ -97,6 +97,14 @@ assert len(boxes) == 3, len(boxes)
 speed_box, battery_box, settings_box = boxes
 assert settings_box.count('<label class="sl">Volume') == 1
 settings_box = settings_box.replace('<label class="sl">Volume', '<label class="sl" id="volRow">Volume<span id="volNote"></span>')
+# v1.10: brightness and dimmed brightness for each LED driver (filled in by renderLampLv), in place of one pair for all
+for _a, _b in (('<label class="sl">LED brightness <span id="pv">100</span>%<input id="pbr" type="range" min="5" max="100" step="5" value="100"></label>',
+                ''),
+               ('<h3 style="margin-top:14px">Sent to the train</h3>',
+                '<h3 style="margin-top:14px">Lamp brightness</h3><p class="hint" style="margin-top:0">Each LED driver has its own level, and its own level when the lamps are dimmed.</p>'
+                '<div id="lampLv"></div><p class="hint" id="lampLvNote" hidden></p><h3 style="margin-top:14px">Sent to the train</h3>'),
+               ('<label class="sl">Dimmed brightness <span id="uv">25</span>%<input id="udim" type="range" min="5" max="100" step="5" value="25"></label>', '')):
+    assert settings_box.count(_a) == 1, _a[:60]; settings_box = settings_box.replace(_a, _b)
 # the guide's long hint under the momentum slider is left out of the app
 _h0 = settings_box.index('<p class="hint">Drag the throttle handle'); _h1 = settings_box.index('</p>', _h0) + 4
 settings_box = settings_box[:_h0].rstrip() + settings_box[_h1:]
@@ -135,6 +143,12 @@ js = rep(js, "let f=st.lights[0],r=st.lights[1];\n  if(st.auto){f=st.lights[0]&&
 js = rep(js, "function setDir(d){st.dir=d;$('fwd').setAttribute('aria-pressed',d>0);$('rev').setAttribute('aria-pressed',d<0);sendThrottle();draw()}",
          "function setDir(d){st.dir=d;$('fwd').setAttribute('aria-pressed',d>0);$('rev').setAttribute('aria-pressed',d<0);sendThrottle();draw();syncOutputs()}")
 js = rep(js, "send('T'+st.dir*st.thr)},100)", "send(tCmd())},100)")
+js = rep(js, "$('pbr').addEventListener('input',e=>{st.bright=+e.target.value;$('pv').textContent=st.bright;draw()});\n", "")
+js = rep(js, "$('pbr').addEventListener('change',()=>send('P'+st.bright));\n", "")
+js = rep(js, "$('udim').addEventListener('input',e=>{st.dimPct=+e.target.value;$('uv').textContent=st.dimPct;draw()});\n", "")
+js = rep(js, "$('udim').addEventListener('change',()=>send('U'+st.dimPct));\n", "")
+js = rep(js, "const lv=(st.dim?st.dimPct:st.bright)/100;", "const lvl=i=>((st.dim?st.dimL:st.brightL)[i]??100)/100,lv=lvl(af);")
+js = rep(js, "$('beamR').setAttribute('opacity',r?.5*lv:0);", "$('beamR').setAttribute('opacity',r?.5*lvl(ar):0);")
 js = rep(js, "'G'+(st.bell?1:0),'T'+st.dir*st.thr]", "'G'+(st.bell?1:0),tCmd()]")
 # optional parts (Settings > Board build): battery alerts need the INA228, the speed readout needs the Hall sensor
 js = rep(js, "if(st.w&32)w.push(", "if((st.w&32)&&BUILD.ina)w.push(")
@@ -142,7 +156,7 @@ js = rep(js, "if(st.w&16)w.push(", "if((st.w&16)&&BUILD.ina)w.push(")
 js = rep(js, "$('ro').textContent=spd.toFixed(spd<10?1:0);$('roUnit').textContent=u+' · motor '+Math.round(Math.abs(s))+'%';",
          "$('ro').textContent=spd.toFixed(spd<10?1:0);$('roUnit').textContent=u;")   # motor % is shown above the throttle
 # temperature packets (format 3) from firmware v1.3
-js = rep(js, "if(d.byteLength<13||d.getUint8(0)!==1)return;", "if(d.byteLength>=8&&d.getUint8(0)===3){onTemp(d);return}if(d.byteLength<13||d.getUint8(0)!==1)return;")
+js = rep(js, "if(d.byteLength<13||d.getUint8(0)!==1)return;", "if(d.byteLength>=8&&d.getUint8(0)===3){onTemp(d);return}if(d.byteLength>=6&&d.getUint8(0)===4){onDiag(d);return}if(d.byteLength<13||d.getUint8(0)!==1)return;")
 js = rep(js, "if(dev&&dev.gatt.connected)dev.gatt.disconnect();setMode('demo')",
          "userClosed=true;clearTimeout(retryTimer);if(dev&&dev.gatt.connected)dev.gatt.disconnect();setMode('demo')")
 
@@ -153,6 +167,8 @@ old = js[a:b]
 body, _, _ = between(old, "sc.addEventListener('characteristicvaluechanged',e=>{", "});\n    await sc.startNotifications();")
 body = body[len("sc.addEventListener('characteristicvaluechanged',e=>{"):]
 resend, _, _ = between(old, "['Y'+st.ymax", ".forEach(c=>send(c));")
+assert resend.count("'P'+st.bright,'U'+st.dimPct,") == 1
+resend = resend.replace("'P'+st.bright,'U'+st.dimPct,", "")              # sendLamps() sends each driver's levels
 new = """/* status packets from the main board */
 function onStatus(e){""" + body + """}
 let userClosed=false,retry=0,retryTimer=null;
@@ -169,7 +185,7 @@ async function attach(){
   retry=0;setMode('ble');setStatus('Connected to '+dev.name+'.');
   send('Z'+Math.floor(Date.now()/1000));
   """ + resend + """.forEach(c=>send(c));
-  send('I'+(build.syren2?1:0));sendFlash();sendAuto();
+  send('I'+(build.syren2?1:0));sendFlash();sendAuto();sendLamps();
 }
 /* after a dropout the throttle is put back to zero, so a reconnect can never set the train off again */
 function onDisconnect(){
