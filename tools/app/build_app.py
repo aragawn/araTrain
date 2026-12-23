@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.9.1"
+APP_VERSION = "1.9.2"
 SRC = "template.html"
 OUT = "app"
 
