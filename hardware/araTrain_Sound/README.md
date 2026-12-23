@@ -44,7 +44,7 @@ top left with its type reading up on the right; all text at least 0.8 mm.
 |---|---|---|
 | A1 | Arduino Nano ESP32 on 2 × 15 female headers | Runs araTrain_Sound.ino (v0.7): DAC on D5 / D6 / D7, microSD on D10–D13, main I²C on A4 / A5, amp I²C on A0 / A1, amp SHDN on D2, aux 2 lamp on D3 |
 | J1 | I²C header (for cable use): GND, 3V3, SDA, SCL | Same order as the main board's J8. Pin 2 is the sound Nano's 3V3, so it can power a 3.3 V device. If you cable J1 to the main board's J8, leave the 3V3 wire out so the two boards' 3.3 V regulators never meet |
-| J2 | Right-angle 8-way receptacle | Takes the main board's J5: GND, GND, 12V, 12V, SDA, GND, SCL, GND |
+| J2 | Sullins PPTC081LGBN-RC right-angle 8-way female header (tin; gold: PPPC081LGBN-RC) | Takes the main board's J5: GND, GND, 12V, 12V, SDA, GND, SCL, GND |
 | L1, C1 | Würth 7447462010 (1 µH, 8.5 A), 100 nF | 12 V input filter from J2 (C1 on the connector side) |
 | C2, C3 | 470 µF 25 V electrolytic, 100 nF | Supply filtering for the amplifier and the Nano |
 | M1 | Adafruit 254 microSD breakout, on an 8-way female header | Header order 5V, 3V, GND, CLK, DO, DI, CS, CD. Its regulator accepts 3.3–6 V, so the 5V pin is fed 3.3 V. Four 2.2 mm holes for M2 standoffs |
@@ -69,10 +69,13 @@ short lead, and tie the lead down so it can't pull on the jack.
 
 ## Check before you order
 
-- **The edge connector.** J5 (main board) and J2 (this board) use KiCad's standard right-angle geometry: header
-  body 1.5–4.04 mm and pins to 10.16 mm from the pad row; socket body 1.26–9.76 mm. The intended parts are Molex
-  C-Grid III (header 90121-0128). Once you've picked the exact receptacle, compare both footprints with the Molex
-  drawings (pad row to body face, and pin height above the board) so the two boards come out level and flush.
+- **The edge connector.** J5 (main board, Molex 90121-0128 header) and J2 (this board, Sullins PPTC081LGBN-RC
+  socket) use KiCad's standard right-angle geometry: header body 1.5–4.04 mm and pins to 10.16 mm from the pad row;
+  socket body 1.26–9.76 mm. That puts both connector faces on the board edges, so the boards butt together. Use the
+  same plating on both (tin with tin, or gold PPPC081LGBN-RC with 90121-0768). A flat-lying socket like this one has
+  its contacts about 1.27 mm above the board, which can sit a little lower than the header's pins: if both boards
+  are screwed to the same plate, check they come out level and pack the sound board's standoffs with a washer if
+  needed.
 - **Amplifier socket and mounting holes** come from Adafruit's MAX9744 board file, so they should fit as drawn. Hold
   the amp over a 1:1 print once before soldering the socket.
 - **12 V reaches the amp's VDD pin through the socket**, which bypasses its polarity protection. That's fine because
