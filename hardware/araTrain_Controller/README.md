@@ -66,10 +66,10 @@ with the value centred above; transistor numbers top left with the type reading 
 | R7, R13 | 4.7 k | I²C pull-ups (leave out if the INA228 breakout already has them, as Adafruit's does) |
 | C1, C2 | 100 nF | C1: 74AHCT125 decoupling. C2: 12 V input decoupling by the Nano |
 | F1 | 5 A mini blade (ATM) fuse in a Keystone 3568 holder | 24 V output (J2), fed from J1 |
-| F2, F3, F4 | 1 A, 1 A, 5 A mini blade fuses in Keystone 3568 holders | From 12V IN: F2 wheel sensor, F3 main-board 12 V, F4 sound board (J5) |
+| F2, F3, F4 | 1 A, 1 A, 5 A mini blade fuses in Keystone 3568 holders | From 12V IN: F3 main-board 12 V (Nano, relay coil), F4 sound board (J5). F2 (wheel sensor) is fed from F3's output |
 | J1 | 24V IN | +24 V from the key isolator (before the contactor) through an off-board 7.5 A fuse, 16 AWG, and GND. Feeds the lamp fuses F5–F7 and F1 |
 | J2 | 24V OUT | +24 V (through F1) and GND to the 24→12 V converter's input |
-| J3 | 12V IN | From the 24→12 V converter. Splits into F2, F3 and F4 |
+| J3 | 12V IN | From the 24→12 V converter. Splits into F3 and F4 (F2 follows F3) |
 | J4 | SYREN 1 | S1, 0V, 5V terminals of the SyRen 25 |
 | J6 | SYREN 2 (optional) | S1 and 0V of a second SyRen set to address 129. Don't connect its 5V terminal |
 | J7, J9 | TEMP 1, TEMP 2 | DS18B20 probes: 3V3, GND, DQ. TEMP 1 on D9, TEMP 2 on D11 |
@@ -110,7 +110,7 @@ Net classes (*File › Board Setup › Net Classes*):
 | Class | Width | Nets | Priority |
 |---|---|---|---|
 | Supply24V | 3.0 mm | +24V_IN (J1 to F1 and F5–F7), +24V_OUT (F1 to J2): up to 5 A | 0 |
-| Supply12V | 3.5 mm | +12V_IN (J3 to F2–F4), +12V_OUT (F4 to J5): up to 5 A | 1 |
+| Supply12V | 3.5 mm | +12V_IN (J3 to F3, F4), +12V_OUT (F4 to J5): up to 5 A | 1 |
 | Power | 1.0 mm | the lamp feeds and loops (`+24V*`, `LED_*`), relay contacts, +12V after F3, GND | 2 |
 
 The supply classes need priority over Power, because Power's `+24V*` pattern also matches the 24 V supply nets.
