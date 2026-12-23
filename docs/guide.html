@@ -342,9 +342,11 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
 .wd .w{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
 .wd .g{stroke:currentColor;stroke-width:1.8}
 .wd .v24{stroke:#d7262e;stroke-width:5}.wd .dot.v24{fill:#d7262e}
+.wd .neg{stroke:currentColor;stroke-width:5}
 .wd .v24t{stroke:#d7262e}
 .wd .v12{stroke:#e8890c}.wd .dot.v12{fill:#e8890c}
 .wd .v5{stroke:#8e44ad}
+.wd .v33{stroke:#d6338a}.wd .dot.v33{fill:#d6338a}
 .wd .sig{stroke:#2f7de1}.wd .dot.sig{fill:#2f7de1}
 .wd .i2c{stroke:#1f9d55;stroke-width:3}.wd .dot.i2c{fill:#1f9d55}
 .wd .dot.v24t{fill:#d7262e}
@@ -367,18 +369,18 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
   <h2>Wiring: one diagram, then every connection</h2>
   <p>All grounds connect together at the battery negative. Pin names are as printed on the Nano ESP32. Heavy lines (battery, fuse, SyRen, motor) use 12 AWG.</p>
 <figure class="wd">
-  <div class="scroll"><svg viewBox="0 0 1260 1130" role="img" aria-label="Wiring diagram: battery through fuse, key isolator and contactor to the SyRen 25 and motor; the 24 volt supply from before the contactor goes through a 7.5 A fuse to the carrier board's 24 V input, which feeds the three lamp fuses and, through a 5 A fuse, the board's 24 V output to a 24 to 12 volt converter; the converter feeds the carrier board's 12 V input, which splits into a 1 A fuse for the main board (Nano ESP32 main controller, and the wheel sensor through a further 1 A fuse) and a 5 A fuse for the sound module and amplifier; the main controller drives the SyRen through a 74AHCT125, reads battery volts and amps from an INA228 across a shunt, counts wheel pulses from an A3144E hall sensor on D6, reads two optional DS18B20 temperature probes on D9 and D11 (each with 100 ohm series resistors in its 3.3 V and data lines), dims up to three LDD-350L lamp drivers on the main board and a fourth (aux 2) on the sound board, each with its own 500 mA fuse, through a 2N3904 transistor on each DIM pin (4.7 kilohm base resistor, 100 kilohm pull-down), can drive an optional second SyRen 25 at address 129 from the same signal, reads the e-stop on D10, switches a relay on D7 whose isolated contacts (COM, NC, NO; 2 A at 30 V DC) can run an accessory, and talks I2C to the optional sound module through an edge connector that also carries 12 volts; the sound board filters its 12 V with a 1 microhenry inductor and 470 microfarad and 100 nanofarad capacitors, runs a dedicated audio ground from the DAC to the amplifier's AGND pin, and drives a PCM5102A DAC and an Adafruit MAX9744 amplifier mounted on the sound board, whose volume it sets over its own I2C bus on A0 and A1 with shutdown on D2, with the speakers on the amplifier's own terminals, and reads a microSD card.">
+  <div class="scroll"><svg viewBox="0 0 1260 1350" role="img" aria-label="Wiring diagram: battery through fuse, key isolator and contactor to the SyRen 25 and motor; the 24 volt supply from before the contactor goes through a 7.5 A fuse to the carrier board's 24 V input, which feeds the three lamp fuses and, through a 5 A fuse, the board's 24 V output to a 24 to 12 volt converter; the converter feeds the carrier board's 12 V input, which splits into a 1 A fuse for the main board (Nano ESP32 main controller, and the wheel sensor through a further 1 A fuse) and a 5 A fuse for the sound module and amplifier; the main controller drives the SyRen through a 74AHCT125, reads battery volts and amps from an INA228 across a shunt, counts wheel pulses from an A3144E hall sensor on D6, reads two optional DS18B20 temperature probes on D9 and D11 (each with 100 ohm series resistors in its 3.3 V and data lines), dims up to three LDD-350L lamp drivers on the main board and a fourth (aux 2) on the sound board, each with its own 500 mA fuse, through a 2N3904 transistor on each DIM pin (4.7 kilohm base resistor, 100 kilohm pull-down), can drive an optional second SyRen 25 at address 129 from the same signal, reads the e-stop on D10, switches a relay on D7 whose isolated contacts (COM, NC, NO; 2 A at 30 V DC) can run an accessory, and talks I2C to the optional sound module through an edge connector that also carries 12 volts; the sound board filters its 12 V with a 1 microhenry inductor and 470 microfarad and 100 nanofarad capacitors, runs a dedicated audio ground from the DAC to the amplifier's AGND pin, and drives a PCM5102A DAC and an Adafruit MAX9744 amplifier mounted on the sound board, whose volume it sets over its own I2C bus on A0 and A1 with shutdown on D2, with the speakers on the amplifier's own terminals, and reads a microSD card.">
 <rect class="grp" x="8" y="8" width="1244" height="270" rx="14"/>
 <text class="h" x="22" y="30" text-anchor="start">Power and traction</text>
-<rect class="grp" x="8" y="292" width="1244" height="510" rx="14"/>
+<rect class="grp" x="8" y="292" width="1244" height="590" rx="14"/>
 <text class="h" x="22" y="314" text-anchor="start">Main controller</text>
-<rect class="grp opt" x="8" y="816" width="1244" height="300" rx="14"/>
-<text class="h" x="22" y="838" text-anchor="start">Sound module (optional)</text>
+<rect class="grp opt" x="8" y="896" width="1244" height="440" rx="14"/>
+<text class="h" x="22" y="918" text-anchor="start">Sound module (optional)</text>
 <rect class="bx" x="20" y="44" width="130" height="84" rx="8"/>
 <text class="t" x="85.0" y="82.0" text-anchor="middle">Battery 24 V</text>
 <text class="s" x="85.0" y="97.0" text-anchor="middle">2 × 12 V AGM, 70 Ah</text>
-<text class="p" x="156" y="60" text-anchor="start">+</text>
-<text class="p" x="156" y="108" text-anchor="start">−</text>
+<text class="p" x="143" y="64" text-anchor="end">+</text>
+<text class="p" x="143" y="113" text-anchor="end">−</text>
 <rect class="bx" x="170" y="46" width="72" height="28" rx="8"/>
 <text class="t" x="206.0" y="64.0" text-anchor="middle">30 A fuse</text>
 <rect class="bx" x="262" y="40" width="70" height="40" rx="8"/>
@@ -407,7 +409,7 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
 <path class="w v24" d="M332,60 L352,60"/>
 <path class="w v24" d="M442,60 L478,60"/>
 <path class="w v24" d="M580,60 L620,60"/>
-<path class="w v24" d="M150,100 L164,100 L164,160 L606,160 L606,115 L620,115"/>
+<path class="w neg" d="M150,100 L164,100 L164,148 L606,148 L606,115 L620,115"/>
 <text class="n" x="85" y="146" text-anchor="middle">battery − is the</text>
 <text class="n" x="85" y="160" text-anchor="middle">common ground</text>
 <path class="w v24" d="M780,55 L861,55"/>
@@ -431,6 +433,7 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
 <rect class="bx" x="600" y="162" width="54" height="20" rx="4"/>
 <text class="p" x="627" y="176" text-anchor="middle">7.5 A</text>
 <text class="n" x="627" y="196" text-anchor="middle">16 AWG</text>
+<path class="w sig" d="M820,335 L840,335 L840,105 L780,105"/>
 <rect class="bx" x="716" y="160" width="150" height="24" rx="4"/>
 <text class="p" x="791" y="176" text-anchor="middle">board J1 → F1 5 A → J2</text>
 <rect class="bx" x="880" y="196" width="160" height="54" rx="8"/>
@@ -438,41 +441,39 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
 <text class="s" x="960.0" y="234.0" text-anchor="middle">8 A or more</text>
 <path class="w g" d="M900,250 L900,256"/>
 <path class="w g" d="M900,256 L900,266 M891,266 L909,266 M894,270 L906,270 M897,274 L903,274"/>
-<path class="w sig" d="M820,335 L840,335 L840,105 L780,105"/>
 <path class="w g" d="M780,128 L806,128"/>
 <path class="w g" d="M806,128 L806,138 M797,138 L815,138 M800,142 L812,142 M803,146 L809,146"/>
 <path class="w v12" d="M960,250 L960,284"/>
 <path class="w v12" d="M470,284 L1000,284"/>
-<text class="n" x="996" y="278" text-anchor="end">12 V rail</text>
+<text class="n" x="968" y="270" text-anchor="start">12 V rail</text>
 <rect class="flag v12" x="847.5" y="273" width="85" height="20" rx="10"/>
 <text class="fl" x="890" y="288" text-anchor="middle">J3 · 12V IN</text>
 <rect class="bx" x="760" y="278" width="26" height="12" rx="2"/>
-<path class="w v12" d="M760,284 H786"/>
 <text class="p" x="773" y="273" text-anchor="middle">F3 1 A</text>
-<rect class="bx" x="440" y="330" width="200" height="420" rx="8"/>
-<text class="t" x="540.0" y="536.0" text-anchor="middle">Nano ESP32</text>
-<text class="s" x="540.0" y="551.0" text-anchor="middle">main controller</text>
+<rect class="bx" x="440" y="330" width="200" height="500" rx="8"/>
+<text class="t" x="540.0" y="576.0" text-anchor="middle">Nano ESP32</text>
+<text class="s" x="540.0" y="591.0" text-anchor="middle">main controller</text>
 <text class="p" x="470" y="345" text-anchor="middle">VIN</text>
 <text class="p" x="600" y="345" text-anchor="middle">D10</text>
-<text class="p" x="620" y="743" text-anchor="middle">GND</text>
-<text class="p" x="446" y="509">D6</text>
+<text class="p" x="620" y="823" text-anchor="middle">GND</text>
+<text class="p" x="446" y="479">D6</text>
 <text class="p" x="634" y="364" text-anchor="end">D8</text>
 <text class="p" x="634" y="404" text-anchor="end">D2</text>
-<text class="p" x="634" y="504" text-anchor="end">D3</text>
-<text class="p" x="634" y="604" text-anchor="end">D4</text>
-<text class="p" x="510" y="743" text-anchor="middle">A4</text>
-<text class="p" x="570" y="743" text-anchor="middle">A5</text>
+<text class="p" x="634" y="534" text-anchor="end">D3</text>
+<text class="p" x="634" y="664" text-anchor="end">D4</text>
+<text class="p" x="510" y="823" text-anchor="middle">A4</text>
+<text class="p" x="570" y="823" text-anchor="middle">A5</text>
 <circle class="dot v12" cx="470" cy="284" r="4"/>
 <path class="w v12" d="M470,284 L470,330"/>
-<path class="w g" d="M620,750 L620,756"/>
-<path class="w g" d="M620,756 L620,766 M611,766 L629,766 M614,770 L626,770 M617,774 L623,774"/>
+<path class="w g" d="M620,830 L620,836"/>
+<path class="w g" d="M620,836 L620,846 M611,846 L629,846 M614,850 L626,850 M617,854 L623,854"/>
 <circle class="dot v12" cx="470" cy="306" r="4"/>
-<path class="w v12" d="M470,306 L430,306 L430,312"/>
-<path class="w g" d="M421,312 H439 M421,318 H439 M430,318 V326"/>
-<path class="w g" d="M430,326 L430,336 M421,336 L439,336 M424,340 L436,340 M427,344 L433,344"/>
-<text class="n" x="420" y="320" text-anchor="end">C2 100 nF</text>
+<path class="w v12" d="M470,306 L412,306 L412,312"/>
+<path class="w g" d="M403,312 H421 M403,318 H421 M412,318 V326"/>
+<path class="w g" d="M412,326 L412,336 M403,336 L421,336 M406,340 L418,340 M409,344 L415,344"/>
+<text class="n" x="397" y="320" text-anchor="end">C2 100 nF</text>
 <path class="w sig" d="M510,260 L510,304 L600,304 L600,330"/>
-<text class="n" x="520" y="296" text-anchor="start">open = stop</text>
+<text class="n" x="520" y="321" text-anchor="start">open = stop</text>
 <path class="w v5" d="M700,144 L700,298 L790,298 L790,312"/>
 <circle class="dot v5" cx="700" cy="214" r="4"/>
 <path class="w v5" d="M700,214 L676,214 L676,222"/>
@@ -484,18 +485,18 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
 <rect class="bx" x="700" y="312" width="120" height="46" rx="8"/>
 <text class="t" x="760.0" y="331.0" text-anchor="middle">74AHCT125</text>
 <text class="s" x="760.0" y="346.0" text-anchor="middle">1OE, 2OE → GND</text>
-<path class="w sig" d="M640,360 L672,360 L672,335 L700,335"/>
+<path class="w sig" d="M640,360 L690,360 L690,335 L700,335"/>
 <circle class="dot sig" cx="656" cy="360" r="4"/>
 <path class="w g" d="M656,322 L656,327.0"/>
 <rect class="bx" x="650" y="327.0" width="12" height="28" rx="2"/>
 <path class="w g" d="M656,355.0 L656,360"/>
-<rect class="flag v12" x="634.5" y="299" width="43" height="20" rx="10"/>
+<rect class="flag v33" x="634.5" y="299" width="43" height="20" rx="10"/>
 <text class="fl" x="656" y="314" text-anchor="middle">3.3 V</text>
-<text class="n" x="649" y="332" text-anchor="end">R5</text>
-<text class="n" x="649" y="346" text-anchor="end">10k</text>
+<text class="n" x="665" y="342" text-anchor="start">R5</text>
+<text class="n" x="665" y="355" text-anchor="start">10k</text>
 <rect class="bx" x="200" y="356" width="150" height="84" rx="8"/>
 <text class="t" x="275.0" y="394.0" text-anchor="middle">INA228</text>
-<text class="s" x="275.0" y="409.0" text-anchor="middle">0x40 · VS 3.3 V via R8</text>
+<text class="s" x="275.0" y="409.0" text-anchor="middle">0x40 · VS via R8 100 Ω</text>
 <text class="p" x="230" y="371" text-anchor="middle">IN+</text>
 <text class="p" x="286" y="371" text-anchor="middle">IN−</text>
 <text class="p" x="326" y="371" text-anchor="middle">VBUS</text>
@@ -507,66 +508,108 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
 <text class="n" x="196" y="265" text-anchor="end">(twisted)</text>
 <text class="p" x="236" y="433" text-anchor="middle">SDA</text>
 <text class="p" x="296" y="433" text-anchor="middle">SCL</text>
-<path class="w i2c" d="M236,440 L236,455 L410,455 L410,774 L510,774"/>
-<path class="w i2c" d="M296,440 L296,467 L425,467 L425,786 L570,786"/>
+<path class="w i2c" d="M296,440 L296,455 L425,455 L425,842 L570,842"/>
+<path class="w i2c" d="M236,440 L236,467 L410,467 L410,852 L510,852"/>
 <circle class="dot i2c" cx="376" cy="455" r="4"/>
-<circle class="dot i2c" cx="398" cy="467" r="4"/>
-<path class="w g" d="M376,410 L376,418.5"/>
-<rect class="bx" x="370" y="418.5" width="12" height="28" rx="2"/>
-<path class="w g" d="M376,446.5 L376,455"/>
-<path class="w g" d="M398,410 L398,424.5"/>
-<rect class="bx" x="392" y="424.5" width="12" height="28" rx="2"/>
-<path class="w g" d="M398,452.5 L398,467"/>
-<path class="w g" d="M376,410 L398,410"/>
-<rect class="flag v12" x="365.5" y="387" width="43" height="20" rx="10"/>
-<text class="fl" x="387" y="402" text-anchor="middle">3.3 V</text>
-<text class="n" x="392" y="381" text-anchor="middle">R7, R13 4.7k</text>
-<circle class="dot i2c" cx="510" cy="774" r="4"/>
-<circle class="dot i2c" cx="570" cy="786" r="4"/>
-<rect class="bx" x="72" y="480" width="118" height="50" rx="8"/>
-<text class="t" x="131.0" y="501.0" text-anchor="middle">A3144E</text>
-<text class="s" x="131.0" y="516.0" text-anchor="middle">wheel sensor</text>
-<text class="p" x="90" y="477" text-anchor="start">1</text>
-<text class="p" x="137" y="545" text-anchor="start">2</text>
-<text class="p" x="196" y="500" text-anchor="start">3</text>
-<rect class="flag v12" x="34.5" y="439" width="99" height="20" rx="10"/>
-<text class="fl" x="84" y="454" text-anchor="middle">12 V · F2 1 A</text>
-<path class="w v12" d="M84,460 L84,480"/>
-<circle class="bx" cx="36" cy="505" r="22"/>
-<circle class="mag" cx="51.0" cy="505.0" r="3.5"/>
-<circle class="mag" cx="46.6" cy="515.6" r="3.5"/>
-<circle class="mag" cx="36.0" cy="520.0" r="3.5"/>
-<circle class="mag" cx="25.4" cy="515.6" r="3.5"/>
-<circle class="mag" cx="21.0" cy="505.0" r="3.5"/>
-<circle class="mag" cx="25.4" cy="494.4" r="3.5"/>
+<path class="w g" d="M376,395 L376,411.0"/>
+<rect class="bx" x="370" y="411.0" width="12" height="28" rx="2"/>
+<path class="w g" d="M376,439.0 L376,455"/>
+<path class="w v33" d="M340,507 L340,649"/>
+<path class="w v33" d="M340,579 L300,579"/>
+<rect class="flag v33" x="256.5" y="568" width="43" height="20" rx="10"/>
+<text class="fl" x="278" y="583" text-anchor="middle">3.3 V</text>
+<circle class="dot v33" cx="340" cy="545" r="4"/>
+<path class="w v33" d="M340,545 L360,545"/>
+<rect class="bx" x="360" y="539" width="32" height="12" rx="2"/>
+<path class="w i2c" d="M392,545 L410,545"/>
+<circle class="dot i2c" cx="410" cy="545" r="4"/>
+<text class="n" x="376" y="537" text-anchor="middle">R7 4.7k</text>
+<text class="p" x="446" y="399">3V3</text>
+<path class="w v33" d="M440,395 L376,395 L376,380 L350,380"/>
+<circle class="dot v33" cx="376" cy="395" r="4"/>
+<text class="p" x="344" y="384" text-anchor="end">VS</text>
+<text class="n" x="392" y="372" text-anchor="middle">R13 4.7k</text>
+<circle class="dot i2c" cx="510" cy="852" r="4"/>
+<circle class="dot i2c" cx="570" cy="842" r="4"/>
+<rect class="bx" x="72" y="450" width="118" height="50" rx="8"/>
+<text class="t" x="131.0" y="471.0" text-anchor="middle">A3144E</text>
+<text class="s" x="131.0" y="486.0" text-anchor="middle">wheel sensor</text>
+<text class="p" x="90" y="447" text-anchor="start">1</text>
+<text class="p" x="137" y="515" text-anchor="start">2</text>
+<text class="p" x="196" y="470" text-anchor="start">3</text>
+<rect class="flag v12" x="34.5" y="409" width="99" height="20" rx="10"/>
+<text class="fl" x="84" y="424" text-anchor="middle">12 V · F2 1 A</text>
+<path class="w v12" d="M84,430 L84,450"/>
+<circle class="bx" cx="36" cy="475" r="22"/>
+<circle class="mag" cx="51.0" cy="475.0" r="3.5"/>
+<circle class="mag" cx="46.6" cy="485.6" r="3.5"/>
 <circle class="mag" cx="36.0" cy="490.0" r="3.5"/>
-<circle class="mag" cx="46.6" cy="494.4" r="3.5"/>
-<path class="w g" d="M131,530 L131,540"/>
-<path class="w g" d="M131,540 L131,550 M122,550 L140,550 M125,554 L137,554 M128,558 L134,558"/>
-<path class="w sig" d="M190,505 L440,505"/>
-<circle class="dot sig" cx="340" cy="505" r="4"/>
-<path class="w g" d="M340,505 L340,511.0"/>
-<rect class="bx" x="334" y="511.0" width="12" height="28" rx="2"/>
-<path class="w g" d="M340,539.0 L340,545"/>
-<rect class="flag v12" x="318.5" y="546" width="43" height="20" rx="10"/>
-<text class="fl" x="340" y="561" text-anchor="middle">3.3 V</text>
-<text class="n" x="348" y="530" text-anchor="start">R17 10k</text>
-<circle class="dot sig" cx="300" cy="505" r="4"/>
-<path class="w g" d="M300,505 L300,516"/>
-<path class="w g" d="M291,516 H309 M291,522 H309 M300,522 V530"/>
-<path class="w g" d="M300,530 L300,540 M291,540 L309,540 M294,544 L306,544 M297,548 L303,548"/>
-<text class="n" x="290" y="524" text-anchor="end">C3 1 nF</text>
-<rect class="bx" x="186" y="554" width="126" height="40" rx="8"/>
-<text class="t" x="249.0" y="570.0" text-anchor="middle">2 × DS18B20</text>
-<text class="s" x="249.0" y="585.0" text-anchor="middle">pull-ups R2, R6</text>
-<text class="p" x="446" y="574">D9</text>
-<text class="p" x="446" y="588">D11</text>
-<path class="w sig" d="M312,570 L440,570"/>
-<path class="w sig" d="M312,584 L440,584"/>
-<text class="n" x="362" y="606" text-anchor="middle">100 Ω series:</text>
-<text class="n" x="362" y="619" text-anchor="middle">R1, R3, R4, R9</text>
-<text class="n" x="110" y="584" text-anchor="middle">axle disc: 8 magnets,</text>
-<text class="n" x="110" y="598" text-anchor="middle">south pole to the sensor</text>
+<circle class="mag" cx="25.4" cy="485.6" r="3.5"/>
+<circle class="mag" cx="21.0" cy="475.0" r="3.5"/>
+<circle class="mag" cx="25.4" cy="464.4" r="3.5"/>
+<circle class="mag" cx="36.0" cy="460.0" r="3.5"/>
+<circle class="mag" cx="46.6" cy="464.4" r="3.5"/>
+<path class="w g" d="M131,500 L131,510"/>
+<path class="w g" d="M131,510 L131,520 M122,520 L140,520 M125,524 L137,524 M128,528 L134,528"/>
+<path class="w sig" d="M190,475 L440,475"/>
+<circle class="dot sig" cx="340" cy="475" r="4"/>
+<path class="w g" d="M340,475 L340,477.0"/>
+<rect class="bx" x="334" y="477.0" width="12" height="28" rx="2"/>
+<path class="w g" d="M340,505.0 L340,507"/>
+<text class="n" x="348" y="500" text-anchor="start">R17 10k</text>
+<circle class="dot sig" cx="300" cy="475" r="4"/>
+<path class="w g" d="M300,475 L300,486"/>
+<path class="w g" d="M291,486 H309 M291,492 H309 M300,492 V500"/>
+<path class="w g" d="M300,500 L300,510 M291,510 L309,510 M294,514 L306,514 M297,518 L303,518"/>
+<text class="n" x="290" y="494" text-anchor="end">C3 1 nF</text>
+<rect class="bx" x="30" y="595" width="100" height="40" rx="8"/>
+<text class="t" x="80.0" y="611.0" text-anchor="middle">DS18B20</text>
+<text class="s" x="80.0" y="626.0" text-anchor="middle">TEMP 1 · J7</text>
+<path class="w v33" d="M130,603 L140,603"/>
+<rect class="bx" x="140" y="597" width="32" height="12" rx="2"/>
+<path class="w v33" d="M172,603 L190,603"/>
+<text class="n" x="156" y="594" text-anchor="middle">R1 100 Ω</text>
+<path class="w sig" d="M130,615 L262,615"/>
+<rect class="bx" x="262" y="609" width="32" height="12" rx="2"/>
+<path class="w sig" d="M294,615 L440,615"/>
+<text class="n" x="278" y="606" text-anchor="middle">R3 100 Ω</text>
+<text class="p" x="446" y="619">D9</text>
+<circle class="dot sig" cx="385" cy="615" r="4"/>
+<path class="w g" d="M385,579 L385,583.0"/>
+<rect class="bx" x="379" y="583.0" width="12" height="28" rx="2"/>
+<path class="w g" d="M385,611.0 L385,615"/>
+<text class="n" x="377" y="594" text-anchor="end">R2</text>
+<text class="n" x="377" y="607" text-anchor="end">4.7k</text>
+<path class="w v33" d="M340,579 L385,579"/>
+<circle class="dot v33" cx="340" cy="579" r="4"/>
+<path class="w g" d="M130,627 L138,627"/>
+<path class="w g" d="M138,627 L138,637 M129,637 L147,637 M132,641 L144,641 M135,645 L141,645"/>
+<rect class="bx" x="30" y="665" width="100" height="40" rx="8"/>
+<text class="t" x="80.0" y="681.0" text-anchor="middle">DS18B20</text>
+<text class="s" x="80.0" y="696.0" text-anchor="middle">TEMP 2 · J9</text>
+<path class="w v33" d="M130,673 L140,673"/>
+<rect class="bx" x="140" y="667" width="32" height="12" rx="2"/>
+<path class="w v33" d="M172,673 L190,673"/>
+<text class="n" x="156" y="664" text-anchor="middle">R4 100 Ω</text>
+<path class="w sig" d="M130,685 L262,685"/>
+<rect class="bx" x="262" y="679" width="32" height="12" rx="2"/>
+<path class="w sig" d="M294,685 L440,685"/>
+<text class="n" x="278" y="676" text-anchor="middle">R9 100 Ω</text>
+<text class="p" x="446" y="689">D11</text>
+<circle class="dot sig" cx="385" cy="685" r="4"/>
+<path class="w g" d="M385,649 L385,653.0"/>
+<rect class="bx" x="379" y="653.0" width="12" height="28" rx="2"/>
+<path class="w g" d="M385,681.0 L385,685"/>
+<text class="n" x="377" y="664" text-anchor="end">R6</text>
+<text class="n" x="377" y="677" text-anchor="end">4.7k</text>
+<path class="w v33" d="M340,649 L385,649"/>
+<path class="w g" d="M130,697 L138,697"/>
+<path class="w g" d="M138,697 L138,707 M129,707 L147,707 M132,711 L144,711 M135,715 L141,715"/>
+<path class="w v33" d="M190,673 L190,579 L256,579"/>
+<circle class="dot v33" cx="190" cy="603" r="4"/>
+<text class="n" x="100" y="536" text-anchor="middle">axle disc: 8 magnets,</text>
+<text class="n" x="100" y="549" text-anchor="middle">south pole to the sensor</text>
+<g transform="translate(0,110)">
 <text class="p" x="446" y="704">D7</text>
 <path class="w sig" d="M440,700 L348,700"/>
 <rect class="bx" x="316" y="694" width="32" height="12" rx="2"/>
@@ -591,10 +634,10 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
 <text class="s" x="110.0" y="668.0" text-anchor="middle">G5V-2 DC12</text>
 <text class="p" x="174" y="632" text-anchor="end">coil +</text>
 <text class="p" x="174" y="680" text-anchor="end">coil −</text>
-<path class="w v12" d="M180,628 L215,628 L215,616"/>
+<path class="w v12" d="M180,628 L215,628 L215,606 L251,606"/>
 <circle class="dot v12" cx="215" cy="628" r="4"/>
-<rect class="flag v12" x="197.0" y="595" width="36" height="20" rx="10"/>
-<text class="fl" x="215" y="610" text-anchor="middle">12 V</text>
+<rect class="flag v12" x="250.5" y="595" width="99" height="20" rx="10"/>
+<text class="fl" x="300" y="610" text-anchor="middle">12 V · F3 1 A</text>
 <path class="w g" d="M215,628 L215,646"/>
 <path class="w g" d="M215,662 L215,676"/>
 <polygon class="bx" points="205,662 225,662 215,646"/>
@@ -608,34 +651,34 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
 <path class="w ledw" d="M155,702 L155,720"/>
 <text class="n" x="110" y="738" text-anchor="middle">J15 · isolated, 2 A at 30 V DC</text>
 <text class="n" x="110" y="752" text-anchor="middle">horn, fan, smoke unit…</text>
-<path class="w sig" d="M640,400 L652,400"/>
-<rect class="bx" x="652" y="394" width="32" height="12" rx="2"/>
-<text class="n" x="668" y="389" text-anchor="middle">4.7k</text>
-<path class="w sig" d="M684,400 L724,400"/>
-<circle class="dot sig" cx="700" cy="400" r="4"/>
-<path class="w g" d="M700,400 L700,406.0"/>
-<rect class="bx" x="694" y="406.0" width="12" height="28" rx="2"/>
-<path class="w g" d="M700,434.0 L700,440"/>
-<path class="w g" d="M700,440 L700,450 M691,450 L709,450 M694,454 L706,454 M697,458 L703,458"/>
-<text class="n" x="692" y="424" text-anchor="end">100k</text>
-<circle class="bx" cx="735" cy="400" r="18"/>
-<path class="w g" d="M724,389 V411 M724,395 L742,384 M724,405 L742,416"/>
-<polygon points="742,416 734.2,415.6 738.2,409.2" fill="currentColor"/>
-<path class="w g" d="M742,416 L742,428"/>
-<path class="w g" d="M742,428 L742,438 M733,438 L751,438 M736,442 L748,442 M739,446 L745,446"/>
-<path class="w sig" d="M742,384 L742,378 L770,378 L770,400 L860,400"/>
-<text class="p" x="825" y="394" text-anchor="middle">DIM · 3</text>
+</g>
+<path class="w sig" d="M640,400 L712,400"/>
+<rect class="bx" x="712" y="394" width="32" height="12" rx="2"/>
+<text class="n" x="728" y="389" text-anchor="middle">4.7k</text>
+<path class="w sig" d="M744,400 L784,400"/>
+<circle class="dot sig" cx="760" cy="400" r="4"/>
+<path class="w g" d="M760,400 L760,406.0"/>
+<rect class="bx" x="754" y="406.0" width="12" height="28" rx="2"/>
+<path class="w g" d="M760,434.0 L760,440"/>
+<path class="w g" d="M760,440 L760,450 M751,450 L769,450 M754,454 L766,454 M757,458 L763,458"/>
+<text class="n" x="752" y="424" text-anchor="end">100k</text>
+<circle class="bx" cx="795" cy="400" r="18"/>
+<path class="w g" d="M784,389 V411 M784,395 L802,384 M784,405 L802,416"/>
+<polygon points="802,416 794.2,415.6 798.2,409.2" fill="currentColor"/>
+<path class="w g" d="M802,416 L802,428"/>
+<path class="w g" d="M802,428 L802,438 M793,438 L811,438 M796,442 L808,442 M799,446 L805,446"/>
+<path class="w sig" d="M802,384 L802,378 L830,378 L830,400 L860,400"/>
 <rect class="bx" x="860" y="375" width="200" height="50" rx="8"/>
 <text class="t" x="960.0" y="404.0" text-anchor="middle">LDD-350L</text>
 <text class="p" x="866" y="420" text-anchor="start">U3</text>
-<rect class="flag v24f" x="884.0" y="337" width="92" height="20" rx="10"/>
-<text class="fl" x="930" y="352" text-anchor="middle">24 V from J1</text>
-<path class="w v24t" d="M930,358 L930,375"/>
-<rect class="bx" x="925" y="360" width="10" height="12" rx="1"/>
-<path class="w v24t" d="M930,360 V372"/>
-<text class="n" x="920" y="370" text-anchor="end">F7 500 mA</text>
+<rect class="flag v24f" x="884.0" y="321" width="92" height="20" rx="10"/>
+<text class="fl" x="930" y="336" text-anchor="middle">24 V from J1</text>
+<path class="w v24t" d="M930,342 L930,375"/>
+<rect class="bx" x="924" y="347" width="12" height="22" rx="2"/>
+<text class="n" x="918" y="362" text-anchor="end">F7 500 mA</text>
 <path class="w g" d="M1010,425 L1010,429"/>
 <path class="w g" d="M1010,429 L1010,439 M1001,439 L1019,439 M1004,443 L1016,443 M1007,447 L1013,447"/>
+<text class="p" x="866" y="405" text-anchor="start">DIM · 3</text>
 <text class="p" x="866" y="391" text-anchor="start">+Vin · 1</text>
 <text class="p" x="1004" y="420" text-anchor="end">−Vin · 4</text>
 <text class="p" x="1054" y="393" text-anchor="end">+Vout · 6</text>
@@ -649,117 +692,109 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
 <path class="w g" d="M1177,374 l6,-6 M1183,374 l6,-6"/>
 <text class="n" x="1150" y="430" text-anchor="middle">front lamps: 2 × 1 W LED</text>
 <text class="p" x="1067" y="404" text-anchor="start">J14</text>
-<path class="w sig" d="M640,500 L652,500"/>
-<rect class="bx" x="652" y="494" width="32" height="12" rx="2"/>
-<text class="n" x="668" y="489" text-anchor="middle">4.7k</text>
-<path class="w sig" d="M684,500 L724,500"/>
-<circle class="dot sig" cx="700" cy="500" r="4"/>
-<path class="w g" d="M700,500 L700,506.0"/>
-<rect class="bx" x="694" y="506.0" width="12" height="28" rx="2"/>
-<path class="w g" d="M700,534.0 L700,540"/>
-<path class="w g" d="M700,540 L700,550 M691,550 L709,550 M694,554 L706,554 M697,558 L703,558"/>
-<text class="n" x="692" y="524" text-anchor="end">100k</text>
-<circle class="bx" cx="735" cy="500" r="18"/>
-<path class="w g" d="M724,489 V511 M724,495 L742,484 M724,505 L742,516"/>
-<polygon points="742,516 734.2,515.6 738.2,509.2" fill="currentColor"/>
-<path class="w g" d="M742,516 L742,528"/>
-<path class="w g" d="M742,528 L742,538 M733,538 L751,538 M736,542 L748,542 M739,546 L745,546"/>
-<path class="w sig" d="M742,484 L742,478 L770,478 L770,500 L860,500"/>
-<text class="p" x="825" y="494" text-anchor="middle">DIM · 3</text>
-<rect class="bx" x="860" y="475" width="200" height="50" rx="8"/>
-<text class="t" x="960.0" y="504.0" text-anchor="middle">LDD-350L</text>
-<text class="p" x="866" y="520" text-anchor="start">U2</text>
-<rect class="flag v24f" x="884.0" y="437" width="92" height="20" rx="10"/>
-<text class="fl" x="930" y="452" text-anchor="middle">24 V from J1</text>
-<path class="w v24t" d="M930,458 L930,475"/>
-<rect class="bx" x="925" y="460" width="10" height="12" rx="1"/>
-<path class="w v24t" d="M930,460 V472"/>
-<text class="n" x="920" y="470" text-anchor="end">F6 500 mA</text>
-<path class="w g" d="M1010,525 L1010,529"/>
-<path class="w g" d="M1010,529 L1010,539 M1001,539 L1019,539 M1004,543 L1016,543 M1007,547 L1013,547"/>
-<text class="p" x="866" y="491" text-anchor="start">+Vin · 1</text>
-<text class="p" x="1004" y="520" text-anchor="end">−Vin · 4</text>
-<text class="p" x="1054" y="493" text-anchor="end">+Vout · 6</text>
-<text class="p" x="1054" y="508" text-anchor="end">−Vout · 5</text>
-<path class="w ledw" d="M1060,488 H1236 V512 H1060"/>
-<polygon class="lampR" points="1106,479 1106,497 1124,488"/>
-<path class="w g" d="M1124,479 L1124,497"/>
-<path class="w g" d="M1117,474 l6,-6 M1123,474 l6,-6"/>
-<polygon class="lampR" points="1166,479 1166,497 1184,488"/>
-<path class="w g" d="M1184,479 L1184,497"/>
-<path class="w g" d="M1177,474 l6,-6 M1183,474 l6,-6"/>
-<text class="n" x="1150" y="530" text-anchor="middle">rear lamps: 2 × 1 W LED</text>
-<text class="p" x="1067" y="504" text-anchor="start">J13</text>
-<path class="w sig" d="M640,600 L652,600"/>
-<rect class="bx" x="652" y="594" width="32" height="12" rx="2"/>
-<text class="n" x="668" y="589" text-anchor="middle">4.7k</text>
-<path class="w sig" d="M684,600 L724,600"/>
-<circle class="dot sig" cx="700" cy="600" r="4"/>
-<path class="w g" d="M700,600 L700,606.0"/>
-<rect class="bx" x="694" y="606.0" width="12" height="28" rx="2"/>
-<path class="w g" d="M700,634.0 L700,640"/>
-<path class="w g" d="M700,640 L700,650 M691,650 L709,650 M694,654 L706,654 M697,658 L703,658"/>
-<text class="n" x="692" y="624" text-anchor="end">100k</text>
-<circle class="bx" cx="735" cy="600" r="18"/>
-<path class="w g" d="M724,589 V611 M724,595 L742,584 M724,605 L742,616"/>
-<polygon points="742,616 734.2,615.6 738.2,609.2" fill="currentColor"/>
-<path class="w g" d="M742,616 L742,628"/>
-<path class="w g" d="M742,628 L742,638 M733,638 L751,638 M736,642 L748,642 M739,646 L745,646"/>
-<path class="w sig" d="M742,584 L742,578 L770,578 L770,600 L860,600"/>
-<text class="p" x="825" y="594" text-anchor="middle">DIM · 3</text>
-<rect class="bx" x="860" y="575" width="200" height="50" rx="8"/>
-<text class="t" x="960.0" y="604.0" text-anchor="middle">LDD-350L</text>
-<text class="p" x="866" y="620" text-anchor="start">U1</text>
-<rect class="flag v24f" x="884.0" y="537" width="92" height="20" rx="10"/>
-<text class="fl" x="930" y="552" text-anchor="middle">24 V from J1</text>
-<path class="w v24t" d="M930,558 L930,575"/>
-<rect class="bx" x="925" y="560" width="10" height="12" rx="1"/>
-<path class="w v24t" d="M930,560 V572"/>
-<text class="n" x="920" y="570" text-anchor="end">F5 500 mA</text>
-<path class="w g" d="M1010,625 L1010,629"/>
-<path class="w g" d="M1010,629 L1010,639 M1001,639 L1019,639 M1004,643 L1016,643 M1007,647 L1013,647"/>
-<text class="p" x="866" y="591" text-anchor="start">+Vin · 1</text>
-<text class="p" x="1004" y="620" text-anchor="end">−Vin · 4</text>
-<text class="p" x="1054" y="593" text-anchor="end">+Vout · 6</text>
-<text class="p" x="1054" y="608" text-anchor="end">−Vout · 5</text>
-<path class="w ledw" d="M1060,588 H1236 V612 H1060"/>
-<polygon class="lampA" points="1106,579 1106,597 1124,588"/>
-<path class="w g" d="M1124,579 L1124,597"/>
-<path class="w g" d="M1117,574 l6,-6 M1123,574 l6,-6"/>
-<polygon class="lampA" points="1166,579 1166,597 1184,588"/>
-<path class="w g" d="M1184,579 L1184,597"/>
-<path class="w g" d="M1177,574 l6,-6 M1183,574 l6,-6"/>
-<text class="n" x="1150" y="630" text-anchor="middle">aux 1 (optional): 2 × 1 W LED</text>
-<text class="p" x="1067" y="604" text-anchor="start">J12</text>
-<rect class="flag sig" x="646.0" y="669" width="64" height="20" rx="10"/>
-<text class="fl" x="678" y="684" text-anchor="middle">sound D3</text>
-<path class="w sig" d="M650,690 L650,700 L652,700"/>
-<rect class="bx" x="652" y="694" width="32" height="12" rx="2"/>
-<path class="w sig" d="M684,700 L724,700"/>
-<circle class="dot sig" cx="700" cy="700" r="4"/>
-<path class="w g" d="M700,700 L700,706.0"/>
-<rect class="bx" x="694" y="706.0" width="12" height="28" rx="2"/>
-<path class="w g" d="M700,734.0 L700,740"/>
-<path class="w g" d="M700,740 L700,750 M691,750 L709,750 M694,754 L706,754 M697,758 L703,758"/>
-<text class="n" x="692" y="724" text-anchor="end">100k</text>
-<circle class="bx" cx="735" cy="700" r="18"/>
-<path class="w g" d="M724,689 V711 M724,695 L742,684 M724,705 L742,716"/>
-<polygon points="742,716 734.2,715.6 738.2,709.2" fill="currentColor"/>
-<path class="w g" d="M742,716 L742,728"/>
-<path class="w g" d="M742,728 L742,738 M733,738 L751,738 M736,742 L748,742 M739,746 L745,746"/>
-<path class="w sig" d="M742,684 L742,678 L770,678 L770,700 L860,700"/>
-<text class="p" x="825" y="694" text-anchor="middle">DIM · 3</text>
+<path class="w sig" d="M640,530 L712,530"/>
+<rect class="bx" x="712" y="524" width="32" height="12" rx="2"/>
+<text class="n" x="728" y="519" text-anchor="middle">4.7k</text>
+<path class="w sig" d="M744,530 L784,530"/>
+<circle class="dot sig" cx="760" cy="530" r="4"/>
+<path class="w g" d="M760,530 L760,536.0"/>
+<rect class="bx" x="754" y="536.0" width="12" height="28" rx="2"/>
+<path class="w g" d="M760,564.0 L760,570"/>
+<path class="w g" d="M760,570 L760,580 M751,580 L769,580 M754,584 L766,584 M757,588 L763,588"/>
+<text class="n" x="752" y="554" text-anchor="end">100k</text>
+<circle class="bx" cx="795" cy="530" r="18"/>
+<path class="w g" d="M784,519 V541 M784,525 L802,514 M784,535 L802,546"/>
+<polygon points="802,546 794.2,545.6 798.2,539.2" fill="currentColor"/>
+<path class="w g" d="M802,546 L802,558"/>
+<path class="w g" d="M802,558 L802,568 M793,568 L811,568 M796,572 L808,572 M799,576 L805,576"/>
+<path class="w sig" d="M802,514 L802,508 L830,508 L830,530 L860,530"/>
+<rect class="bx" x="860" y="505" width="200" height="50" rx="8"/>
+<text class="t" x="960.0" y="534.0" text-anchor="middle">LDD-350L</text>
+<text class="p" x="866" y="550" text-anchor="start">U2</text>
+<rect class="flag v24f" x="884.0" y="451" width="92" height="20" rx="10"/>
+<text class="fl" x="930" y="466" text-anchor="middle">24 V from J1</text>
+<path class="w v24t" d="M930,472 L930,505"/>
+<rect class="bx" x="924" y="477" width="12" height="22" rx="2"/>
+<text class="n" x="918" y="492" text-anchor="end">F6 500 mA</text>
+<path class="w g" d="M1010,555 L1010,559"/>
+<path class="w g" d="M1010,559 L1010,569 M1001,569 L1019,569 M1004,573 L1016,573 M1007,577 L1013,577"/>
+<text class="p" x="866" y="535" text-anchor="start">DIM · 3</text>
+<text class="p" x="866" y="521" text-anchor="start">+Vin · 1</text>
+<text class="p" x="1004" y="550" text-anchor="end">−Vin · 4</text>
+<text class="p" x="1054" y="523" text-anchor="end">+Vout · 6</text>
+<text class="p" x="1054" y="538" text-anchor="end">−Vout · 5</text>
+<path class="w ledw" d="M1060,518 H1236 V542 H1060"/>
+<polygon class="lampR" points="1106,509 1106,527 1124,518"/>
+<path class="w g" d="M1124,509 L1124,527"/>
+<path class="w g" d="M1117,504 l6,-6 M1123,504 l6,-6"/>
+<polygon class="lampR" points="1166,509 1166,527 1184,518"/>
+<path class="w g" d="M1184,509 L1184,527"/>
+<path class="w g" d="M1177,504 l6,-6 M1183,504 l6,-6"/>
+<text class="n" x="1150" y="560" text-anchor="middle">rear lamps: 2 × 1 W LED</text>
+<text class="p" x="1067" y="534" text-anchor="start">J13</text>
+<path class="w sig" d="M640,660 L712,660"/>
+<rect class="bx" x="712" y="654" width="32" height="12" rx="2"/>
+<text class="n" x="728" y="649" text-anchor="middle">4.7k</text>
+<path class="w sig" d="M744,660 L784,660"/>
+<circle class="dot sig" cx="760" cy="660" r="4"/>
+<path class="w g" d="M760,660 L760,666.0"/>
+<rect class="bx" x="754" y="666.0" width="12" height="28" rx="2"/>
+<path class="w g" d="M760,694.0 L760,700"/>
+<path class="w g" d="M760,700 L760,710 M751,710 L769,710 M754,714 L766,714 M757,718 L763,718"/>
+<text class="n" x="752" y="684" text-anchor="end">100k</text>
+<circle class="bx" cx="795" cy="660" r="18"/>
+<path class="w g" d="M784,649 V671 M784,655 L802,644 M784,665 L802,676"/>
+<polygon points="802,676 794.2,675.6 798.2,669.2" fill="currentColor"/>
+<path class="w g" d="M802,676 L802,688"/>
+<path class="w g" d="M802,688 L802,698 M793,698 L811,698 M796,702 L808,702 M799,706 L805,706"/>
+<path class="w sig" d="M802,644 L802,638 L830,638 L830,660 L860,660"/>
+<rect class="bx" x="860" y="635" width="200" height="50" rx="8"/>
+<text class="t" x="960.0" y="664.0" text-anchor="middle">LDD-350L</text>
+<text class="p" x="866" y="680" text-anchor="start">U1</text>
+<rect class="flag v24f" x="884.0" y="581" width="92" height="20" rx="10"/>
+<text class="fl" x="930" y="596" text-anchor="middle">24 V from J1</text>
+<path class="w v24t" d="M930,602 L930,635"/>
+<rect class="bx" x="924" y="607" width="12" height="22" rx="2"/>
+<text class="n" x="918" y="622" text-anchor="end">F5 500 mA</text>
+<path class="w g" d="M1010,685 L1010,689"/>
+<path class="w g" d="M1010,689 L1010,699 M1001,699 L1019,699 M1004,703 L1016,703 M1007,707 L1013,707"/>
+<text class="p" x="866" y="665" text-anchor="start">DIM · 3</text>
+<text class="p" x="866" y="651" text-anchor="start">+Vin · 1</text>
+<text class="p" x="1004" y="680" text-anchor="end">−Vin · 4</text>
+<text class="p" x="1054" y="653" text-anchor="end">+Vout · 6</text>
+<text class="p" x="1054" y="668" text-anchor="end">−Vout · 5</text>
+<path class="w ledw" d="M1060,648 H1236 V672 H1060"/>
+<polygon class="lampA" points="1106,639 1106,657 1124,648"/>
+<path class="w g" d="M1124,639 L1124,657"/>
+<path class="w g" d="M1117,634 l6,-6 M1123,634 l6,-6"/>
+<polygon class="lampA" points="1166,639 1166,657 1184,648"/>
+<path class="w g" d="M1184,639 L1184,657"/>
+<path class="w g" d="M1177,634 l6,-6 M1183,634 l6,-6"/>
+<text class="n" x="1150" y="690" text-anchor="middle">aux 1 (optional): 2 × 1 W LED</text>
+<text class="p" x="1067" y="664" text-anchor="start">J12</text>
+<g transform="translate(0,336)">
+<path class="w sig" d="M602,754 L602,700 L712,700"/>
+<rect class="bx" x="712" y="694" width="32" height="12" rx="2"/>
+<text class="n" x="728" y="689" text-anchor="middle">4.7k</text>
+<path class="w sig" d="M744,700 L784,700"/>
+<circle class="dot sig" cx="760" cy="700" r="4"/>
+<path class="w g" d="M760,700 L760,706.0"/>
+<rect class="bx" x="754" y="706.0" width="12" height="28" rx="2"/>
+<path class="w g" d="M760,734.0 L760,740"/>
+<path class="w g" d="M760,740 L760,750 M751,750 L769,750 M754,754 L766,754 M757,758 L763,758"/>
+<text class="n" x="752" y="724" text-anchor="end">100k</text>
+<circle class="bx" cx="795" cy="700" r="18"/>
+<path class="w g" d="M784,689 V711 M784,695 L802,684 M784,705 L802,716"/>
+<polygon points="802,716 794.2,715.6 798.2,709.2" fill="currentColor"/>
+<path class="w g" d="M802,716 L802,728"/>
+<path class="w g" d="M802,728 L802,738 M793,738 L811,738 M796,742 L808,742 M799,746 L805,746"/>
+<path class="w sig" d="M802,684 L802,678 L830,678 L830,700 L860,700"/>
 <rect class="bx" x="860" y="675" width="200" height="50" rx="8"/>
 <text class="t" x="960.0" y="704.0" text-anchor="middle">LDD-350L</text>
 <text class="p" x="866" y="720" text-anchor="start">U1 (sound)</text>
-<rect class="flag v12" x="863.0" y="637" width="134" height="20" rx="10"/>
-<text class="fl" x="930" y="652" text-anchor="middle">12 V from sound F1</text>
-<path class="w v24t" d="M930,658 L930,675"/>
-<rect class="bx" x="925" y="660" width="10" height="12" rx="1"/>
-<path class="w v24t" d="M930,660 V672"/>
-<text class="n" x="920" y="670" text-anchor="end">F1 500 mA</text>
 <path class="w g" d="M1010,725 L1010,729"/>
 <path class="w g" d="M1010,729 L1010,739 M1001,739 L1019,739 M1004,743 L1016,743 M1007,747 L1013,747"/>
+<text class="p" x="866" y="705" text-anchor="start">DIM · 3</text>
 <text class="p" x="866" y="691" text-anchor="start">+Vin · 1</text>
 <text class="p" x="1004" y="720" text-anchor="end">−Vin · 4</text>
 <text class="p" x="1054" y="693" text-anchor="end">+Vout · 6</text>
@@ -771,9 +806,11 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
 <polygon class="lampA" points="1166,679 1166,697 1184,688"/>
 <path class="w g" d="M1184,679 L1184,697"/>
 <path class="w g" d="M1177,674 l6,-6 M1183,674 l6,-6"/>
-<text class="n" x="1150" y="730" text-anchor="middle">aux 2 (sound board): 2 × 1 W LED</text>
+<text class="n" x="1150" y="730" text-anchor="middle">aux 2 (sound): 2 × 1 W LED</text>
 <text class="p" x="1067" y="704" text-anchor="start">J3</text>
-<text class="n" x="1150" y="750" text-anchor="middle">−Vout never to ground</text>
+<text class="n" x="1150" y="744" text-anchor="middle">−Vout never to ground</text>
+</g>
+<text class="n" x="1150" y="704" text-anchor="middle">−Vout never to ground</text>
 <text class="n" x="652" y="770" text-anchor="start">each lamp: 2N3904, 4.7 kΩ base, 100 kΩ pull-down (main: Q1–Q3, R10–R12, R14–R16; sound: Q1, R1, R2)</text>
 <text class="n" x="652" y="784" text-anchor="start">transistor on = DIM shorted = lamp off; the firmware inverts the PWM</text>
 <rect class="bx opt" x="1070" y="162" width="170" height="84" rx="8"/>
@@ -786,42 +823,65 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
 <text class="n" x="1212" y="262" text-anchor="end">B+ / B− in parallel with SyRen 1</text>
 <text class="n" x="1212" y="275" text-anchor="end">M1 / M2 to motor 2</text>
 <path class="w sig" d="M820,350 L856,350 L856,300 L1225,300 L1225,246"/>
-<text class="n" x="1060" y="294" text-anchor="middle">gate 2 → S1</text>
-<path class="w i2c" d="M510,750 L510,910"/>
-<path class="w i2c" d="M570,750 L570,910"/>
-<rect class="bx" x="470" y="842" width="230" height="40" rx="8"/>
-<text class="t" x="585.0" y="858.0" text-anchor="middle">J5 → J2 edge connector</text>
-<text class="s" x="585.0" y="873.0" text-anchor="middle">or cable: J1 (I²C), 12 V to J2</text>
-<text class="n" x="460" y="856" text-anchor="end">I²C on a cable: under 30 cm, twisted with GND</text>
-<text class="n" x="460" y="872" text-anchor="end">4.7 kΩ pull-ups on the main board only</text>
-<text class="n" x="460" y="888" text-anchor="end">J1 pin 2 is the sound 3V3: leave it out of a cable to J8</text>
-<path class="w v12" d="M700,862 L1005,862"/>
-<text class="n" x="708" y="850" text-anchor="start">12 V from main board F4 (5 A): C1 100 nF, then L1 1 µH filter</text>
-<rect class="bx" x="712" y="856" width="26" height="12" rx="5"/>
-<path class="w v12" d="M620,882 L620,910"/>
-<circle class="dot v12" cx="760" cy="862" r="4"/>
-<path class="w v12" d="M760,862 L760,876"/>
-<path class="w g" d="M751,876 H769 M751,882 H769 M760,882 V890"/>
-<path class="w g" d="M760,890 L760,900 M751,900 L769,900 M754,904 L766,904 M757,908 L763,908"/>
-<text class="n" x="772" y="886" text-anchor="start">C2 470 µF 25 V</text>
-<circle class="dot v12" cx="880" cy="862" r="4"/>
-<path class="w v12" d="M880,862 L880,876"/>
-<path class="w g" d="M871,876 H889 M871,882 H889 M880,882 V890"/>
-<path class="w g" d="M880,890 L880,900 M871,900 L889,900 M874,904 L886,904 M877,908 L883,908"/>
-<text class="n" x="892" y="886" text-anchor="start">C3 100 nF</text>
-<text class="p" x="749" y="874" text-anchor="end">+</text>
-<path class="w v12" d="M1005,862 L1005,932"/>
-<text class="n" x="1012" y="905" text-anchor="start">VDD (amp socket)</text>
-<g transform="translate(0,220)">
-<rect class="bx" x="440" y="690" width="200" height="170" rx="8"/>
-<text class="t" x="540.0" y="771.0" text-anchor="middle">Nano ESP32</text>
-<text class="s" x="540.0" y="786.0" text-anchor="middle">sound module</text>
-<text class="p" x="510" y="705" text-anchor="middle">A4</text>
-<text class="p" x="570" y="705" text-anchor="middle">A5</text>
-<text class="p" x="620" y="705" text-anchor="middle">VIN</text>
-<text class="p" x="634" y="724" text-anchor="end">D5</text>
-<text class="p" x="634" y="754" text-anchor="end">D6</text>
-<text class="p" x="634" y="784" text-anchor="end">D7</text>
+<text class="n" x="1060" y="316" text-anchor="middle">gate 2 → S1</text>
+<path class="w i2c" d="M510,830 L510,1090"/>
+<path class="w i2c" d="M570,830 L570,1090"/>
+<g transform="translate(0,80)">
+<rect class="bx" x="470" y="778" width="230" height="60" rx="8"/>
+<path class="w g" d="M470,809 H700" stroke-dasharray="4 3"/>
+<text class="t" x="585" y="799" text-anchor="middle">J5 · main board edge</text>
+<text class="t" x="585" y="829" text-anchor="middle">J2 · sound board edge</text>
+<text class="n" x="460" y="856" text-anchor="end">or a cable: I²C to J1, 12 V to J2</text>
+<text class="n" x="460" y="872" text-anchor="end">I²C on a cable: under 30 cm, twisted with GND</text>
+<text class="n" x="460" y="888" text-anchor="end">4.7 kΩ pull-ups on the main board only</text>
+<text class="n" x="460" y="904" text-anchor="end">J1 pin 2 is the sound 3V3: leave it out of a cable to J8</text>
+<rect class="flag v12" x="754.0" y="715" width="92" height="20" rx="10"/>
+<text class="fl" x="800" y="730" text-anchor="middle">12 V IN · J3</text>
+<path class="w v12" d="M754,726 L680,726 L680,778"/>
+<rect class="bx" x="674" y="738" width="12" height="26" rx="2"/>
+<text class="p" x="692" y="756" text-anchor="start">F4 5 A</text>
+<path class="w v12" d="M700,824 L822,824"/>
+<path class="w v12" d="M822,824 a5,5 0 0 1 10,0 a5,5 0 0 1 10,0 a5,5 0 0 1 10,0 a5,5 0 0 1 10,0"/>
+<text class="n" x="842" y="812" text-anchor="middle">L1 1 µH</text>
+<path class="w v12" d="M862,824 L1005,824"/>
+<text class="n" x="712" y="815" text-anchor="start">+12V_RAW</text>
+<text class="n" x="917" y="815" text-anchor="middle">+12V</text>
+<circle class="dot v12" cx="724" cy="824" r="4"/>
+<path class="w v12" d="M724,824 L724,836"/>
+<path class="w g" d="M715,836 H733 M715,842 H733 M724,842 V850"/>
+<path class="w g" d="M724,850 L724,860 M715,860 L733,860 M718,864 L730,864 M721,868 L727,868"/>
+<text class="n" x="722" y="886" text-anchor="middle">C1 100 nF</text>
+<circle class="dot v12" cx="796" cy="824" r="4"/>
+<path class="w v12" d="M796,824 L796,834"/>
+<rect class="bx" x="790" y="834" width="12" height="24" rx="2"/>
+<path class="w v12" d="M796,858 L796,905 L930,905 L930,931"/>
+<text class="p" x="808" y="851" text-anchor="start">F1 500 mA</text>
+<circle class="dot v12" cx="882" cy="824" r="4"/>
+<path class="w v12" d="M882,824 L882,836"/>
+<path class="w g" d="M873,836 H891 M873,842 H891 M882,842 V850"/>
+<path class="w g" d="M882,850 L882,860 M873,860 L891,860 M876,864 L888,864 M879,868 L885,868"/>
+<circle class="dot v12" cx="952" cy="824" r="4"/>
+<path class="w v12" d="M952,824 L952,836"/>
+<path class="w g" d="M943,836 H961 M943,842 H961 M952,842 V850"/>
+<path class="w g" d="M952,850 L952,860 M943,860 L961,860 M946,864 L958,864 M949,868 L955,868"/>
+<text class="n" x="882" y="886" text-anchor="middle">C2 470 µF</text>
+<text class="n" x="954" y="886" text-anchor="middle">C3 100 nF</text>
+<text class="p" x="871" y="834" text-anchor="end">+</text>
+<path class="w v12" d="M1005,824 L1246,824 L1246,1032 L640,1032"/>
+<circle class="dot v12" cx="1005" cy="1032" r="4"/>
+<path class="w v12" d="M1005,1032 L1005,1072"/>
+<text class="n" x="1012" y="1062" text-anchor="start">VDD (amp socket)</text>
+<g transform="translate(0,360)">
+<rect class="bx" x="440" y="650" width="200" height="210" rx="8"/>
+<text class="t" x="540.0" y="751.0" text-anchor="middle">Nano ESP32</text>
+<text class="s" x="540.0" y="766.0" text-anchor="middle">sound module</text>
+<text class="p" x="510" y="665" text-anchor="middle">A4</text>
+<text class="p" x="570" y="665" text-anchor="middle">A5</text>
+<text class="p" x="602" y="665" text-anchor="middle">D3</text>
+<text class="p" x="634" y="676" text-anchor="end">VIN</text>
+<text class="p" x="634" y="719" text-anchor="end">D5</text>
+<text class="p" x="634" y="744" text-anchor="end">D6</text>
+<text class="p" x="634" y="769" text-anchor="end">D7</text>
 <text class="p" x="446" y="724">D10</text>
 <text class="p" x="446" y="749">D11</text>
 <text class="p" x="446" y="774">D12</text>
@@ -832,13 +892,16 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
 <rect class="bx" x="720" y="700" width="160" height="100" rx="8"/>
 <text class="t" x="800.0" y="746.0" text-anchor="middle">PCM5102A</text>
 <text class="s" x="800.0" y="761.0" text-anchor="middle">I²S DAC</text>
-<text class="p" x="726" y="724">BCK</text>
-<path class="w sig" d="M640,720 L720,720"/>
-<text class="p" x="726" y="754">LCK</text>
-<path class="w sig" d="M640,750 L720,750"/>
-<text class="p" x="726" y="784">DIN</text>
-<path class="w sig" d="M640,780 L720,780"/>
-<text class="n" x="800" y="818" text-anchor="middle">SCK → GND, VIN 3.3 V</text>
+<text class="p" x="726" y="719">BCK</text>
+<path class="w sig" d="M640,715 L720,715"/>
+<text class="p" x="726" y="744">LCK</text>
+<path class="w sig" d="M640,740 L720,740"/>
+<text class="p" x="726" y="769">DIN</text>
+<path class="w sig" d="M640,765 L720,765"/>
+<text class="p" x="726" y="794">VIN</text>
+<text class="p" x="634" y="794" text-anchor="end">3V3</text>
+<path class="w v33" d="M640,790 L720,790"/>
+<text class="n" x="800" y="818" text-anchor="middle">SCK → GND</text>
 <rect class="bx" x="940" y="712" width="130" height="76" rx="8"/>
 <text class="t" x="1005.0" y="746.0" text-anchor="middle">MAX9744</text>
 <text class="s" x="1005.0" y="761.0" text-anchor="middle">20 W · I²C volume</text>
@@ -851,7 +914,7 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
 <text class="p" x="960" y="781" text-anchor="middle">SDA</text>
 <text class="p" x="1000" y="781" text-anchor="middle">SCL</text>
 <text class="p" x="1040" y="781" text-anchor="middle">SHDN</text>
-<text class="n" x="660" y="878" text-anchor="start">A0 / A1: R3, R4 4.7 kΩ to 3.3 V</text>
+<text class="n" x="660" y="878" text-anchor="start">A0 / A1: R3, R4 4.7 kΩ to 3.3 V (3V3 pin)</text>
 <path class="w aud" d="M880,750 L940,750"/>
 <text class="n" x="910" y="742" text-anchor="middle">line</text>
 <path class="w g" d="M880,772 L940,772"/>
@@ -873,28 +936,37 @@ label.sl input{width:100%;accent-color:var(--blue);height:32px}
 <path class="w sig" d="M340,770 L440,770"/>
 <text class="p" x="334" y="799" text-anchor="end">SCK</text>
 <path class="w sig" d="M340,795 L440,795"/>
-<text class="n" x="245" y="830" text-anchor="middle">WAV clips in /sounds</text>
-<text class="n" x="245" y="846" text-anchor="middle">5V pin fed 3.3 V from the sound Nano</text>
+<text class="p" x="170" y="803" text-anchor="middle">5V</text>
+<path class="w v33" d="M170,810 L170,822"/>
+<rect class="flag v33" x="148.5" y="823" width="43" height="20" rx="10"/>
+<text class="fl" x="170" y="838" text-anchor="middle">3.3 V</text>
+<text class="n" x="270" y="834" text-anchor="middle">WAV clips in /sounds</text>
+<text class="n" x="270" y="850" text-anchor="middle">5V pin fed 3.3 V</text>
+</g>
 </g>
 <rect class="bx" x="940" y="18" width="304" height="134" rx="8"/>
-<path class="w v24" d="M954,38 L980,38"/>
-<text class="n" x="988" y="42" text-anchor="start">24 V main (12 AWG)</text>
-<path class="w v24t" d="M954,60 L980,60"/>
-<text class="n" x="988" y="64" text-anchor="start">24 V light wire</text>
-<path class="w v12" d="M954,82 L980,82"/>
-<text class="n" x="988" y="86" text-anchor="start">12 V</text>
-<path class="w v5" d="M954,104 L980,104"/>
-<text class="n" x="988" y="108" text-anchor="start">5 V</text>
-<path class="w sig" d="M1112,38 L1138,38"/>
-<text class="n" x="1146" y="42" text-anchor="start">3.3 V signal</text>
-<path class="w i2c" d="M1112,60 L1138,60"/>
-<text class="n" x="1146" y="64" text-anchor="start">I²C</text>
-<path class="w aud" d="M1112,82 L1138,82"/>
-<text class="n" x="1146" y="86" text-anchor="start">audio</text>
-<path class="w ledw" d="M1112,104 L1138,104"/>
-<text class="n" x="1146" y="108" text-anchor="start">LED output</text>
-<path class="w g" d="M954,128 L954,138 M945,138 L963,138 M948,142 L960,142 M951,146 L957,146"/>
-<text class="n" x="968" y="144" text-anchor="start">ground (battery −)</text>
+<path class="w v24" d="M954,36 L980,36"/>
+<text class="n" x="988" y="40" text-anchor="start">24 V main (12 AWG)</text>
+<path class="w v24t" d="M954,56 L980,56"/>
+<text class="n" x="988" y="60" text-anchor="start">24 V light wire</text>
+<path class="w v12" d="M954,76 L980,76"/>
+<text class="n" x="988" y="80" text-anchor="start">12 V</text>
+<path class="w v5" d="M954,96 L980,96"/>
+<text class="n" x="988" y="100" text-anchor="start">5 V</text>
+<path class="w v33" d="M954,116 L980,116"/>
+<text class="n" x="988" y="120" text-anchor="start">3.3 V supply</text>
+<path class="w sig" d="M1112,36 L1138,36"/>
+<text class="n" x="1146" y="40" text-anchor="start">3.3 V signal</text>
+<path class="w i2c" d="M1112,56 L1138,56"/>
+<text class="n" x="1146" y="60" text-anchor="start">I²C</text>
+<path class="w aud" d="M1112,76 L1138,76"/>
+<text class="n" x="1146" y="80" text-anchor="start">audio</text>
+<path class="w ledw" d="M1112,96 L1138,96"/>
+<text class="n" x="1146" y="100" text-anchor="start">LED output</text>
+<path class="w neg" d="M1112,116 L1138,116"/>
+<text class="n" x="1146" y="120" text-anchor="start">battery −</text>
+<path class="w g" d="M1112,128 L1112,138 M1103,138 L1121,138 M1106,142 L1118,142 M1109,146 L1115,146"/>
+<text class="n" x="1126" y="144" text-anchor="start">ground (battery −)</text>
   </svg></div>
   <figcaption>The electronics take their power from before the contactor. Pressing the e-stop opens the contactor, which cuts traction power to the SyRen and motor, and tells the main controller to hold the throttle at zero. Bluetooth, lights and the battery reading keep working. The key isolator turns everything off. Every board, module and converter ground joins the battery negative. On a phone, scroll the diagram sideways.</figcaption>
 </figure>
