@@ -394,6 +394,20 @@ async function syncCfg(){
 $('gUnits').addEventListener('click',()=>touchCfg());
 
 /* ---------- Settings > Bluetooth: the locomotive's name and PIN ---------- */
+/* v1.15: the horn sounds for as long as its button is held (main board firmware v2.4: S2=1 repeated while held,
+   S2=0 on release; the board also stops it if the repeats stop). Older firmware: one blast per press. */
+{const hb=$('hornBtn');let hornT=null;
+  const down=e=>{if(e)e.preventDefault();if(hornT)return;hb.classList.add('held');
+    if(st.mode==='ble'&&fwAtLeast(2.4)){send('S2=1');hornT=setInterval(()=>send('S2=1'),400)}else{send('S2');hornT=-1}};
+  const up=()=>{if(!hornT)return;if(hornT!==-1){clearInterval(hornT);send('S2=0')}hornT=null;hb.classList.remove('held')};
+  hb.addEventListener('pointerdown',e=>{try{hb.setPointerCapture(e.pointerId)}catch(_){}down(e)});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(t=>hb.addEventListener(t,up));
+  hb.addEventListener('contextmenu',e=>e.preventDefault());
+  hb.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat)down(e)});
+  hb.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')up()});
+  hb.addEventListener('blur',up);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)up()});}
+
 /* firmware v2.0: why the board stopped the train, and each time the e-stop input read open (packet type 4) */
 function onDiag(d){
   const cause=d.getUint8(1),ms=d.getUint16(2,true),trip=d.getUint8(5)===1;

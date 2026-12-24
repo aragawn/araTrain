@@ -1,5 +1,5 @@
 /*
-  araTrain Main Controller - firmware v2.3 (7.25" gauge ride-on, SyRen 25)
+  araTrain Main Controller - firmware v2.4 (7.25" gauge ride-on, SyRen 25)
   -------------------------------------------------------------------------
   Arduino Nano ESP32. Handles everything that moves or must be safe:
     - Bluetooth Low Energy link to the phone app
@@ -74,6 +74,7 @@
     P<n>    lamp brightness 5..100 %, every LED driver
     U<n>    dimmed brightness 5..100 %, every LED driver
     v<12|24> battery voltage; h<n> battery amp-hours 1..250 (v2.2)
+    S<n>=1 / S<n>=0  hold a sound (loops while S<n>=1 keeps coming, at least every 1.5 s), let go (v2.4)
     r<1|0>  reverse the battery current reading, if the shunt is wired the other way (v2.3)
     P<d>=<n> / U<d>=<n>   the same for LED driver d (0..3) alone (v2.0)
     A<b>    follow direction on (1) / off (0)
@@ -98,7 +99,7 @@
             otherwise they apply at the next power-up.
     K       keep-alive (app sends every 500 ms)
   CONFIG characteristic (v1.5), read / write, up to 512 bytes:
-    read:   {"fw":"2.3","n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
+    read:   {"fw":"2.4","n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
     write:  the app's settings JSON (up to 440 bytes). Stored as-is; the board doesn't read it.
   STATUS notifies 17 bytes, little-endian (fits one BLE packet):
     [0] format 1   [1] speed % (int8)   [2] target (int8)   [3] warning bits
@@ -216,8 +217,21 @@ const int     TEMP_HOT_MAX   = 50;     // max speed % while a probe is over its 
 // ---------------- Sound module I2C protocol (see araTrain_Sound.ino) ----------------
 // Each command is 3 bytes: [cmd, a, b]. Several may be sent in one transaction.
 enum : uint8_t { SND_ENGINE = 0x01, SND_SPEED = 0x02, SND_PLAY = 0x03, SND_LOOP = 0x04,
-                 SND_VOLUME = 0x05, SND_STOP_ALL = 0x06, SND_BRAKE = 0x07, SND_LAMP = 0x08 };
+                 SND_VOLUME = 0x05, SND_STOP_ALL = 0x06, SND_BRAKE = 0x07, SND_LAMP = 0x08,
+                 SND_HUSH = 0x09 };   // v2.4: stop a clip now (sound firmware v0.13; older ones ignore it)
 const uint8_t CLIP_BELL = 3;
+// v2.4: a sound held down in the app (the horn): S<n>=1 starts it looping and must be repeated while held;
+// S<n>=0, or no repeat for HOLD_TIMEOUT, stops it
+const unsigned long HOLD_TIMEOUT = 1500;
+uint8_t       holdClip = 0;
+unsigned long holdUntil = 0;
+void sound(uint8_t c, uint8_t a, uint8_t b);
+void holdStop() {
+  if (!holdClip) return;
+  sound(SND_LOOP, holdClip, 0);        // older sound firmware: finish the current pass
+  sound(SND_HUSH, holdClip, 0);        // v0.13 and later: stop now, with a short fade
+  holdClip = 0;
+}
 struct SndMsg { uint8_t c, a, b; };
 
 // ---------------- State ----------------
@@ -363,7 +377,7 @@ void settingsSave() {
 // What the app reads from the CONFIG characteristic
 void configPublish() {
   if (!configChar) return;
-  String j = "{\"fw\":\"2.3\",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
+  String j = "{\"fw\":\"2.4\",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
              ",\"c\":" + (appCfg.length() ? appCfg : String("0")) + "}";
   configChar->setValue((uint8_t*)j.c_str(), j.length());
 }
@@ -744,7 +758,15 @@ void handleCommand(const char* c) {
               }
               break;
     case 'E': engineOn = (n == 1); sound(SND_ENGINE, engineOn); break;
-    case 'S': if (n >= 1 && n <= 32) sound(SND_PLAY, n); break;
+    case 'S': {
+                const char* eq = strchr(c, '=');
+                if (!eq) { if (n >= 1 && n <= 32) sound(SND_PLAY, n); break; }   // S<n>: play once
+                if (n < 1 || n > 32) break;
+                if (eq[1] == '1') {            // S<n>=1: held down (repeated every ~0.4 s while held)
+                  if (holdClip != n) { holdStop(); holdClip = n; sound(SND_LOOP, n, 1); }
+                  holdUntil = millis() + HOLD_TIMEOUT;
+                } else if (holdClip == n) holdStop();   // S<n>=0: let go
+              } break;
     case 'G': bellOn = (n == 1); sound(SND_LOOP, CLIP_BELL, bellOn); break;
     case 'V': volume = constrain(n, 0, 30); sound(SND_VOLUME, volume); settingsChanged(); break;
     case 'R': inaResetReq = true; break;
@@ -845,7 +867,7 @@ void setup() {
     unsigned long t0 = millis();
     while (!Serial && millis() - t0 < 8000) delay(10);
     delay(300);
-    Serial.printf("\naraTrain firmware v2.3 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
+    Serial.printf("\naraTrain firmware v2.4 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
   }
   cmdQueue = xQueueCreate(16, 24);       // first: applyLights() below already queues a message for the sound board
   sndQueue = xQueueCreate(32, sizeof(SndMsg));
@@ -969,7 +991,7 @@ void loop() {
   static bool serialWas = false; static unsigned long lastBeat = 0;
   bool serialNow = (bool)Serial;
   if (serialNow && !serialWas) {
-    Serial.printf("\naraTrain firmware v2.3 running. Bluetooth %s as %s. Send \"reset ble\" to clear the name and PIN.\n",
+    Serial.printf("\naraTrain firmware v2.4 running. Bluetooth %s as %s. Send \"reset ble\" to clear the name and PIN.\n",
                   connected ? "connected" : "advertising", bleName.c_str());
     lastBeat = now;
   }
@@ -982,12 +1004,16 @@ void loop() {
     cmdGapMax = 0;
   }
 
+  // v2.4: a held sound whose button stopped repeating (app closed or link lost) stops by itself
+  if (holdClip && (long)(now - holdUntil) > 0) holdStop();
+
   // Failsafes -> controlled stop
   if (justDisconnected) {
     justDisconnected = false;
     if (targetSpeed != 0 || fabs(currentSpeed) > 0.5) linkFault = true;
     targetSpeed = 0; stopping = true; braking = false;
     bellOn = false; sound(SND_LOOP, CLIP_BELL, 0);
+    holdStop();
     delay(100);
     BLEDevice::startAdvertising();
     Serial.println("Phone disconnected - stopping");

@@ -164,3 +164,5 @@ label.ck2 small{color:var(--mute);font-size:13px}
 .sndrow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .sndrow button{display:flex;align-items:center;justify-content:center;padding:0}
 .sndrow svg{display:block}
+#hornBtn{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#hornBtn.held{background:var(--blue);color:#fff;border-color:var(--blue)}

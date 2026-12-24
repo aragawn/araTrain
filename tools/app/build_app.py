@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.14.0"
+APP_VERSION = "1.15.0"
 SRC = "template.html"
 OUT = "app"
 
@@ -473,7 +473,7 @@ _snd_new = ("""            <div class="sndrow">
               <button class="tog" id="eng" aria-pressed="false" aria-label="Engine sound" title="Engine">"""
             + _ico('<rect x="12" y="5" width="8" height="9" rx="1"/><rect x="3" y="9" width="17" height="6" rx="1"/><path d="M6 9V6h2.5v3"/><path d="M2 15h20"/><circle cx="7" cy="18" r="1.8"/><circle cx="16" cy="18" r="1.8"/>')
             + """</button>
-              <button data-s="2" aria-label="Horn" title="Horn">"""
+              <button id="hornBtn" aria-label="Horn (hold)" title="Horn: hold to sound">"""
             + _ico('<path d="M3 10v4h3l7 4V6l-7 4z"/><path d="M16 9.5a4 4 0 0 1 0 5"/><path d="M18.5 7a7.5 7.5 0 0 1 0 10"/>')
             + """</button>
               <button class="tog" id="bellBtn" aria-pressed="false" aria-label="Bell" title="Bell">"""
