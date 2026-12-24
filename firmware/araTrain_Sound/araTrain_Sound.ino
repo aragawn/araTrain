@@ -1,5 +1,5 @@
 /*
-  araTrain Sound Module - firmware v0.8 (optional add-on)
+  araTrain Sound Module - firmware v0.9 (optional add-on)
   --------------------------------------------------------
   A second Arduino Nano ESP32 that listens on I2C (address 0x42) and plays
   mixed, multi-voice sound through an I2S DAC (PCM5102A) into an Adafruit MAX9744
@@ -84,7 +84,7 @@ const bool RGB_SWAP_GREEN_BLUE = false;   // a few early Nano ESP32 boards have 
 
 // ---------------- Settings ----------------
 const uint8_t  I2C_ADDR    = 0x42;
-const uint8_t  FW_VERSION  = 8;
+const uint8_t  FW_VERSION  = 9;
 const uint8_t  AMP_ADDR    = 0x4B;   // Adafruit MAX9744 default (AD1 / AD2 jumpers open)
 const float    AMP_DIGITAL_GAIN = 0.7f;   // mixer level when the amplifier does the volume (headroom for 8 voices)
 const uint32_t SAMPLE_RATE = 32000;
@@ -395,6 +395,22 @@ void reportAll() {
   else Serial.printf("Main board: not heard from%s (listening on I2C address 0x%02X)\n", lastI2cAt ? " lately" : " yet", I2C_ADDR);
 }
 
+// v0.9: start the card, at the normal 4 MHz and then, if that fails, at 1 MHz (long wires, slow cards)
+bool sdTryBegin() {
+  if (SD.begin(PIN_SD_CS)) return true;
+  SD.end();
+  if (SD.begin(PIN_SD_CS, SPI, 1000000)) { Serial.println("SD card: working at 1 MHz"); return true; }
+  SD.end();
+  return false;
+}
+
+// v0.9: is the card still there? Read its first sector. (v0.8 asked SD.exists("/"), which can be false
+// on the ESP32 with a card in, so a working card was reported as removed 3 s after start-up.)
+bool sdStillThere() {
+  static uint8_t sector[512];
+  return SD.cardType() != CARD_NONE && SD.readRAW(sector, 0);
+}
+
 void loadCard() {
   for (int id = 1; id <= MAX_CLIPS; id++) loadWav(id);
 }
@@ -418,9 +434,8 @@ void watchTask(void*) {
     if (now - lastSd >= 3000) {
       lastSd = now;
       if (!sdOk) {
-        if (SD.begin(PIN_SD_CS)) { sdOk = true; Serial.println("SD card inserted - loading sounds"); loadCard(); reportSd(); }
-        else SD.end();
-      } else if (SD.cardType() == CARD_NONE || !SD.exists("/")) {
+        if (sdTryBegin()) { sdOk = true; Serial.println("SD card inserted - loading sounds"); loadCard(); reportSd(); }
+      } else if (!sdStillThere()) {
         sdOk = false; SD.end();
         Serial.println("SD card removed - the sounds already loaded keep playing until restart");
       }
@@ -565,9 +580,9 @@ void setup() {
   delay(300);
   Serial.printf("araTrain Sound v0.%d, PSRAM free: %u KB\n", FW_VERSION, ESP.getFreePsram() / 1024);
 
-  sdOk = SD.begin(PIN_SD_CS);
+  sdOk = sdTryBegin();
   if (sdOk) { Serial.println("SD card found - loading sounds"); loadCard(); }
-  else { SD.end(); Serial.println("No SD card - using built-in sounds"); }
+  else Serial.println("No SD card - using built-in sounds");
   for (int id = CLIP_ENGINE; id <= CLIP_BRAKE; id++) if (!clipReady(id)) synthFallback(id);
 
   voiceLock = xSemaphoreCreateMutex();
