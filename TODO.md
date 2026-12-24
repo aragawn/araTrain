@@ -12,6 +12,10 @@
    cabled to the main board through J1 instead of plugged into J5. Placed there, the main board covers it when the
    boards are plugged together, so it can't be powered from both at once. Feed it into +12V_RAW (the same net as
    J2's 12 V pins, before L1), so the input filter and F1 still apply.
+2a. Decouple the microSD card's supply: a 100 nF capacitor from M1 pin 2 (the breakout's 3V, its regulator
+   output that feeds the card) to M1 pin 3 (GND), right beside M1. Pin 2 is unconnected today. Without it the
+   card browned out during start-up (ACMD41 stopped answering after about 56 ms) and never mounted; a 100 nF
+   fitted by hand across 3V and GND fixed it. Consider a 10 µF beside it as well.
 
 ### Firmware, app and main board
 
