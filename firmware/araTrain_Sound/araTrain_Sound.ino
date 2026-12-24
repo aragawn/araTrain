@@ -1,5 +1,5 @@
 /*
-  araTrain Sound Module - firmware v0.10 (optional add-on)
+  araTrain Sound Module - firmware v0.11 (optional add-on)
   --------------------------------------------------------
   A second Arduino Nano ESP32 that listens on I2C (address 0x42) and plays
   mixed, multi-voice sound through an I2S DAC (PCM5102A) into an Adafruit MAX9744
@@ -85,7 +85,7 @@ const bool RGB_SWAP_GREEN_BLUE = false;   // a few early Nano ESP32 boards have 
 
 // ---------------- Settings ----------------
 const uint8_t  I2C_ADDR    = 0x42;
-const uint8_t  FW_VERSION  = 10;
+const uint8_t  FW_VERSION  = 11;
 const uint8_t  AMP_ADDR    = 0x4B;   // Adafruit MAX9744 default (AD1 / AD2 jumpers open)
 const float    AMP_DIGITAL_GAIN = 0.7f;   // mixer level when the amplifier does the volume (headroom for 8 voices)
 const uint32_t SAMPLE_RATE = 32000;
@@ -604,13 +604,15 @@ void setup() {
   digitalWrite(PIN_AMP_SHDN, HIGH);
   Serial.println(ampOk ? "MAX9744 amplifier found" : "No MAX9744 on A0/A1 - using digital volume");
 
-  xTaskCreatePinnedToCore(commandTask, "cmds",  4096, nullptr, 5,  nullptr, 0);
+  xTaskCreatePinnedToCore(commandTask, "cmds",  6144, nullptr, 5,  nullptr, 0);   // v0.11: room for the serial report lines
 
   Wire.onReceive(onReceive);
   Wire.onRequest(onRequest);
   Wire.begin(I2C_ADDR, PIN_SDA, PIN_SCL, 100000);
   Serial.printf("Listening on I2C address 0x%02X\n", I2C_ADDR);
-  xTaskCreatePinnedToCore(watchTask, "watch", 4096, nullptr, 1, nullptr, 0);   // v0.8: serial report, card and amp watch
+  xTaskCreatePinnedToCore(watchTask, "watch", 12288, nullptr, 1, nullptr, 0);  // v0.8: serial report, card and amp watch
+  // v0.11: 12 KB, not 4 KB. Mounting the card (and the core's error logging) needs far more stack; at 4 KB a missing
+  // card could overflow it, and the crash-and-restart loop made the USB serial port disappear.
 }
 
 void loop() {
