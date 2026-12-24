@@ -1,5 +1,5 @@
 /*
-  araTrain Sound Module - firmware v0.9 (optional add-on)
+  araTrain Sound Module - firmware v0.10 (optional add-on)
   --------------------------------------------------------
   A second Arduino Nano ESP32 that listens on I2C (address 0x42) and plays
   mixed, multi-voice sound through an I2S DAC (PCM5102A) into an Adafruit MAX9744
@@ -76,6 +76,7 @@ const int PIN_I2S_BCK  = D5;    // PCM5102A BCK
 const int PIN_I2S_WS   = D6;    // PCM5102A LCK
 const int PIN_I2S_DOUT = D7;    // PCM5102A DIN
 const int PIN_SD_CS    = D10;   // microSD on SPI: D11 COPI, D12 CIPO, D13 SCK
+const int PIN_SD_MOSI  = D11, PIN_SD_MISO = D12, PIN_SD_SCK = D13;   // v0.10: given to SPI.begin, not left to the board's defaults
 const int PIN_AMP_SDA  = A0;    // MAX9744 I2C (Wire1, sound Nano is the controller), 4.7k pull-ups on the board
 const int PIN_AMP_SCL  = A1;
 const int PIN_AMP_SHDN = D2;    // MAX9744 SHDN: LOW = amplifier off, HIGH = on
@@ -84,7 +85,7 @@ const bool RGB_SWAP_GREEN_BLUE = false;   // a few early Nano ESP32 boards have 
 
 // ---------------- Settings ----------------
 const uint8_t  I2C_ADDR    = 0x42;
-const uint8_t  FW_VERSION  = 9;
+const uint8_t  FW_VERSION  = 10;
 const uint8_t  AMP_ADDR    = 0x4B;   // Adafruit MAX9744 default (AD1 / AD2 jumpers open)
 const float    AMP_DIGITAL_GAIN = 0.7f;   // mixer level when the amplifier does the volume (headroom for 8 voices)
 const uint32_t SAMPLE_RATE = 32000;
@@ -397,7 +398,9 @@ void reportAll() {
 
 // v0.9: start the card, at the normal 4 MHz and then, if that fails, at 1 MHz (long wires, slow cards)
 bool sdTryBegin() {
-  if (SD.begin(PIN_SD_CS)) return true;
+  static bool spiStarted = false;
+  if (!spiStarted) { SPI.begin(PIN_SD_SCK, PIN_SD_MISO, PIN_SD_MOSI, PIN_SD_CS); spiStarted = true; }
+  if (SD.begin(PIN_SD_CS, SPI)) return true;
   SD.end();
   if (SD.begin(PIN_SD_CS, SPI, 1000000)) { Serial.println("SD card: working at 1 MHz"); return true; }
   SD.end();
