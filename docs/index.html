@@ -265,6 +265,8 @@ label.ck2 small{color:var(--mute);font-size:13px}
 .sndrow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .sndrow button{display:flex;align-items:center;justify-content:center;padding:0}
 .sndrow svg{display:block}
+#hornBtn{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#hornBtn.held{background:var(--blue);color:#fff;border-color:var(--blue)}
 
 </style>
 </head>
@@ -338,7 +340,7 @@ label.ck2 small{color:var(--mute);font-size:13px}
             <h3>Sound</h3>
             <div class="sndrow">
               <button class="tog" id="eng" aria-pressed="false" aria-label="Engine sound" title="Engine"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="5" width="8" height="9" rx="1"/><rect x="3" y="9" width="17" height="6" rx="1"/><path d="M6 9V6h2.5v3"/><path d="M2 15h20"/><circle cx="7" cy="18" r="1.8"/><circle cx="16" cy="18" r="1.8"/></svg></button>
-              <button data-s="2" aria-label="Horn" title="Horn"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4h3l7 4V6l-7 4z"/><path d="M16 9.5a4 4 0 0 1 0 5"/><path d="M18.5 7a7.5 7.5 0 0 1 0 10"/></svg></button>
+              <button id="hornBtn" aria-label="Horn (hold)" title="Horn: hold to sound"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4h3l7 4V6l-7 4z"/><path d="M16 9.5a4 4 0 0 1 0 5"/><path d="M18.5 7a7.5 7.5 0 0 1 0 10"/></svg></button>
               <button class="tog" id="bellBtn" aria-pressed="false" aria-label="Bell" title="Bell"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/><path d="M12 3v2"/></svg></button>
             </div>
           </div>
@@ -427,7 +429,7 @@ label.ck2 small{color:var(--mute);font-size:13px}
         <p class="hint" id="wakeMsg">Stops the phone going to sleep mid-run. Closing or leaving the app still stops the train: the controller needs the app's keep-alive every half second.</p>
         <button id="installBtn" hidden>Install araTrain on this phone</button>
         <p class="hint" id="installMsg"></p>
-        <p class="hint">araTrain app v1.14.0 · works offline once installed · open source (MIT)</p>
+        <p class="hint">araTrain app v1.15.0 · works offline once installed · open source (MIT)</p>
         <p class="hint" id="fwMsg">Main board firmware: connect to the locomotive to read it.</p>
       </div>
   </div>
@@ -1198,6 +1200,20 @@ async function syncCfg(){
 $('gUnits').addEventListener('click',()=>touchCfg());
 
 /* ---------- Settings > Bluetooth: the locomotive's name and PIN ---------- */
+/* v1.15: the horn sounds for as long as its button is held (main board firmware v2.4: S2=1 repeated while held,
+   S2=0 on release; the board also stops it if the repeats stop). Older firmware: one blast per press. */
+{const hb=$('hornBtn');let hornT=null;
+  const down=e=>{if(e)e.preventDefault();if(hornT)return;hb.classList.add('held');
+    if(st.mode==='ble'&&fwAtLeast(2.4)){send('S2=1');hornT=setInterval(()=>send('S2=1'),400)}else{send('S2');hornT=-1}};
+  const up=()=>{if(!hornT)return;if(hornT!==-1){clearInterval(hornT);send('S2=0')}hornT=null;hb.classList.remove('held')};
+  hb.addEventListener('pointerdown',e=>{try{hb.setPointerCapture(e.pointerId)}catch(_){}down(e)});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(t=>hb.addEventListener(t,up));
+  hb.addEventListener('contextmenu',e=>e.preventDefault());
+  hb.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat)down(e)});
+  hb.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')up()});
+  hb.addEventListener('blur',up);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)up()});}
+
 /* firmware v2.0: why the board stopped the train, and each time the e-stop input read open (packet type 4) */
 function onDiag(d){
   const cause=d.getUint8(1),ms=d.getUint16(2,true),trip=d.getUint8(5)===1;

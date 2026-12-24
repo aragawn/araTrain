@@ -1,5 +1,5 @@
 /*
-  araTrain Sound Module - firmware v0.9 (optional add-on)
+  araTrain Sound Module - firmware v0.13 (optional add-on)
   --------------------------------------------------------
   A second Arduino Nano ESP32 that listens on I2C (address 0x42) and plays
   mixed, multi-voice sound through an I2S DAC (PCM5102A) into an Adafruit MAX9744
@@ -84,7 +84,7 @@ const bool RGB_SWAP_GREEN_BLUE = false;   // a few early Nano ESP32 boards have 
 
 // ---------------- Settings ----------------
 const uint8_t  I2C_ADDR    = 0x42;
-const uint8_t  FW_VERSION  = 9;
+const uint8_t  FW_VERSION  = 13;   // 0.10-0.12 were withdrawn
 const uint8_t  AMP_ADDR    = 0x4B;   // Adafruit MAX9744 default (AD1 / AD2 jumpers open)
 const float    AMP_DIGITAL_GAIN = 0.7f;   // mixer level when the amplifier does the volume (headroom for 8 voices)
 const uint32_t SAMPLE_RATE = 32000;
@@ -93,12 +93,14 @@ const int      MAX_VOICES  = 8;      // simultaneous one-shot / looping sounds (
 const int      MAX_CLIPS   = 32;
 
 enum : uint8_t { SND_ENGINE = 0x01, SND_SPEED = 0x02, SND_PLAY = 0x03, SND_LOOP = 0x04,
-                 SND_VOLUME = 0x05, SND_STOP_ALL = 0x06, SND_BRAKE = 0x07, SND_LAMP = 0x08 };
+                 SND_VOLUME = 0x05, SND_STOP_ALL = 0x06, SND_BRAKE = 0x07, SND_LAMP = 0x08,
+                 SND_HUSH = 0x09 };   // v0.13: stop a clip now, with a 40 ms fade (the horn when its button is let go)
 enum { CLIP_ENGINE = 1, CLIP_HORN = 2, CLIP_BELL = 3, CLIP_COUPLER = 4, CLIP_BRAKE = 5,
        CLIP_START = 6, CLIP_STOP = 7, CLIP_RELEASE = 8 };
 
-struct Clip  { int16_t* data = nullptr; uint32_t len = 0; };
-struct Voice { bool active = false; uint8_t clip = 0; uint32_t pos = 0; bool loop = false; bool finish = false; };
+struct Clip  { int16_t* data = nullptr; uint32_t len = 0; uint32_t loopStart = 0, loopEnd = 0; };   // v0.13: a held sound loops [loopStart, loopEnd)
+struct Voice { bool active = false; uint8_t clip = 0; uint32_t pos = 0; bool loop = false; bool finish = false;
+               float gain = 1, fade = 0; };   // v0.13: fade > 0 = fading out by that much a sample (SND_HUSH)
 struct Cmd   { uint8_t c, a, b; };
 
 Clip  clips[MAX_CLIPS + 1];
@@ -216,7 +218,7 @@ bool loadWav(int id) {
   if (voiceLock) xSemaphoreTake(voiceLock, portMAX_DELAY);   // v0.8: a card can be inserted while sounds play
   for (int i = 0; i < MAX_VOICES; i++) if (voices[i].active && voices[i].clip == id) voices[i].active = false;
   int16_t* old = clips[id].data;
-  clips[id].data = out; clips[id].len = outLen;
+  clips[id].data = out; clips[id].len = outLen; clips[id].loopStart = 0; clips[id].loopEnd = outLen;
   if (voiceLock) xSemaphoreGive(voiceLock);
   if (old) free(old);
   strlcpy(clipSrc[id], path, sizeof clipSrc[id]);
@@ -229,7 +231,7 @@ void synthFallback(int id) {
   uint32_t sr = SAMPLE_RATE, n;
   switch (id) {
     case CLIP_ENGINE: n = sr; break;             // exactly 1 s so it loops cleanly
-    case CLIP_HORN:   n = sr * 14 / 10; break;
+    case CLIP_HORN:   n = sr * 16 / 10; break;   // v0.13: 50 ms attack, 1.4 s that loops seamlessly, 150 ms release
     case CLIP_BELL:   n = sr * 9 / 10; break;
     case CLIP_COUPLER:n = sr * 3 / 10; break;
     case CLIP_BRAKE:  n = sr * 12 / 10; break;
@@ -249,8 +251,11 @@ void synthFallback(int id) {
         v *= 0.25f * (0.7f + 0.3f * sinf(TWO_PI * 8 * t));
       } break;
       case CLIP_HORN: {
-        const float f[3] = { 311, 370, 466 };
-        for (int h = 0; h < 3; h++) v += (sinf(TWO_PI * f[h] * t) > 0 ? 0.12f : -0.12f);
+        // v0.13: three reedy tones built from odd harmonics (band-limited, so no aliasing crackle like the old
+        // square waves). Each frequency fits a whole number of cycles in 1.4 s, so the held loop has no seam.
+        const float f[3] = { 435 / 1.4f, 518 / 1.4f, 653 / 1.4f };   // about 311, 370 and 466 Hz
+        for (int k = 0; k < 3; k++)
+          for (int h = 1; h <= 7; h += 2) v += sinf(TWO_PI * fmodf(f[k] * h * t, 1.0f)) * 0.15f / h;   // fmodf keeps float precision late in the clip
         v *= fminf(1, t / 0.05f) * fminf(1, ((float)n / sr - t) / 0.15f);
       } break;
       case CLIP_BELL:
@@ -263,7 +268,8 @@ void synthFallback(int id) {
     }
     d[i] = (int16_t)(constrain(v, -1.0f, 1.0f) * 32767);
   }
-  clips[id].data = d; clips[id].len = n;
+  clips[id].data = d; clips[id].len = n; clips[id].loopStart = 0; clips[id].loopEnd = n;
+  if (id == CLIP_HORN) { clips[id].loopStart = sr * 5 / 100; clips[id].loopEnd = sr * 145 / 100; }
   strlcpy(clipSrc[id], "built-in", sizeof clipSrc[id]);
 }
 
@@ -273,7 +279,9 @@ bool clipReady(int id) { return id >= 1 && id <= MAX_CLIPS && clips[id].data && 
 bool startVoice(int id, bool loop) {
   if (!clipReady(id)) return false;
   int slot = -1;
-  for (int i = 0; i < MAX_VOICES; i++) if (!voices[i].active) { slot = i; break; }
+  // v0.13: pressing a sound again restarts it instead of stacking copies (stacked horns clipped and crackled)
+  for (int i = 0; i < MAX_VOICES; i++) if (voices[i].active && voices[i].clip == id && !voices[i].loop) { slot = i; break; }
+  if (slot < 0) for (int i = 0; i < MAX_VOICES; i++) if (!voices[i].active) { slot = i; break; }
   if (slot < 0) {                                      // all busy: replace the one furthest along
     uint32_t best = 0;
     for (int i = 0; i < MAX_VOICES; i++) if (!voices[i].loop && voices[i].pos >= best) { best = voices[i].pos; slot = i; }
@@ -285,14 +293,15 @@ bool startVoice(int id, bool loop) {
   v.pos = 0;
   v.loop = loop;
   v.finish = false;
+  v.gain = 1; v.fade = 0;
   return true;
 }
 
 void setLoop(int id, bool on) {
   for (int i = 0; i < MAX_VOICES; i++)
     if (voices[i].active && voices[i].clip == id && voices[i].loop) {
-      if (on) voices[i].finish = false; else voices[i].finish = true;   // finish the current pass
-      if (on) return;
+      if (on) { voices[i].finish = false; voices[i].gain = 1; voices[i].fade = 0; return; }   // keep going
+      voices[i].finish = true;                                                              // finish the current pass
     }
   if (on) startVoice(id, true);
 }
@@ -325,6 +334,10 @@ void applyCommand(const Cmd& m) {
     case SND_SPEED:  speedPct = constrain(m.a, 0, 100); break;
     case SND_PLAY:   startVoice(m.a, false); rep[nrep] = m.a; how[nrep++] = "play"; break;
     case SND_LOOP:   setLoop(m.a, m.b); rep[nrep] = m.a; how[nrep++] = m.b ? "loop" : "stop looping"; break;
+    case SND_HUSH:                     // v0.13: fade this clip out now
+      for (int i = 0; i < MAX_VOICES; i++)
+        if (voices[i].active && voices[i].clip == m.a) voices[i].fade = 1.0f / (SAMPLE_RATE * 0.04f);
+      break;
     case SND_VOLUME: volumeGain = powf(constrain(m.a, 0, 30) / 30.0f, 1.5f); break;
     case SND_STOP_ALL:
       for (int i = 0; i < MAX_VOICES; i++) voices[i].active = false;
@@ -341,6 +354,7 @@ void applyCommand(const Cmd& m) {
   xSemaphoreGive(voiceLock);
   if (m.c == SND_ENGINE && (bool)m.a != wasEngine) Serial.printf("engine sound %s\n", m.a ? "on" : "off");
   if (m.c == SND_STOP_ALL) Serial.println("stop all sounds");
+  if (m.c == SND_HUSH) Serial.printf("stop %s\n", clipName(m.a).c_str());
   if (m.c == SND_LAMP && m.a == 0) Serial.printf("aux 2 lamp %d%%\n", constrain(m.b, 0, 100));
   for (int i = 0; i < nrep; i++) reportPlay(rep[i], how[i]);
 }
@@ -501,11 +515,13 @@ void audioTask(void*) {
       if (!vc.active) continue;
       const Clip& c = clips[vc.clip];
       for (int i = 0; i < BLOCK; i++) {
-        if (vc.pos >= c.len) {
-          if (vc.loop && !vc.finish) vc.pos = 0;
+        bool looping = vc.loop && !vc.finish;
+        if (vc.pos >= (looping && c.loopEnd ? c.loopEnd : c.len)) {
+          if (looping) vc.pos = c.loopStart;
           else { vc.active = false; break; }
         }
-        mix[i] += c.data[vc.pos++] / 32768.0f;
+        mix[i] += c.data[vc.pos++] / 32768.0f * vc.gain;
+        if (vc.fade > 0 && (vc.gain -= vc.fade) <= 0) { vc.active = false; break; }
       }
       if (vc.active) playing++;
     }
@@ -515,7 +531,9 @@ void audioTask(void*) {
 
     for (int i = 0; i < BLOCK; i++) {
       float s = mix[i] * vol;
-      s = s > 1 ? 1 : (s < -1 ? -1 : s);
+      // v0.13: soft limit instead of a hard clip, so several loud sounds together don't crackle
+      float a = fabsf(s);
+      if (a > 0.8f) s = copysignf(0.8f + 0.2f * tanhf((a - 0.8f) / 0.2f), s);
       out[2 * i] = out[2 * i + 1] = (int16_t)(s * 32767);
     }
     size_t written;
