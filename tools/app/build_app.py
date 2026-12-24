@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.13.0"
+APP_VERSION = "1.14.0"
 SRC = "template.html"
 OUT = "app"
 
@@ -461,6 +461,27 @@ page = f"""<!DOCTYPE html>
 """
 
 os.makedirs(OUT, exist_ok=True)
+# v1.14: sound on the Drive screen is one row of icon buttons (engine, horn, bell); the coupler button is gone
+_snd_old = """            <div class="grid2">
+              <button class="tog" id="eng" aria-pressed="false">Engine</button>
+              <button data-s="2">Horn</button>
+              <button class="tog" id="bellBtn" aria-pressed="false">Bell</button>
+              <button data-s="4">Coupler</button>
+            </div>"""
+_ico = lambda d: f'<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{d}</svg>'
+_snd_new = ("""            <div class="sndrow">
+              <button class="tog" id="eng" aria-pressed="false" aria-label="Engine sound" title="Engine">"""
+            + _ico('<rect x="12" y="5" width="8" height="9" rx="1"/><rect x="3" y="9" width="17" height="6" rx="1"/><path d="M6 9V6h2.5v3"/><path d="M2 15h20"/><circle cx="7" cy="18" r="1.8"/><circle cx="16" cy="18" r="1.8"/>')
+            + """</button>
+              <button data-s="2" aria-label="Horn" title="Horn">"""
+            + _ico('<path d="M3 10v4h3l7 4V6l-7 4z"/><path d="M16 9.5a4 4 0 0 1 0 5"/><path d="M18.5 7a7.5 7.5 0 0 1 0 10"/>')
+            + """</button>
+              <button class="tog" id="bellBtn" aria-pressed="false" aria-label="Bell" title="Bell">"""
+            + _ico('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/><path d="M12 3v2"/>')
+            + """</button>
+            </div>""")
+assert page.count(_snd_old) == 1, "sound buttons"
+page = page.replace(_snd_old, _snd_new)
 open(os.path.join(OUT, "index.html"), "w").write(page)
 
 manifest = {
