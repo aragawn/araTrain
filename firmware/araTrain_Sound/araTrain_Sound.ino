@@ -1,5 +1,5 @@
 /*
-  araTrain Sound Module - firmware v0.8 (optional add-on)
+  araTrain Sound Module - firmware v0.7 (optional add-on)
   --------------------------------------------------------
   A second Arduino Nano ESP32 that listens on I2C (address 0x42) and plays
   mixed, multi-voice sound through an I2S DAC (PCM5102A) into an Adafruit MAX9744
@@ -21,23 +21,13 @@
   for its own lamps.
 
   Sounds are WAV files on a microSD card, loaded into the 8 MB PSRAM at boot:
-    /sounds/engine.wav   engine loop (pitch and loudness follow speed)     clip 1
-    /sounds/horn.wav     horn                                              clip 2
-    /sounds/bell.wav     bell strike (loops while the bell is on)          clip 3
-    /sounds/coupler.wav  coupler                                           clip 4
-    /sounds/brake.wav    brake squeal (braking above 15%)                  clip 5
-    /sounds/start.wav    engine start                                      clip 6
-    /sounds/stop.wav     engine stop                                       clip 7
-    /sounds/release.wav  brake release                                     clip 8
-    /sounds/09.wav ... 32.wav  your own (app: S9..S32)
-  v0.8: the named files above; the old numbered names (01.wav .. 08.wav) still work if the named one is missing.
+    /sounds/01.wav engine loop (pitch and loudness follow speed)
+    /sounds/02.wav horn            /sounds/03.wav bell strike (loops while on)
+    /sounds/04.wav coupler         /sounds/05.wav brake squeal (braking above 15%)
+    /sounds/06.wav engine start    /sounds/07.wav engine stop
+    /sounds/08.wav brake release   /sounds/09.wav ... 32.wav your own (app: S9..S32)
   16-bit PCM, mono or stereo, any sample rate (resampled at load).
-  Clips 1-5 have simple built-in fallbacks, so it makes sound without a card.
-
-  Serial Monitor (115200): when it connects, a report of what the board found (SD card, each sound and
-  where it came from, audio, MAX9744, main board); then a line for each sound played, the card going in
-  or out, the amp or main board appearing or going quiet, and a status line every 10 s (v0.8).
-  A card inserted after start-up is found within 3 s and its sounds are loaded.
+  01-05 have simple built-in fallbacks, so it makes sound without a card.
 
   Board:     Arduino Nano ESP32. Tools > Pin Numbering > "By GPIO number (legacy)".
   Libraries: none beyond the ESP32 core (Wire, SD, SPI, I2S driver are built in).
@@ -84,7 +74,7 @@ const bool RGB_SWAP_GREEN_BLUE = false;   // a few early Nano ESP32 boards have 
 
 // ---------------- Settings ----------------
 const uint8_t  I2C_ADDR    = 0x42;
-const uint8_t  FW_VERSION  = 8;
+const uint8_t  FW_VERSION  = 7;
 const uint8_t  AMP_ADDR    = 0x4B;   // Adafruit MAX9744 default (AD1 / AD2 jumpers open)
 const float    AMP_DIGITAL_GAIN = 0.7f;   // mixer level when the amplifier does the volume (headroom for 8 voices)
 const uint32_t SAMPLE_RATE = 32000;
@@ -110,8 +100,6 @@ QueueHandle_t cmdQueue;
 bool  engineOn = false;
 float engineGain = 0, enginePos = 0, speedPct = 0, volumeGain = 0.4f;
 bool  ampOk = false;                 // a MAX9744 answered on Wire1
-SemaphoreHandle_t ampLock;           // v0.8: Wire1 is used by the command task and the watch task
-int   volumeSet = 16;                // the app's volume 0..30, for the report and when the amp comes and goes
 
 // MAX9744 volume: one byte, 0 (mute) .. 63 (loudest). App volume 0..30 maps to 0, then 34..63.
 uint8_t ampLevel(int v) { v = constrain(v, 0, 30); return v == 0 ? 0 : 33 + v; }
@@ -159,22 +147,10 @@ int16_t* allocSamples(uint32_t n) {
   return p;
 }
 
-// v0.8: clips 1-8 by what they are; the numbered name (01.wav ...) is still tried if the named file is missing
-const char* const CLIP_NAMES[9] = { nullptr, "engine", "horn", "bell", "coupler", "brake", "start", "stop", "release" };
-char clipSrc[MAX_CLIPS + 1][24];         // v0.8: where each clip came from ("/sounds/horn.wav", "built-in") for the serial report
-String clipName(int id) { if (id >= 1 && id <= 8) return CLIP_NAMES[id]; char b[12]; snprintf(b, sizeof b, "clip %02d", id); return b; }
-
 bool loadWav(int id) {
-  char path[24];
-  File f;
-  if (id >= 1 && id <= 8) {
-    snprintf(path, sizeof(path), "/sounds/%s.wav", CLIP_NAMES[id]);
-    f = SD.open(path);
-  }
-  if (!f) {
-    snprintf(path, sizeof(path), "/sounds/%02d.wav", id);
-    f = SD.open(path);
-  }
+  char path[20];
+  snprintf(path, sizeof(path), "/sounds/%02d.wav", id);
+  File f = SD.open(path);
   if (!f) return false;
 
   uint8_t hdr[12];
@@ -213,14 +189,9 @@ bool loadWav(int id) {
     out[i] = (int16_t)(a + (b - a) * fr);
   }
   free(src);
-  if (voiceLock) xSemaphoreTake(voiceLock, portMAX_DELAY);   // v0.8: a card can be inserted while sounds play
-  for (int i = 0; i < MAX_VOICES; i++) if (voices[i].active && voices[i].clip == id) voices[i].active = false;
-  int16_t* old = clips[id].data;
+  if (clips[id].data) free(clips[id].data);
   clips[id].data = out; clips[id].len = outLen;
-  if (voiceLock) xSemaphoreGive(voiceLock);
-  if (old) free(old);
-  strlcpy(clipSrc[id], path, sizeof clipSrc[id]);
-  Serial.printf("  %-8s %s, %.1f s\n", clipName(id).c_str(), path, outLen / (float)SAMPLE_RATE);
+  Serial.printf("%s: %.1f s\n", path, outLen / (float)SAMPLE_RATE);
   return true;
 }
 
@@ -264,14 +235,13 @@ void synthFallback(int id) {
     d[i] = (int16_t)(constrain(v, -1.0f, 1.0f) * 32767);
   }
   clips[id].data = d; clips[id].len = n;
-  strlcpy(clipSrc[id], "built-in", sizeof clipSrc[id]);
 }
 
 // ---------------- Voices (call with voiceLock held) ----------------
 bool clipReady(int id) { return id >= 1 && id <= MAX_CLIPS && clips[id].data && clips[id].len; }
 
-bool startVoice(int id, bool loop) {
-  if (!clipReady(id)) return false;
+void startVoice(int id, bool loop) {
+  if (!clipReady(id)) return;
   int slot = -1;
   for (int i = 0; i < MAX_VOICES; i++) if (!voices[i].active) { slot = i; break; }
   if (slot < 0) {                                      // all busy: replace the one furthest along
@@ -285,7 +255,6 @@ bool startVoice(int id, bool loop) {
   v.pos = 0;
   v.loop = loop;
   v.finish = false;
-  return true;
 }
 
 void setLoop(int id, bool on) {
@@ -297,52 +266,35 @@ void setLoop(int id, bool on) {
   if (on) startVoice(id, true);
 }
 
-// v0.8: one serial line for each sound the main board asks for (printed after the voice lock is released)
-void reportPlay(int id, const char* how) {
-  if (id < 1 || id > MAX_CLIPS) { Serial.printf("%s: no clip %d\n", how, id); return; }
-  if (clipReady(id)) Serial.printf("%s %s  (%s, %.1f s)\n", how, clipName(id).c_str(), clipSrc[id], clips[id].len / (float)SAMPLE_RATE);
-  else Serial.printf("%s %s  - nothing to play: no file on the card and no built-in sound\n", how, clipName(id).c_str());
-}
-
 void applyCommand(const Cmd& m) {
-  if (m.c == SND_VOLUME) { volumeSet = constrain(m.a, 0, 30); Serial.printf("volume %d/30\n", volumeSet); }
   if (m.c == SND_VOLUME && ampOk) {          // the amplifier does the volume; the mixer stays at a fixed level
-    xSemaphoreTake(ampLock, portMAX_DELAY);
-    bool ok = ampWrite(ampLevel(m.a));
-    xSemaphoreGive(ampLock);
-    if (!ok) Serial.println("MAX9744 did not answer");
+    if (!ampWrite(ampLevel(m.a))) Serial.println("MAX9744 did not answer");
     return;
   }
-  int rep[3]; const char* how[3]; int nrep = 0;     // what to report once the lock is released
-  bool wasEngine = engineOn;
   xSemaphoreTake(voiceLock, portMAX_DELAY);
   switch (m.c) {
     case SND_ENGINE:
-      if (m.a && !engineOn) { startVoice(CLIP_START, false); rep[nrep] = CLIP_START; how[nrep++] = "play"; }
-      if (!m.a && engineOn) { startVoice(CLIP_STOP, false);  rep[nrep] = CLIP_STOP;  how[nrep++] = "play"; }
+      if (m.a && !engineOn) startVoice(CLIP_START, false);
+      if (!m.a && engineOn) startVoice(CLIP_STOP, false);
       engineOn = m.a;
       break;
     case SND_SPEED:  speedPct = constrain(m.a, 0, 100); break;
-    case SND_PLAY:   startVoice(m.a, false); rep[nrep] = m.a; how[nrep++] = "play"; break;
-    case SND_LOOP:   setLoop(m.a, m.b); rep[nrep] = m.a; how[nrep++] = m.b ? "loop" : "stop looping"; break;
+    case SND_PLAY:   startVoice(m.a, false); break;
+    case SND_LOOP:   setLoop(m.a, m.b); break;
     case SND_VOLUME: volumeGain = powf(constrain(m.a, 0, 30) / 30.0f, 1.5f); break;
     case SND_STOP_ALL:
       for (int i = 0; i < MAX_VOICES; i++) voices[i].active = false;
       engineOn = false;
       break;
     case SND_BRAKE:
-      if (m.a && speedPct > 15) { startVoice(CLIP_BRAKE, false); rep[nrep] = CLIP_BRAKE; how[nrep++] = "play"; }
-      if (!m.a) { startVoice(CLIP_RELEASE, false); rep[nrep] = CLIP_RELEASE; how[nrep++] = "play"; }
+      if (m.a && speedPct > 15) startVoice(CLIP_BRAKE, false);
+      if (!m.a) startVoice(CLIP_RELEASE, false);
       break;
     case SND_LAMP:
       if (m.a == 0) aux2Target = constrain(m.b, 0, 100) / 100.0f;
       break;
   }
   xSemaphoreGive(voiceLock);
-  if (m.c == SND_ENGINE && (bool)m.a != wasEngine) Serial.printf("engine sound %s\n", m.a ? "on" : "off");
-  if (m.c == SND_STOP_ALL) Serial.println("stop all sounds");
-  if (m.c == SND_LAMP && m.a == 0) Serial.printf("aux 2 lamp %d%%\n", constrain(m.b, 0, 100));
-  for (int i = 0; i < nrep; i++) reportPlay(rep[i], how[i]);
 }
 
 // ---------------- I2C (runs in the I2C driver's context: keep it tiny) ----------------
@@ -363,90 +315,6 @@ void onRequest() {
   uint8_t s[4] = { 0xA5, FW_VERSION, flags, voicesPlaying };
   Wire.write(s, 4);
   lastI2cAt = millis();
-}
-
-// ---------------- v0.8: serial report of what the board detects ----------------
-int clipsFromCard() { int n = 0; for (int i = 1; i <= MAX_CLIPS; i++) if (clipReady(i) && clipSrc[i][0] == '/') n++; return n; }
-
-void reportSd() {
-  if (!sdOk) { Serial.println("SD card: not found - no card in the reader, or the reader isn't wired (CS D10, DI D11, DO D12, CLK D13)"); return; }
-  uint8_t t = SD.cardType();
-  Serial.printf("SD card: %s, %llu MB, %s, %d sound%s loaded from it\n",
-                t == CARD_MMC ? "MMC" : t == CARD_SD ? "SD" : t == CARD_SDHC ? "SDHC/SDXC" : "unknown type",
-                SD.cardSize() / (1024ULL * 1024ULL), SD.exists("/sounds") ? "/sounds found" : "no /sounds folder",
-                clipsFromCard(), clipsFromCard() == 1 ? "" : "s");
-}
-
-void reportClips() {
-  for (int id = 1; id <= 8; id++)
-    Serial.printf("  %-8s %s\n", clipName(id).c_str(), clipReady(id) ? clipSrc[id] : "none (no file, no built-in)");
-  for (int id = 9; id <= MAX_CLIPS; id++)
-    if (clipReady(id)) Serial.printf("  %-8s %s\n", clipName(id).c_str(), clipSrc[id]);
-}
-
-void reportAll() {
-  Serial.printf("\naraTrain Sound firmware v0.%d\n", FW_VERSION);
-  reportSd();
-  reportClips();
-  Serial.printf("Audio (PCM5102A on I2S): %s\n", audioOk ? "running" : "failed to start");
-  Serial.printf("MAX9744 amplifier: %s\n", ampOk ? "found" : "not found on A0 / A1 - using digital volume");
-  unsigned long ago = millis() - lastI2cAt;
-  if (lastI2cAt && ago < 5000) Serial.printf("Main board: connected (I2C address 0x%02X)\n", I2C_ADDR);
-  else Serial.printf("Main board: not heard from%s (listening on I2C address 0x%02X)\n", lastI2cAt ? " lately" : " yet", I2C_ADDR);
-}
-
-void loadCard() {
-  for (int id = 1; id <= MAX_CLIPS; id++) loadWav(id);
-}
-
-// Watches the card, the amplifier, the main board and the Serial Monitor. Low priority, on core 0, so the
-// slow parts (trying the card) never hold up the sound or the aux 2 lamp.
-void watchTask(void*) {
-  bool mainWas = false, serialWas = false;
-  unsigned long lastSd = 0, lastAmp = 0, lastBeat = 0;
-  for (;;) {
-    unsigned long now = millis();
-    // the Serial Monitor just connected: everything it missed at start-up
-    bool ser = (bool)Serial;
-    if (ser && !serialWas) { reportAll(); lastBeat = now; }
-    serialWas = ser;
-    // main board
-    bool mainNow = lastI2cAt && now - lastI2cAt < 5000;   // the main board checks on us every 2 s
-    if (mainNow != mainWas) Serial.println(mainNow ? "Main board connected" : "Main board silent for 5 s (disconnected or switched off)");
-    mainWas = mainNow;
-    // SD card: try for one every 3 s when there is none; check it is still there when there is
-    if (now - lastSd >= 3000) {
-      lastSd = now;
-      if (!sdOk) {
-        if (SD.begin(PIN_SD_CS)) { sdOk = true; Serial.println("SD card inserted - loading sounds"); loadCard(); reportSd(); }
-        else SD.end();
-      } else if (SD.cardType() == CARD_NONE || !SD.exists("/")) {
-        sdOk = false; SD.end();
-        Serial.println("SD card removed - the sounds already loaded keep playing until restart");
-      }
-    }
-    // amplifier: look for it again every 5 s if it wasn't there; notice if it stops answering
-    if (now - lastAmp >= 5000) {
-      lastAmp = now;
-      xSemaphoreTake(ampLock, portMAX_DELAY);
-      bool ok = ampWrite(ampLevel(volumeSet));
-      xSemaphoreGive(ampLock);
-      if (ok != ampOk) {
-        xSemaphoreTake(voiceLock, portMAX_DELAY);
-        ampOk = ok; volumeGain = ok ? AMP_DIGITAL_GAIN : powf(volumeSet / 30.0f, 1.5f);
-        xSemaphoreGive(voiceLock);
-        Serial.println(ok ? "MAX9744 amplifier found" : "MAX9744 amplifier stopped answering - using digital volume");
-      }
-    }
-    // a short status line every 10 s while the Serial Monitor is open
-    if (ser && now - lastBeat >= 10000) {
-      lastBeat = now;
-      Serial.printf("[%lu s] main board %s, SD %s, amp %s, engine %s %.0f%%, volume %d/30, sounds playing %d\n",
-                    now / 1000, mainNow ? "connected" : "silent", sdOk ? "ok" : "none", ampOk ? "found" : "none",
-                    engineOn ? "on" : "off", speedPct, volumeSet, voicesPlaying);
-    }
-    vTaskDelay(pdMS_TO_TICKS(200));
-  }
 }
 
 // ---------------- Tasks ----------------
@@ -563,15 +431,14 @@ void setup() {
   rgbSet(false, false, false);
   Serial.begin(115200);
   delay(300);
-  Serial.printf("araTrain Sound v0.%d, PSRAM free: %u KB\n", FW_VERSION, ESP.getFreePsram() / 1024);
+  Serial.printf("araTrain Sound v%d, PSRAM free: %u KB\n", FW_VERSION, ESP.getFreePsram() / 1024);
 
   sdOk = SD.begin(PIN_SD_CS);
-  if (sdOk) { Serial.println("SD card found - loading sounds"); loadCard(); }
-  else { SD.end(); Serial.println("No SD card - using built-in sounds"); }
+  if (sdOk) for (int id = 1; id <= MAX_CLIPS; id++) loadWav(id);
+  else Serial.println("No SD card - using built-in sounds");
   for (int id = CLIP_ENGINE; id <= CLIP_BRAKE; id++) if (!clipReady(id)) synthFallback(id);
 
   voiceLock = xSemaphoreCreateMutex();
-  ampLock = xSemaphoreCreateMutex();
   cmdQueue = xQueueCreate(64, sizeof(Cmd));
   audioOk = startI2S();
   Serial.println(audioOk ? "I2S audio ready" : "I2S failed to start");
@@ -580,7 +447,7 @@ void setup() {
 
   // MAX9744 amplifier on its own I2C bus: set the starting volume, then switch it on
   Wire1.begin(PIN_AMP_SDA, PIN_AMP_SCL, 100000);
-  ampOk = ampWrite(ampLevel(volumeSet));
+  ampOk = ampWrite(ampLevel(16));
   if (ampOk) volumeGain = AMP_DIGITAL_GAIN;
   delay(50);                                  // let the I2S stream settle before the amp wakes
   digitalWrite(PIN_AMP_SHDN, HIGH);
@@ -592,7 +459,6 @@ void setup() {
   Wire.onRequest(onRequest);
   Wire.begin(I2C_ADDR, PIN_SDA, PIN_SCL, 100000);
   Serial.printf("Listening on I2C address 0x%02X\n", I2C_ADDR);
-  xTaskCreatePinnedToCore(watchTask, "watch", 4096, nullptr, 1, nullptr, 0);   // v0.8: serial report, card and amp watch
 }
 
 void loop() {
