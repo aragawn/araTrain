@@ -1,5 +1,5 @@
 /*
-  araTrain Sound Module - firmware v0.11 (optional add-on)
+  araTrain Sound Module - firmware v0.12 (optional add-on)
   --------------------------------------------------------
   A second Arduino Nano ESP32 that listens on I2C (address 0x42) and plays
   mixed, multi-voice sound through an I2S DAC (PCM5102A) into an Adafruit MAX9744
@@ -64,6 +64,8 @@
 #include "driver/i2s.h"
 #if __has_include("esp_arduino_version.h")
 #include "esp_arduino_version.h"
+#include "esp_system.h"     // v0.12: esp_reset_reason() for the boot debug
+#include "esp_attr.h"       // RTC_NOINIT_ATTR: a crash counter that survives a restart
 #endif
 #ifndef ESP_ARDUINO_VERSION_MAJOR
 #define ESP_ARDUINO_VERSION_MAJOR 2
@@ -85,7 +87,17 @@ const bool RGB_SWAP_GREEN_BLUE = false;   // a few early Nano ESP32 boards have 
 
 // ---------------- Settings ----------------
 const uint8_t  I2C_ADDR    = 0x42;
-const uint8_t  FW_VERSION  = 11;
+const uint8_t  FW_VERSION  = 12;
+
+// v0.12 boot debug: wait up to 8 s for the Serial Monitor before starting, say why the board last restarted, and
+// log each start-up step (flushed, so the last line before a crash is visible). Set false once things work:
+// with it on, the sound board waits up to 8 s at power-up when nothing is listening.
+const bool BOOT_DEBUG = true;
+// Safe mode: after this many crashes in a row the SD card is left alone, so the USB port stays up to read the log.
+const int  SAFE_MODE_AFTER_CRASHES = 2;
+RTC_NOINIT_ATTR uint32_t crashCount;      // kept across a crash restart, reset by power-off
+RTC_NOINIT_ATTR uint32_t crashMagic;
+bool safeMode = false;
 const uint8_t  AMP_ADDR    = 0x4B;   // Adafruit MAX9744 default (AD1 / AD2 jumpers open)
 const float    AMP_DIGITAL_GAIN = 0.7f;   // mixer level when the amplifier does the volume (headroom for 8 voices)
 const uint32_t SAMPLE_RATE = 32000;
@@ -434,9 +446,10 @@ void watchTask(void*) {
     if (mainNow != mainWas) Serial.println(mainNow ? "Main board connected" : "Main board silent for 5 s (disconnected or switched off)");
     mainWas = mainNow;
     // SD card: try for one every 3 s when there is none; check it is still there when there is
-    if (now - lastSd >= 3000) {
+    if (!safeMode && now - lastSd >= 3000) {
       lastSd = now;
       if (!sdOk) {
+        if (BOOT_DEBUG) { Serial.println("[watch] trying the SD card"); Serial.flush(); }
         if (sdTryBegin()) { sdOk = true; Serial.println("SD card inserted - loading sounds"); loadCard(); reportSd(); }
       } else if (!sdStillThere()) {
         sdOk = false; SD.end();
@@ -574,6 +587,28 @@ void updateStatusLed() {
   rgbSet(r, g, b);
 }
 
+void bootLog(const char* step) {
+  if (!BOOT_DEBUG) return;
+  Serial.printf("[boot %5lu ms] %s\n", millis(), step);
+  Serial.flush();
+  delay(20);                            // give the USB a moment to send it before the next step can crash
+}
+
+const char* resetName(esp_reset_reason_t r) {
+  switch (r) {
+    case ESP_RST_POWERON:  return "power on";
+    case ESP_RST_SW:       return "software restart (upload)";
+    case ESP_RST_PANIC:    return "CRASH (panic)";
+    case ESP_RST_INT_WDT:  return "CRASH (interrupt watchdog)";
+    case ESP_RST_TASK_WDT: return "CRASH (task watchdog)";
+    case ESP_RST_WDT:      return "CRASH (watchdog)";
+    case ESP_RST_BROWNOUT: return "brown-out (supply dipped)";
+    case ESP_RST_EXT:      return "reset pin";
+    case ESP_RST_DEEPSLEEP:return "wake from sleep";
+    default:               return "other";
+  }
+}
+
 void setup() {
   aux2Setup();                                                      // first thing: aux 2 lamp dark (it is ON while DIM is open)
   digitalWrite(PIN_AMP_SHDN, LOW); pinMode(PIN_AMP_SHDN, OUTPUT);   // amplifier off until the audio is running
@@ -581,21 +616,40 @@ void setup() {
   rgbSet(false, false, false);
   Serial.begin(115200);
   delay(300);
-  Serial.printf("araTrain Sound v0.%d, PSRAM free: %u KB\n", FW_VERSION, ESP.getFreePsram() / 1024);
+  // crash counting for the safe mode
+  esp_reset_reason_t rr = esp_reset_reason();
+  bool crashed = rr == ESP_RST_PANIC || rr == ESP_RST_INT_WDT || rr == ESP_RST_TASK_WDT || rr == ESP_RST_WDT;
+  if (crashMagic != 0xA5A5C0DE) { crashMagic = 0xA5A5C0DE; crashCount = 0; }
+  crashCount = crashed ? crashCount + 1 : 0;
+  safeMode = crashCount >= (uint32_t)SAFE_MODE_AFTER_CRASHES;
+  if (BOOT_DEBUG) {                      // wait for the Serial Monitor (USB serial restarts with the board)
+    unsigned long t0 = millis();
+    while (!Serial && millis() - t0 < 8000) delay(10);
+    delay(200);
+  }
+  Serial.printf("\naraTrain Sound v0.%d, PSRAM free: %u KB\n", FW_VERSION, ESP.getFreePsram() / 1024);
+  Serial.printf("Last restart: %s%s\n", resetName(rr), crashed ? "" : "");
+  if (crashed) Serial.printf("Crashes in a row: %u\n", crashCount);
+  if (safeMode) Serial.println("SAFE MODE: the SD card is skipped after repeated crashes. Power off and on to try it again.");
 
-  sdOk = sdTryBegin();
-  if (sdOk) { Serial.println("SD card found - loading sounds"); loadCard(); }
-  else Serial.println("No SD card - using built-in sounds");
+  bootLog("SD card: starting SPI and mounting");
+  sdOk = safeMode ? false : sdTryBegin();
+  bootLog(sdOk ? "SD card: mounted" : "SD card: not mounted");
+  if (sdOk) { Serial.println("SD card found - loading sounds"); loadCard(); bootLog("SD card: sounds loaded"); }
+  else Serial.println(safeMode ? "SD card skipped (safe mode) - using built-in sounds" : "No SD card - using built-in sounds");
   for (int id = CLIP_ENGINE; id <= CLIP_BRAKE; id++) if (!clipReady(id)) synthFallback(id);
+  bootLog("built-in sounds made");
 
   voiceLock = xSemaphoreCreateMutex();
   ampLock = xSemaphoreCreateMutex();
   cmdQueue = xQueueCreate(64, sizeof(Cmd));
+  bootLog("starting I2S audio");
   audioOk = startI2S();
   Serial.println(audioOk ? "I2S audio ready" : "I2S failed to start");
 
   xTaskCreatePinnedToCore(audioTask,   "audio", 6144, nullptr, 10, nullptr, 1);
 
+  bootLog("audio task started; looking for the MAX9744");
   // MAX9744 amplifier on its own I2C bus: set the starting volume, then switch it on
   Wire1.begin(PIN_AMP_SDA, PIN_AMP_SCL, 100000);
   ampOk = ampWrite(ampLevel(volumeSet));
@@ -606,11 +660,13 @@ void setup() {
 
   xTaskCreatePinnedToCore(commandTask, "cmds",  6144, nullptr, 5,  nullptr, 0);   // v0.11: room for the serial report lines
 
+  bootLog("command task started; starting I2C to the main board");
   Wire.onReceive(onReceive);
   Wire.onRequest(onRequest);
   Wire.begin(I2C_ADDR, PIN_SDA, PIN_SCL, 100000);
   Serial.printf("Listening on I2C address 0x%02X\n", I2C_ADDR);
   xTaskCreatePinnedToCore(watchTask, "watch", 12288, nullptr, 1, nullptr, 0);  // v0.8: serial report, card and amp watch
+  bootLog("start-up finished");
   // v0.11: 12 KB, not 4 KB. Mounting the card (and the core's error logging) needs far more stack; at 4 KB a missing
   // card could overflow it, and the crash-and-restart loop made the USB serial port disappear.
 }
