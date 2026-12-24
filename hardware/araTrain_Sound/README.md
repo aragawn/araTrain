@@ -48,7 +48,7 @@ top left with its type reading up on the right; all text at least 0.8 mm.
 | L1, C1 | Würth 7447462010 (1 µH, 8.5 A), 100 nF | 12 V input filter from J2 (C1 on the connector side) |
 | C2, C3 | 470 µF 25 V electrolytic, 100 nF | Supply filtering for the amplifier and the Nano |
 | M1 | Adafruit 254 microSD breakout, on an 8-way female header | Header order 5V, 3V, GND, CLK, DO, DI, CS, CD. Its regulator accepts 3.3–6 V, so the 5V pin is fed 3.3 V. Four 2.2 mm holes for M2 standoffs |
-| M2 | PCM5102A DAC module, header soldered straight to the board | Header order SCK, BCK, DIN, LCK, GND, VIN. SCK is tied to GND; VIN from the sound Nano's 3.3 V. Its GND pin has its own AGND trace to the amp's AGND pin |
+| M2 | PCM5102A DAC module, header soldered straight to the board | Header order SCK, BCK, DIN, LCK, GND, VIN. SCK is tied to GND; VIN from the sound Nano's 3.3 V. Its GND pin has its own AGND trace to the amp's AGND pin. **Bridge the solder jumpers on the back: 1L, 2L, 3H, 4L** (3H un-mutes it; unbridged it stays silent). **Without the MAX9744 fitted, its ground is floating:** wire the DAC's G (audio out) or GND pin to board ground, and remove that wire when the amp goes in |
 | M3 | Adafruit MAX9744 amplifier (1752), 54 × 41 mm | Plugs into a 14-way socket (RIN LIN AGND SDA SCL Vi2c SHDN MUTE SYNCO SYNC AD1 AD2 GND VDD), held by M2.5 standoffs. Leave its AD1, AD2 and Analog jumpers open (I²C mode, address 0x4B). Audio in from M2's jack |
 | R3, R4 | 4.7 k | Pull-ups on the amplifier's I²C bus (A0 / A1) |
 | F1 | TR5 fuse, T500mA, in a Littelfuse 560-series socket | Aux 2 driver fuse, fed straight from J2's 12 V (the connector side of L1, net +12V_RAW) |

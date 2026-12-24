@@ -157,3 +157,10 @@ label.ck2 small{color:var(--mute);font-size:13px}
 .menu .gt small{font-size:13px;font-weight:400;color:var(--mute);line-height:1.25}
 /* v1.12.1: battery current under the voltage */
 #gbar .ampTop{font:600 15px Barlow,Roboto,system-ui,sans-serif;margin-top:-2px;opacity:.92}
+/* v1.13.1: on short screens the Drive controls scroll instead of squashing. The Forward/Reverse toggle has
+   overflow:hidden, which let the flex column shrink it to a thin line */
+.ctl>*{flex-shrink:0}
+/* v1.14: sound buttons as one row of icons */
+.sndrow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sndrow button{display:flex;align-items:center;justify-content:center;padding:0}
+.sndrow svg{display:block}

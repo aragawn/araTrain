@@ -16,6 +16,10 @@
    output that feeds the card) to M1 pin 3 (GND), right beside M1. Pin 2 is unconnected today. Without it the
    card browned out during start-up (ACMD41 stopped answering after about 56 ms) and never mounted; a 100 nF
    fitted by hand across 3V and GND fixed it. Consider a 10 µF beside it as well.
+2b. Let the DAC work without the amplifier: M2's GND only reaches ground through the MAX9744's AGND pin, so with
+   no amp fitted the DAC has no ground and stays silent. Add a solder jumper (or 0 Ω link) from AGND to GND beside
+   M2, closed when the amp isn't fitted and open when it is (to keep one ground point). Also print "back
+   jumpers: 1L 2L 3H 4L" beside M2 on the silkscreen.
 
 ### Firmware, app and main board
 
