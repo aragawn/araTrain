@@ -396,10 +396,15 @@ $('gUnits').addEventListener('click',()=>touchCfg());
 /* ---------- Settings > Bluetooth: the locomotive's name and PIN ---------- */
 /* v1.15: the horn sounds for as long as its button is held (main board firmware v2.4: S2=1 repeated while held,
    S2=0 on release; the board also stops it if the repeats stop). Older firmware: one blast per press. */
-{const hb=$('hornBtn');let hornT=null;
-  const down=e=>{if(e)e.preventDefault();if(hornT)return;hb.classList.add('held');
+{const hb=$('hornBtn');let hornT=null,hornAt=0,hornEnd=null;const HORN_MIN=600;   // v1.15.1: a quick tap still gives a short blast
+  const down=e=>{if(e)e.preventDefault();if(hornT)return;
+    if(hornEnd){clearTimeout(hornEnd);hornEnd=null}       // pressed again before a tap's blast ended: carry on from it
+    hb.classList.add('held');hornAt=Date.now();
     if(st.mode==='ble'&&fwAtLeast(2.4)){send('S2=1');hornT=setInterval(()=>send('S2=1'),400)}else{send('S2');hornT=-1}};
-  const up=()=>{if(!hornT)return;if(hornT!==-1){clearInterval(hornT);send('S2=0')}hornT=null;hb.classList.remove('held')};
+  const up=()=>{if(!hornT)return;const t=hornT;hornT=null;hb.classList.remove('held');if(t===-1)return;
+    const stop=()=>{hornEnd=null;clearInterval(t);if(!hornT)send('S2=0')};
+    const left=HORN_MIN-(Date.now()-hornAt);
+    if(left>0)hornEnd=setTimeout(stop,left);else stop()};
   hb.addEventListener('pointerdown',e=>{try{hb.setPointerCapture(e.pointerId)}catch(_){}down(e)});
   ['pointerup','pointercancel','lostpointercapture'].forEach(t=>hb.addEventListener(t,up));
   hb.addEventListener('contextmenu',e=>e.preventDefault());
