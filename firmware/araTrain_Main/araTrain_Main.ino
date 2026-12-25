@@ -229,7 +229,7 @@ void sound(uint8_t c, uint8_t a, uint8_t b);
 void holdStop() {
   if (!holdClip) return;
   sound(SND_LOOP, holdClip, 0);        // older sound firmware: finish the current pass
-  sound(SND_HUSH, holdClip, 0);        // v0.13 and later: stop now, with a short fade
+  sound(SND_HUSH, holdClip, 0);        // v0.13 and later: trail off now, over about half a second
   holdClip = 0;
 }
 struct SndMsg { uint8_t c, a, b; };

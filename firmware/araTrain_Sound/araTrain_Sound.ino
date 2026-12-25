@@ -94,13 +94,13 @@ const int      MAX_CLIPS   = 32;
 
 enum : uint8_t { SND_ENGINE = 0x01, SND_SPEED = 0x02, SND_PLAY = 0x03, SND_LOOP = 0x04,
                  SND_VOLUME = 0x05, SND_STOP_ALL = 0x06, SND_BRAKE = 0x07, SND_LAMP = 0x08,
-                 SND_HUSH = 0x09 };   // v0.13: stop a clip now, with a 40 ms fade (the horn when its button is let go)
+                 SND_HUSH = 0x09 };   // v0.13: let a clip trail off now, over about half a second (the horn when its button is let go)
 enum { CLIP_ENGINE = 1, CLIP_HORN = 2, CLIP_BELL = 3, CLIP_COUPLER = 4, CLIP_BRAKE = 5,
        CLIP_START = 6, CLIP_STOP = 7, CLIP_RELEASE = 8 };
 
 struct Clip  { int16_t* data = nullptr; uint32_t len = 0; uint32_t loopStart = 0, loopEnd = 0; };   // v0.13: a held sound loops [loopStart, loopEnd)
 struct Voice { bool active = false; uint8_t clip = 0; uint32_t pos = 0; bool loop = false; bool finish = false;
-               float gain = 1, fade = 0; };   // v0.13: fade > 0 = fading out by that much a sample (SND_HUSH)
+               float gain = 1, fade = 0; };   // v0.13: fade > 0 = trailing off: gain is multiplied by it every sample (SND_HUSH)
 struct Cmd   { uint8_t c, a, b; };
 
 Clip  clips[MAX_CLIPS + 1];
@@ -334,9 +334,9 @@ void applyCommand(const Cmd& m) {
     case SND_SPEED:  speedPct = constrain(m.a, 0, 100); break;
     case SND_PLAY:   startVoice(m.a, false); rep[nrep] = m.a; how[nrep++] = "play"; break;
     case SND_LOOP:   setLoop(m.a, m.b); rep[nrep] = m.a; how[nrep++] = m.b ? "loop" : "stop looping"; break;
-    case SND_HUSH:                     // v0.13: fade this clip out now
+    case SND_HUSH:                     // v0.13: trail this clip off, like a horn dying away (80 ms time constant, silent after ~0.5 s)
       for (int i = 0; i < MAX_VOICES; i++)
-        if (voices[i].active && voices[i].clip == m.a) voices[i].fade = 1.0f / (SAMPLE_RATE * 0.04f);
+        if (voices[i].active && voices[i].clip == m.a) voices[i].fade = expf(-1.0f / (SAMPLE_RATE * 0.08f));
       break;
     case SND_VOLUME: volumeGain = powf(constrain(m.a, 0, 30) / 30.0f, 1.5f); break;
     case SND_STOP_ALL:
@@ -521,7 +521,7 @@ void audioTask(void*) {
           else { vc.active = false; break; }
         }
         mix[i] += c.data[vc.pos++] / 32768.0f * vc.gain;
-        if (vc.fade > 0 && (vc.gain -= vc.fade) <= 0) { vc.active = false; break; }
+        if (vc.fade > 0 && (vc.gain *= vc.fade) < 0.001f) { vc.active = false; break; }
       }
       if (vc.active) playing++;
     }
