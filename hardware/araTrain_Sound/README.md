@@ -42,7 +42,7 @@ top left with its type reading up on the right; all text at least 0.8 mm.
 
 | Ref | Part | Notes |
 |---|---|---|
-| A1 | Arduino Nano ESP32 on 2 × 15 female headers | Runs araTrain_Sound.ino (v0.13): DAC on D5 / D6 / D7, microSD on D10–D13, main I²C on A4 / A5, amp I²C on A0 / A1, amp SHDN on D2, aux 2 lamp on D3 |
+| A1 | Arduino Nano ESP32 on 2 × 15 female headers | Runs araTrain_Sound.ino (v0.14): DAC on D5 / D6 / D7, microSD on D10–D13, main I²C on A4 / A5, amp I²C on A0 / A1, amp SHDN on D2, aux 2 lamp on D3 |
 | J1 | I²C header (for cable use): GND, 3V3, SDA, SCL | Same order as the main board's J8. Pin 2 is the sound Nano's 3V3, so it can power a 3.3 V device. If you cable J1 to the main board's J8, leave the 3V3 wire out so the two boards' 3.3 V regulators never meet |
 | J2 | Sullins PPTC081LGBN-RC right-angle 8-way female header (tin; gold: PPPC081LGBN-RC) | Takes the main board's J5: GND, GND, 12V, 12V, SDA, GND, SCL, GND |
 | L1, C1 | Würth 7447462010 (1 µH, 8.5 A), 100 nF | 12 V input filter from J2 (C1 on the connector side) |

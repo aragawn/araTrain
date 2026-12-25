@@ -3,7 +3,7 @@ function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 const store={get(k,d){try{const v=localStorage.getItem('ara-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
              set(k,v){try{localStorage.setItem('ara-'+k,JSON.stringify(v))}catch(e){}if(SYNC_KEYS.includes(k))touchCfg()}};
 /* settings that are also kept on the locomotive (firmware v1.5+), so a new phone picks them up */
-const SYNC_KEYS=['build','buttons','tnames','tlims','tcaps','tshow','tempc','ymax','mom','vol','brightL','dimL','autoleds','battV','battAh','battInv'];
+const SYNC_KEYS=['build','buttons','tnames','tlims','tcaps','tshow','tempc','ymax','mom','vol','brightL','dimL','autoleds','battV','battAh','battInv','bass','sndvol'];
 let cfgCh=null,boardInfo=null,applying=false,pushTimer=null;
 
 /* readouts bar under the title: battery (and probe 1) on the left, speed (and probe 2) on the right */
@@ -110,6 +110,27 @@ function renderLampLv(){
   });
   renderLampNote();
 }
+/* v1.16: bass and a volume for each sound (main board firmware v2.5 keeps them and passes them to the sound board,
+   sound firmware v0.14 applies them). w<clip>=<0..100>, b<-12..12> */
+const SND_LIST=[[1,'Engine'],[6,'Engine start'],[7,'Engine stop'],[2,'Horn'],[3,'Bell'],[5,'Brakes'],[8,'Brake release']];
+let sndBass=Math.max(-12,Math.min(12,Math.round(+store.get('bass',0))||0));
+let sndVol=(()=>{const v=store.get('sndvol',null);return Array.isArray(v)&&v.length===9?v.map(x=>Math.max(0,Math.min(100,+x||0))):[0,100,100,100,100,100,100,100,100]})();
+const dbTxt=v=>(v>0?'+':'')+v+' dB';
+function sendSnd(){if(st.mode!=='ble'||!fwAtLeast(2.5))return;send('b'+sndBass);SND_LIST.forEach(([c])=>send('w'+c+'='+sndVol[c]))}
+function renderSndNote(){const n=$('sndNote'),old=st.mode==='ble'&&!fwAtLeast(2.5);n.hidden=!old;
+  n.textContent=old?'Bass and these volumes need main board firmware v2.5 and sound board firmware v0.14.':''}
+function syncSndUi(){$('bass').value=sndBass;$('bassV').textContent=dbTxt(sndBass);
+  SND_LIST.forEach(([c])=>{const r=$('sv'+c);if(r){r.value=sndVol[c];$('svv'+c).textContent=sndVol[c]}});renderSndNote()}
+{const box=$('sndVols');
+  SND_LIST.forEach(([c,t])=>{const l=document.createElement('label');l.className='sl';const v=document.createElement('span');v.id='svv'+c;
+    const r=document.createElement('input');r.type='range';r.min=0;r.max=100;r.step=5;r.id='sv'+c;r.setAttribute('aria-label',t+' volume');
+    r.addEventListener('input',()=>{sndVol[c]=+r.value;v.textContent=r.value});
+    r.addEventListener('change',()=>{store.set('sndvol',sndVol);if(st.mode==='ble'&&fwAtLeast(2.5))send('w'+c+'='+sndVol[c])});
+    l.append(t+' ',v,'%',r);box.appendChild(l)});
+  $('bass').addEventListener('input',()=>{sndBass=+$('bass').value;$('bassV').textContent=dbTxt(sndBass)});
+  $('bass').addEventListener('change',()=>{store.set('bass',sndBass);if(st.mode==='ble'&&fwAtLeast(2.5))send('b'+sndBass)});
+  syncSndUi();}
+
 /* v1.11: the battery, 12 or 24 V and its amp-hours, kept on the board (firmware v2.2) */
 let battV=store.get('battV',24)===12?12:24,battAh=Math.round(+store.get('battAh',70))||70,battInv=!!store.get('battInv',false);
 window.BATT_V=battV;window.BATT_AH=battAh;
@@ -346,7 +367,7 @@ const cfgRev=()=>{try{return +localStorage.getItem('ara-cfgrev')||0}catch(e){ret
 function cfgObj(){
   return {r:cfgRev()||1,b:BUILD_KEYS.map(k=>build[k]?1:0).join(''),bt:btns.map(b=>b.f?[b.n,b.o,b.m,1]:[b.n,b.o,b.m]),
           tn:tNames,tl:tLims,tc:tCaps.map(x=>x?1:0),ts:tShows.map(x=>x?1:0),k:st.km?1:0,c:tempC?1:0,
-          a:[st.af,st.ar],y:+$('ymax').value,m:+$('mom').value,v:+$('vol').value,p:st.brightL,u:st.dimL,bv:battV,ba:battAh,bi:battInv?1:0};
+          a:[st.af,st.ar],y:+$('ymax').value,m:+$('mom').value,v:+$('vol').value,p:st.brightL,u:st.dimL,bv:battV,ba:battAh,bi:battInv?1:0,bs:sndBass,sv:sndVol.slice(1)};
 }
 async function pushCfg(){
   if(!cfgCh)return;
@@ -378,6 +399,9 @@ function applyCfg(c){
     if(c.bv===12||c.bv===24){battV=c.bv;store.set('battV',battV)}
     if(c.ba>=1&&c.ba<=250){battAh=Math.round(c.ba);store.set('battAh',battAh)}
     if(c.bi!=null){battInv=!!c.bi;store.set('battInv',battInv)}
+    if(c.bs>=-12&&c.bs<=12){sndBass=Math.round(c.bs);store.set('bass',sndBass)}
+    if(Array.isArray(c.sv)&&c.sv.length===8){sndVol=[0,...c.sv.map(v=>Math.max(0,Math.min(100,Math.round(+v)||0)))];store.set('sndvol',sndVol)}
+    syncSndUi();if(st.mode==='ble')sendSnd();
     syncBattUi();
     try{localStorage.setItem('ara-cfgrev',String(c.r||1))}catch(e){}
   }finally{applying=false}
@@ -434,7 +458,7 @@ function renderFw(){
   }else $('fwMsg').textContent=last?'Main board firmware v'+last+' (last connection).':'Main board firmware: connect to the locomotive to read it.';
 }
 function renderBt(){
-  renderFw();renderLampNote();renderBattNote();
+  renderFw();renderLampNote();renderBattNote();renderSndNote();
   const live=st.mode==='ble'&&!!boardInfo;
   ['btName','btUsePin','btPin','btSave'].forEach(id=>$(id).disabled=!live);
   if(!live){

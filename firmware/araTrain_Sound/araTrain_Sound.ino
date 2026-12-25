@@ -49,6 +49,9 @@
     05 v 0   volume 0..30             06 0 0   stop all
     07 b 0   brake on/off (plays clip 5 if speed > 15, clip 8 on release)
     08 0 p   aux 2 lamp brightness 0..100 (0 = off), faded over about 0.5 s
+    09 c 0   let clip c trail off now (v0.13)
+    0A d 0   bass: d = dB + 12, so 0..24 = -12..+12 dB (v0.14)
+    0B c p   volume of clip c, 0..100 % (v0.14)
   Master reads 4 bytes: A5, firmware version, flags (1 ready, 2 SD ok, 4 audio ok, 8 amp found,
   16 aux 2 lamp output), voices playing
 */
@@ -84,7 +87,7 @@ const bool RGB_SWAP_GREEN_BLUE = false;   // a few early Nano ESP32 boards have 
 
 // ---------------- Settings ----------------
 const uint8_t  I2C_ADDR    = 0x42;
-const uint8_t  FW_VERSION  = 13;   // 0.10-0.12 were withdrawn
+const uint8_t  FW_VERSION  = 14;   // 0.10-0.12 were withdrawn
 const uint8_t  AMP_ADDR    = 0x4B;   // Adafruit MAX9744 default (AD1 / AD2 jumpers open)
 const float    AMP_DIGITAL_GAIN = 0.7f;   // mixer level when the amplifier does the volume (headroom for 8 voices)
 const uint32_t SAMPLE_RATE = 32000;
@@ -94,7 +97,7 @@ const int      MAX_CLIPS   = 32;
 
 enum : uint8_t { SND_ENGINE = 0x01, SND_SPEED = 0x02, SND_PLAY = 0x03, SND_LOOP = 0x04,
                  SND_VOLUME = 0x05, SND_STOP_ALL = 0x06, SND_BRAKE = 0x07, SND_LAMP = 0x08,
-                 SND_HUSH = 0x09 };   // v0.13: let a clip trail off now, over about half a second (the horn when its button is let go)
+                 SND_HUSH = 0x09, SND_BASS = 0x0A, SND_CLIPVOL = 0x0B };   // v0.13: let a clip trail off now, over about half a second (the horn when its button is let go)
 enum { CLIP_ENGINE = 1, CLIP_HORN = 2, CLIP_BELL = 3, CLIP_COUPLER = 4, CLIP_BRAKE = 5,
        CLIP_START = 6, CLIP_STOP = 7, CLIP_RELEASE = 8 };
 
@@ -124,6 +127,26 @@ bool ampWrite(uint8_t level) {
 }
 bool  sdOk = false, audioOk = false;
 volatile uint8_t voicesPlaying = 0;
+// v0.14: a volume for each sound (0..1, set from the app through the main board) and a bass filter on the output
+float clipGain[MAX_CLIPS + 1];             // all 1 at start-up (setup)
+int   bassSet = 0;                         // dB, -12..+12
+struct Biquad { float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, pre = 1; } bassEq;   // pre: headroom when boosting
+void setBass(int db) {                     // low shelf at 120 Hz (call with voiceLock held)
+  bassSet = constrain(db, -12, 12);
+  Biquad q;
+  if (bassSet != 0) {
+    float A = powf(10, bassSet / 40.0f), w = TWO_PI * 120.0f / SAMPLE_RATE, cw = cosf(w);
+    float al = sinf(w) / 2 * sqrtf(2.0f), sA = 2 * sqrtf(A) * al;
+    float a0 = (A + 1) + (A - 1) * cw + sA;
+    q.b0 = A * ((A + 1) - (A - 1) * cw + sA) / a0;
+    q.b1 = 2 * A * ((A - 1) - (A + 1) * cw) / a0;
+    q.b2 = A * ((A + 1) - (A - 1) * cw - sA) / a0;
+    q.a1 = -2 * ((A - 1) + (A + 1) * cw) / a0;
+    q.a2 = ((A + 1) + (A - 1) * cw - sA) / a0;
+    if (bassSet > 0) q.pre = powf(10, -bassSet / 40.0f);   // give back half the boost so the amp isn't overdriven
+  }
+  bassEq = q;
+}
 volatile unsigned long lastI2cAt = 0;    // last time the main controller talked to us
 volatile float aux2Target = 0;           // aux 2 lamp brightness the main controller asked for, 0..1
 float aux2Level = 0;                     // current brightness, fades toward the target
@@ -315,6 +338,8 @@ void reportPlay(int id, const char* how) {
 
 void applyCommand(const Cmd& m) {
   if (m.c == SND_VOLUME) { volumeSet = constrain(m.a, 0, 30); Serial.printf("volume %d/30\n", volumeSet); }
+  if (m.c == SND_BASS) Serial.printf("bass %+d dB\n", constrain((int)m.a - 12, -12, 12));
+  if (m.c == SND_CLIPVOL && m.a >= 1 && m.a <= MAX_CLIPS) Serial.printf("%s volume %d%%\n", clipName(m.a).c_str(), constrain(m.b, 0, 100));
   if (m.c == SND_VOLUME && ampOk) {          // the amplifier does the volume; the mixer stays at a fixed level
     xSemaphoreTake(ampLock, portMAX_DELAY);
     bool ok = ampWrite(ampLevel(m.a));
@@ -339,6 +364,8 @@ void applyCommand(const Cmd& m) {
         if (voices[i].active && voices[i].clip == m.a) voices[i].fade = expf(-1.0f / (SAMPLE_RATE * 0.08f));
       break;
     case SND_VOLUME: volumeGain = powf(constrain(m.a, 0, 30) / 30.0f, 1.5f); break;
+    case SND_BASS:   setBass((int)m.a - 12); break;                                       // v0.14
+    case SND_CLIPVOL: if (m.a >= 1 && m.a <= MAX_CLIPS) clipGain[m.a] = powf(constrain(m.b, 0, 100) / 100.0f, 1.5f); break;
     case SND_STOP_ALL:
       for (int i = 0; i < MAX_VOICES; i++) voices[i].active = false;
       engineOn = false;
@@ -470,9 +497,9 @@ void watchTask(void*) {
     // a short status line every 10 s while the Serial Monitor is open
     if (ser && now - lastBeat >= 10000) {
       lastBeat = now;
-      Serial.printf("[%lu s] main board %s, SD %s, amp %s, engine %s %.0f%%, volume %d/30, sounds playing %d\n",
+      Serial.printf("[%lu s] main board %s, SD %s, amp %s, engine %s %.0f%%, volume %d/30, bass %+d dB, sounds playing %d\n",
                     now / 1000, mainNow ? "connected" : "silent", sdOk ? "ok" : "none", ampOk ? "found" : "none",
-                    engineOn ? "on" : "off", speedPct, volumeSet, voicesPlaying);
+                    engineOn ? "on" : "off", speedPct, volumeSet, bassSet, voicesPlaying);
     }
     vTaskDelay(pdMS_TO_TICKS(200));
   }
@@ -497,7 +524,7 @@ void audioTask(void*) {
     if (clipReady(CLIP_ENGINE) && (g0 > 0.001f || g1 > 0.001f)) {
       const Clip& c = clips[CLIP_ENGINE];
       float rate = 0.85f + speedPct / 100.0f * 0.75f;
-      float loud = 0.55f + 0.45f * speedPct / 100.0f;
+      float loud = (0.55f + 0.45f * speedPct / 100.0f) * clipGain[CLIP_ENGINE];
       for (int i = 0; i < BLOCK; i++) {
         uint32_t j = (uint32_t)enginePos; float fr = enginePos - j;
         float a = c.data[j % c.len], b = c.data[(j + 1) % c.len];
@@ -514,23 +541,29 @@ void audioTask(void*) {
       Voice& vc = voices[v];
       if (!vc.active) continue;
       const Clip& c = clips[vc.clip];
+      const float cg = clipGain[vc.clip];
       for (int i = 0; i < BLOCK; i++) {
         bool looping = vc.loop && !vc.finish;
         if (vc.pos >= (looping && c.loopEnd ? c.loopEnd : c.len)) {
           if (looping) vc.pos = c.loopStart;
           else { vc.active = false; break; }
         }
-        mix[i] += c.data[vc.pos++] / 32768.0f * vc.gain;
+        mix[i] += c.data[vc.pos++] / 32768.0f * vc.gain * cg;
         if (vc.fade > 0 && (vc.gain *= vc.fade) < 0.001f) { vc.active = false; break; }
       }
       if (vc.active) playing++;
     }
     voicesPlaying = playing;
     float vol = volumeGain;
+    const Biquad q = bassEq;
     xSemaphoreGive(voiceLock);
 
+    static float x1 = 0, x2 = 0, y1 = 0, y2 = 0;      // bass filter state
     for (int i = 0; i < BLOCK; i++) {
-      float s = mix[i] * vol;
+      float x = mix[i] * q.pre;
+      float y = q.b0 * x + q.b1 * x1 + q.b2 * x2 - q.a1 * y1 - q.a2 * y2;
+      x2 = x1; x1 = x; y2 = y1; y1 = y;
+      float s = y * vol;
       // v0.13: soft limit instead of a hard clip, so several loud sounds together don't crackle
       float a = fabsf(s);
       if (a > 0.8f) s = copysignf(0.8f + 0.2f * tanhf((a - 0.8f) / 0.2f), s);
@@ -605,6 +638,7 @@ void setup() {
 
   voiceLock = xSemaphoreCreateMutex();
   ampLock = xSemaphoreCreateMutex();
+  for (int i = 0; i <= MAX_CLIPS; i++) clipGain[i] = 1;   // v0.14: every sound at full volume until the main board says otherwise
   cmdQueue = xQueueCreate(64, sizeof(Cmd));
   audioOk = startI2S();
   Serial.println(audioOk ? "I2S audio ready" : "I2S failed to start");
