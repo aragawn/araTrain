@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.15.1"
+APP_VERSION = "1.16.0"
 SRC = "template.html"
 OUT = "app"
 
@@ -194,7 +194,7 @@ async function attach(){
   retry=0;setMode('ble');setStatus('Connected to '+dev.name+'.');
   send('Z'+Math.floor(Date.now()/1000));
   """ + resend + """.forEach(c=>send(c));
-  send('I'+(build.syren2?1:0));sendFlash();sendAuto();sendLamps();sendBatt();
+  send('I'+(build.syren2?1:0));sendFlash();sendAuto();sendLamps();sendBatt();sendSnd();
 }
 /* after a dropout the throttle is put back to zero, so a reconnect can never set the train off again */
 function onDisconnect(){
@@ -362,6 +362,13 @@ page = f"""<!DOCTYPE html>
       <div class="box">
         <h3>Sound</h3>
         {vol_html}
+        <label class="sl">Bass <span id="bassV">0 dB</span><input id="bass" type="range" min="-12" max="12" step="1" value="0"></label>
+        <p class="hint">Boosting the bass turns the other sounds down a little, so the amplifier isn't overdriven.</p>
+      </div>
+      <div class="box">
+        <h3>Volume of each sound</h3>
+        <div id="sndVols"></div>
+        <p class="hint" id="sndNote" hidden></p>
       </div>
   </div>
 </section>

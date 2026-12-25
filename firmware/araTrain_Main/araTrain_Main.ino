@@ -1,5 +1,5 @@
 /*
-  araTrain Main Controller - firmware v2.4 (7.25" gauge ride-on, SyRen 25)
+  araTrain Main Controller - firmware v2.5 (7.25" gauge ride-on, SyRen 25)
   -------------------------------------------------------------------------
   Arduino Nano ESP32. Handles everything that moves or must be safe:
     - Bluetooth Low Energy link to the phone app
@@ -84,6 +84,9 @@
     S<n>    play sound clip n (2 horn, 4 coupler, 9..32 your own) -> sound module
     G<b>    bell ringing on/off              -> sound module
     V<n>    volume 0..30                     -> sound module
+    b<n>    bass -12..+12 dB (v2.5, saved)   -> sound module (sound firmware v0.14)
+    w<c>=<p> volume of one sound, 0..100 % (v2.5, saved) -> sound module (sound firmware v0.14)
+            c: 1 engine, 2 horn, 3 bell, 4 coupler, 5 brakes, 6 engine start, 7 engine stop, 8 brake release
     R       reset the gauge to 100% (after a full charge)
     Z<n>    phone's clock, Unix seconds (sent on connect, used to measure rest time)
     O       reset the trip distance
@@ -99,7 +102,7 @@
             otherwise they apply at the next power-up.
     K       keep-alive (app sends every 500 ms)
   CONFIG characteristic (v1.5), read / write, up to 512 bytes:
-    read:   {"fw":"2.4","n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
+    read:   {"fw":"2.5","n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
     write:  the app's settings JSON (up to 440 bytes). Stored as-is; the board doesn't read it.
   STATUS notifies 17 bytes, little-endian (fits one BLE packet):
     [0] format 1   [1] speed % (int8)   [2] target (int8)   [3] warning bits
@@ -218,7 +221,7 @@ const int     TEMP_HOT_MAX   = 50;     // max speed % while a probe is over its 
 // Each command is 3 bytes: [cmd, a, b]. Several may be sent in one transaction.
 enum : uint8_t { SND_ENGINE = 0x01, SND_SPEED = 0x02, SND_PLAY = 0x03, SND_LOOP = 0x04,
                  SND_VOLUME = 0x05, SND_STOP_ALL = 0x06, SND_BRAKE = 0x07, SND_LAMP = 0x08,
-                 SND_HUSH = 0x09 };   // v2.4: stop a clip now (sound firmware v0.13; older ones ignore it)
+                 SND_HUSH = 0x09, SND_BASS = 0x0A, SND_CLIPVOL = 0x0B };   // v2.5: bass (dB + 12, 0..24); one sound's volume (clip, 0..100 %)   // v2.4: stop a clip now (sound firmware v0.13; older ones ignore it)
 const uint8_t CLIP_BELL = 3;
 // v2.4: a sound held down in the app (the horn): S<n>=1 starts it looping and must be repeated while held;
 // S<n>=0, or no repeat for HOLD_TIMEOUT, stops it
@@ -266,6 +269,9 @@ bool  autoHeadlights = true;
 int   autoFront = 0, autoRear = 1;     // v1.7: which LED drivers follow direction (set from the app, saved)
 bool  engineOn = false, bellOn = false;
 int   volume = 20;
+int   bassDb = 0;                              // v2.5: bass boost/cut in dB, -12..+12 (the sound board's filter)
+const int NUM_CLIPVOL = 8;                     // v2.5: a volume for each of sounds 1..8, 0..100 %
+int   clipVol[NUM_CLIPVOL + 1] = { 0, 100, 100, 100, 100, 100, 100, 100, 100 };
 int   lastSentSpeed = -1;
 int   lastSentAux2 = -1;                       // aux 2 brightness last sent to the sound board (-1 = resend)
 float vbat = 0;
@@ -341,6 +347,8 @@ void settingsLoad() {
     snprintf(k, sizeof k, "dim%d", i);    dimPct[i]    = constrain(setPrefs.getInt(k, d0), 5, 100);
   }
   volume       = constrain(setPrefs.getInt("vol", volume), 0, 30);
+  bassDb       = constrain(setPrefs.getInt("bass", 0), -12, 12);
+  for (int i = 1; i <= NUM_CLIPVOL; i++) { char k[8]; snprintf(k, sizeof k, "cv%d", i); clipVol[i] = constrain(setPrefs.getInt(k, 100), 0, 100); }
   tempLimit[0] = constrain(setPrefs.getInt("tlim1", tempLimit[0]), 0, 150);
   tempLimit[1] = constrain(setPrefs.getInt("tlim2", tempLimit[1]), 0, 150);
   syren2Fitted = setPrefs.getBool("syren2", SYREN2_FITTED);
@@ -366,7 +374,8 @@ void settingsSave() {
     snprintf(k, sizeof k, "bright%d", i); setPrefs.putInt(k, brightPct[i]);
     snprintf(k, sizeof k, "dim%d", i);    setPrefs.putInt(k, dimPct[i]);
   }
-  setPrefs.putInt("vol", volume);
+  setPrefs.putInt("vol", volume); setPrefs.putInt("bass", bassDb);
+  for (int i = 1; i <= NUM_CLIPVOL; i++) { char k[8]; snprintf(k, sizeof k, "cv%d", i); setPrefs.putInt(k, clipVol[i]); }
   setPrefs.putInt("tlim1", tempLimit[0]); setPrefs.putInt("tlim2", tempLimit[1]);
   setPrefs.putBool("syren2", syren2Fitted);
   setPrefs.putInt("bv", battVolts); setPrefs.putFloat("bah", battAh); setPrefs.putBool("inainv", inaInvert);
@@ -377,7 +386,7 @@ void settingsSave() {
 // What the app reads from the CONFIG characteristic
 void configPublish() {
   if (!configChar) return;
-  String j = "{\"fw\":\"2.4\",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
+  String j = "{\"fw\":\"2.5\",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
              ",\"c\":" + (appCfg.length() ? appCfg : String("0")) + "}";
   configChar->setValue((uint8_t*)j.c_str(), j.length());
 }
@@ -527,6 +536,8 @@ void sound(uint8_t c, uint8_t a = 0, uint8_t b = 0) {
 
 void soundResendState() {
   sound(SND_VOLUME, volume);
+  sound(SND_BASS, (uint8_t)(bassDb + 12));
+  for (int i = 1; i <= NUM_CLIPVOL; i++) sound(SND_CLIPVOL, i, clipVol[i]);
   sound(SND_ENGINE, engineOn);
   sound(SND_LOOP, CLIP_BELL, bellOn);
   lastSentSpeed = -1;
@@ -769,6 +780,10 @@ void handleCommand(const char* c) {
               } break;
     case 'G': bellOn = (n == 1); sound(SND_LOOP, CLIP_BELL, bellOn); break;
     case 'V': volume = constrain(n, 0, 30); sound(SND_VOLUME, volume); settingsChanged(); break;
+    case 'w': { const char* eq = strchr(c, '=');               // v2.5: w<clip>=<0..100>
+                if (eq && n >= 1 && n <= NUM_CLIPVOL) { clipVol[n] = constrain(atoi(eq + 1), 0, 100); sound(SND_CLIPVOL, n, clipVol[n]); settingsChanged(); }
+              } break;
+    case 'b': bassDb = constrain(n, -12, 12); sound(SND_BASS, (uint8_t)(bassDb + 12)); settingsChanged(); break;   // v2.5
     case 'R': inaResetReq = true; break;
     case 'Z': phoneUnixMs = millis(); phoneUnix = strtoul(c + 1, nullptr, 10); break;
     case 'O': tripResetReq = true; break;
@@ -867,10 +882,10 @@ void setup() {
     unsigned long t0 = millis();
     while (!Serial && millis() - t0 < 8000) delay(10);
     delay(300);
-    Serial.printf("\naraTrain firmware v2.4 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
+    Serial.printf("\naraTrain firmware v2.5 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
   }
   cmdQueue = xQueueCreate(16, 24);       // first: applyLights() below already queues a message for the sound board
-  sndQueue = xQueueCreate(32, sizeof(SndMsg));
+  sndQueue = xQueueCreate(48, sizeof(SndMsg));   // v2.5: room for the per-sound volumes on connect
   bootLog("lamp PWM");
   lampPwmSetup();                        // first thing: lamps dark (they are ON while DIM is open)
   for (int i = 0; i < NUM_LAMPS; i++) lampWrite(i, 0);
@@ -991,7 +1006,7 @@ void loop() {
   static bool serialWas = false; static unsigned long lastBeat = 0;
   bool serialNow = (bool)Serial;
   if (serialNow && !serialWas) {
-    Serial.printf("\naraTrain firmware v2.4 running. Bluetooth %s as %s. Send \"reset ble\" to clear the name and PIN.\n",
+    Serial.printf("\naraTrain firmware v2.5 running. Bluetooth %s as %s. Send \"reset ble\" to clear the name and PIN.\n",
                   connected ? "connected" : "advertising", bleName.c_str());
     lastBeat = now;
   }
