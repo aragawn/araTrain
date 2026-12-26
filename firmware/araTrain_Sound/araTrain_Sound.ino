@@ -1,5 +1,5 @@
 /*
-  araTrain Sound Module - firmware v0.13 (optional add-on)
+  araTrain Sound Module - firmware v0.15 (optional add-on)
   --------------------------------------------------------
   A second Arduino Nano ESP32 that listens on I2C (address 0x42) and plays
   mixed, multi-voice sound through an I2S DAC (PCM5102A) into an Adafruit MAX9744
@@ -87,7 +87,7 @@ const bool RGB_SWAP_GREEN_BLUE = false;   // a few early Nano ESP32 boards have 
 
 // ---------------- Settings ----------------
 const uint8_t  I2C_ADDR    = 0x42;
-const uint8_t  FW_VERSION  = 14;   // 0.10-0.12 were withdrawn
+const uint8_t  FW_VERSION  = 15;   // 0.10-0.12 were withdrawn
 const uint8_t  AMP_ADDR    = 0x4B;   // Adafruit MAX9744 default (AD1 / AD2 jumpers open)
 const float    AMP_DIGITAL_GAIN = 0.7f;   // mixer level when the amplifier does the volume (headroom for 8 voices)
 const uint32_t SAMPLE_RATE = 32000;
@@ -97,7 +97,7 @@ const int      MAX_CLIPS   = 32;
 
 enum : uint8_t { SND_ENGINE = 0x01, SND_SPEED = 0x02, SND_PLAY = 0x03, SND_LOOP = 0x04,
                  SND_VOLUME = 0x05, SND_STOP_ALL = 0x06, SND_BRAKE = 0x07, SND_LAMP = 0x08,
-                 SND_HUSH = 0x09, SND_BASS = 0x0A, SND_CLIPVOL = 0x0B };   // v0.13: let a clip trail off now, over about half a second (the horn when its button is let go)
+                 SND_HUSH = 0x09, SND_BASS = 0x0A, SND_CLIPVOL = 0x0B };   // HUSH (v0.13): let a clip trail off (about a quarter of a second since v0.15); BASS, CLIPVOL (v0.14): see the protocol above
 enum { CLIP_ENGINE = 1, CLIP_HORN = 2, CLIP_BELL = 3, CLIP_COUPLER = 4, CLIP_BRAKE = 5,
        CLIP_START = 6, CLIP_STOP = 7, CLIP_RELEASE = 8 };
 
@@ -359,9 +359,10 @@ void applyCommand(const Cmd& m) {
     case SND_SPEED:  speedPct = constrain(m.a, 0, 100); break;
     case SND_PLAY:   startVoice(m.a, false); rep[nrep] = m.a; how[nrep++] = "play"; break;
     case SND_LOOP:   setLoop(m.a, m.b); rep[nrep] = m.a; how[nrep++] = m.b ? "loop" : "stop looping"; break;
-    case SND_HUSH:                     // v0.13: trail this clip off, like a horn dying away (80 ms time constant, silent after ~0.5 s)
+    case SND_HUSH:                     // v0.13: trail this clip off, like a horn dying away. v0.15: quicker, 35 ms time constant,
+                                       // silent after about 0.25 s. Loop on again (the horn pressed again) cancels it: setLoop()
       for (int i = 0; i < MAX_VOICES; i++)
-        if (voices[i].active && voices[i].clip == m.a) voices[i].fade = expf(-1.0f / (SAMPLE_RATE * 0.08f));
+        if (voices[i].active && voices[i].clip == m.a) voices[i].fade = expf(-1.0f / (SAMPLE_RATE * 0.035f));
       break;
     case SND_VOLUME: volumeGain = powf(constrain(m.a, 0, 30) / 30.0f, 1.5f); break;
     case SND_BASS:   setBass((int)m.a - 12); break;                                       // v0.14

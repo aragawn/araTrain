@@ -420,15 +420,16 @@ $('gUnits').addEventListener('click',()=>touchCfg());
 /* ---------- Settings > Bluetooth: the locomotive's name and PIN ---------- */
 /* v1.15: the horn sounds for as long as its button is held (main board firmware v2.4: S2=1 repeated while held,
    S2=0 on release; the board also stops it if the repeats stop). Older firmware: one blast per press. */
-{const hb=$('hornBtn');let hornT=null,hornAt=0,hornEnd=null;const HORN_MIN=600;   // v1.15.1: a quick tap still gives a short blast
-  const down=e=>{if(e)e.preventDefault();if(hornT)return;
-    if(hornEnd){clearTimeout(hornEnd);hornEnd=null}       // pressed again before a tap's blast ended: carry on from it
-    hb.classList.add('held');hornAt=Date.now();
-    if(st.mode==='ble'&&fwAtLeast(2.4)){send('S2=1');hornT=setInterval(()=>send('S2=1'),400)}else{send('S2');hornT=-1}};
-  const up=()=>{if(!hornT)return;const t=hornT;hornT=null;hb.classList.remove('held');if(t===-1)return;
-    const stop=()=>{hornEnd=null;clearInterval(t);if(!hornT)send('S2=0')};
+{const hb=$('hornBtn');let held=false,hornIv=null,hornAt=0,hornEnd=null;const HORN_MIN=600;   // a quick tap still gives a short blast
+  // v1.16.1: one repeat timer at most. Pressing again while a tap's blast is finishing, or while the horn is
+  // trailing off, carries on with the same timer (the board cancels the trail-off) instead of leaving a stray one running.
+  const stop=()=>{if(hornEnd){clearTimeout(hornEnd);hornEnd=null}if(hornIv){clearInterval(hornIv);hornIv=null;send('S2=0')}};
+  const down=e=>{if(e)e.preventDefault();if(held)return;held=true;hb.classList.add('held');hornAt=Date.now();
+    if(hornEnd){clearTimeout(hornEnd);hornEnd=null}
+    if(st.mode==='ble'&&fwAtLeast(2.4)){send('S2=1');if(!hornIv)hornIv=setInterval(()=>send('S2=1'),400)}else send('S2')};
+  const up=()=>{if(!held)return;held=false;hb.classList.remove('held');if(!hornIv)return;
     const left=HORN_MIN-(Date.now()-hornAt);
-    if(left>0)hornEnd=setTimeout(stop,left);else stop()};
+    if(left>0){if(hornEnd)clearTimeout(hornEnd);hornEnd=setTimeout(stop,left)}else stop()};
   hb.addEventListener('pointerdown',e=>{try{hb.setPointerCapture(e.pointerId)}catch(_){}down(e)});
   ['pointerup','pointercancel','lostpointercapture'].forEach(t=>hb.addEventListener(t,up));
   hb.addEventListener('contextmenu',e=>e.preventDefault());
