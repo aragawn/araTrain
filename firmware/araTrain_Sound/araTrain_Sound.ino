@@ -1,5 +1,5 @@
 /*
-  araTrain Sound Module - firmware v0.15 (optional add-on)
+  araTrain Sound Module - firmware v0.16 (optional add-on)
   --------------------------------------------------------
   A second Arduino Nano ESP32 that listens on I2C (address 0x42) and plays
   mixed, multi-voice sound through an I2S DAC (PCM5102A) into an Adafruit MAX9744
@@ -37,7 +37,7 @@
   Serial Monitor (115200): when it connects, a report of what the board found (SD card, each sound and
   where it came from, audio, MAX9744, main board); then a line for each sound played, the card going in
   or out, the amp or main board appearing or going quiet, and a status line every 10 s (v0.8).
-  A card inserted after start-up is found within 3 s and its sounds are loaded.
+  A card inserted after start-up is found within 10 s of the board going quiet, and its sounds are loaded.
 
   Board:     Arduino Nano ESP32. Tools > Pin Numbering > "By GPIO number (legacy)".
   Libraries: none beyond the ESP32 core (Wire, SD, SPI, I2S driver are built in).
@@ -87,7 +87,7 @@ const bool RGB_SWAP_GREEN_BLUE = false;   // a few early Nano ESP32 boards have 
 
 // ---------------- Settings ----------------
 const uint8_t  I2C_ADDR    = 0x42;
-const uint8_t  FW_VERSION  = 15;   // 0.10-0.12 were withdrawn
+const uint8_t  FW_VERSION  = 16;   // 0.10-0.12 were withdrawn
 const uint8_t  AMP_ADDR    = 0x4B;   // Adafruit MAX9744 default (AD1 / AD2 jumpers open)
 const float    AMP_DIGITAL_GAIN = 0.7f;   // mixer level when the amplifier does the volume (headroom for 8 voices)
 const uint32_t SAMPLE_RATE = 32000;
@@ -472,8 +472,12 @@ void watchTask(void*) {
     bool mainNow = lastI2cAt && now - lastI2cAt < 5000;   // the main board checks on us every 2 s
     if (mainNow != mainWas) Serial.println(mainNow ? "Main board connected" : "Main board silent for 5 s (disconnected or switched off)");
     mainWas = mainNow;
-    // SD card: try for one every 3 s when there is none; check it is still there when there is
-    if (now - lastSd >= 3000) {
+    // SD card: try for one when there is none; check it is still there when there is. v0.16: only while the
+    // board is quiet (no sound playing, engine sound off), and every 10 s instead of 3. Each check reads the card,
+    // and its current bursts on the 3.3 V supply came through the amplifier as a crackle every 3 s. The sounds
+    // are all in memory, so the card isn't needed while they play.
+    bool quiet = voicesPlaying == 0 && !engineOn;
+    if (quiet && now - lastSd >= 10000) {
       lastSd = now;
       if (!sdOk) {
         if (sdTryBegin()) { sdOk = true; Serial.println("SD card inserted - loading sounds"); loadCard(); reportSd(); }
