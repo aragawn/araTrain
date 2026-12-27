@@ -11,8 +11,8 @@ A magnet wheel for the A3144E hall sensor that measures speed. It clamps round a
 | File | What it is |
 |---|---|
 | `stl/lower.stl`, `stl/upper.stl` | The two hub halves, laid flat on their split faces |
-| `stl/cap_lower.stl`, `stl/cap_upper.stl` | The two halves of the magnet cover |
-| `wheel-sensor-print.3mf` | All four printed parts on one plate, with their settings, for Bambu Studio, OrcaSlicer or PrusaSlicer |
+| `stl/cap_2x.stl` | One half of the magnet cover. Print two: the halves are identical |
+| `wheel-sensor-print.3mf` | All four printed parts (both hub halves and two cover halves) on one plate, with their settings, for Bambu Studio, OrcaSlicer or PrusaSlicer |
 | `wheel-sensor-assembly.step` | The whole assembly, with the axle, magnets, screws and nuts, for CAD |
 | `source/` | The design files (Partdown): `main.asm` and its parts. `hub.part` has the sizes as named settings: axle diameter, ring and collar sizes, magnet size, pocket clearance |
 
