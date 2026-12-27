@@ -1,5 +1,5 @@
 /*
-  araTrain Main Controller - firmware v2.6 (7.25" gauge ride-on, SyRen 25)
+  araTrain Main Controller - firmware v2.7 (7.25" gauge ride-on, SyRen 25)
   -------------------------------------------------------------------------
   Arduino Nano ESP32. Handles everything that moves or must be safe:
     - Bluetooth Low Energy link to the phone app
@@ -21,7 +21,7 @@
       rest (the app sends the phone's clock, since the board has none).
       Low-battery speed limit from the voltage.
     - ground speed and odometer from an A3144E hall-effect switch on D6, with
-      magnets on an axle (8 per turn, 5" wheel by default). Speed is timed
+      magnets on an axle (8 per turn, 5" wheel by default; both set in the app since v2.7). Speed is timed
       between pulses, so it stays steady at a crawl. Wheel size can be
       calibrated from the app by rolling a measured distance.
     - a general-purpose relay (carrier board K1, 2 A at 30 V DC), switched from
@@ -85,6 +85,8 @@
     G<b>    bell ringing on/off              -> sound module
     V<n>    volume 0..30                     -> sound module
     b<n>    bass -12..+12 dB (v2.5, saved)   -> sound module (sound firmware v0.14)
+    d<n>    wheel diameter in hundredths of an inch, 200..1600 (v2.7, saved; resets the wheel calibration)
+    m<n>    magnets per turn of the sensed axle, 1..32 (v2.7, saved; resets the wheel calibration)
     w<c>=<p> volume of one sound, 0..100 % (v2.5, saved; up to 200 % since v2.6) -> sound module (sound firmware v0.14; v0.18 for over 100 %)
             c: 1 engine, 2 horn, 3 bell, 4 coupler, 5 brakes, 6 engine start, 7 engine stop, 8 brake release
     R       reset the gauge to 100% (after a full charge)
@@ -102,7 +104,7 @@
             otherwise they apply at the next power-up.
     K       keep-alive (app sends every 500 ms)
   CONFIG characteristic (v1.5), read / write, up to 512 bytes:
-    read:   {"fw":"2.6","s":<sound firmware, 14 = v0.14, 0 = none (v2.6)>,"n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
+    read:   {"fw":"2.7","s":<sound firmware, 14 = v0.14, 0 = none (v2.6)>,"n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
     write:  the app's settings JSON (up to 440 bytes). Stored as-is; the board doesn't read it.
   STATUS notifies 17 bytes, little-endian (fits one BLE packet):
     [0] format 1   [1] speed % (int8)   [2] target (int8)   [3] warning bits
@@ -202,9 +204,11 @@ const bool    USE_A0_FALLBACK = false; // true only if the A0 divider is fitted
 const float   VBAT_DIVIDER   = 11.0;   // fallback divider (100k + 10k) / 10k
 const float   VBAT_CAL       = 1.00;   // fallback divider calibration
 const float   CURRENT_LSB    = MAX_AMPS / 524288.0;   // INA228: max current / 2^19
-const float   WHEEL_DIAMETER_IN = 5.0; // rolling diameter of the wheel on the sensed axle
-const int     MAGNETS        = 8;      // magnets per turn (every 45 degrees)
-const uint32_t HALL_DEBOUNCE_US = 1500;   // ignore pulses closer than this (about 20 mph with 8 magnets on 5")
+// v2.7: wheel diameter and magnets per turn are settings (app: Settings > Wheel sensor), saved in flash
+float   wheelDiaIn = 5.0;              // rolling diameter of the wheel on the sensed axle, inches
+int     magnets    = 8;                // magnets per turn of that axle
+uint32_t hallDebounceUs = 1500;        // ignore pulses closer than this; set from the two above (about 60 mph)
+void wheelSetupChanged();
 const uint32_t HALL_TIMEOUT_US  = 1500000;// no pulse for 1.5 s = stopped
 const int     LOW_BATT_MAX   = 30;     // max speed % when battery is low
 const int     TEMP_LIMIT_DEFAULT[2] = { 90, 50 };   // deg C, until the app sends its own (probe 1 motor, probe 2 battery)
@@ -350,6 +354,9 @@ void settingsLoad() {
   }
   volume       = constrain(setPrefs.getInt("vol", volume), 0, 30);
   bassDb       = constrain(setPrefs.getInt("bass", 0), -12, 12);
+  wheelDiaIn   = constrain(setPrefs.getFloat("wdia", 5.0f), 2.0f, 16.0f);   // v2.7
+  magnets      = constrain(setPrefs.getInt("mag", 8), 1, 32);
+  wheelSetupChanged();
   for (int i = 1; i <= NUM_CLIPVOL; i++) { char k[8]; snprintf(k, sizeof k, "cv%d", i); clipVol[i] = constrain(setPrefs.getInt(k, 100), 0, 200); }
   tempLimit[0] = constrain(setPrefs.getInt("tlim1", tempLimit[0]), 0, 150);
   tempLimit[1] = constrain(setPrefs.getInt("tlim2", tempLimit[1]), 0, 150);
@@ -377,6 +384,7 @@ void settingsSave() {
     snprintf(k, sizeof k, "dim%d", i);    setPrefs.putInt(k, dimPct[i]);
   }
   setPrefs.putInt("vol", volume); setPrefs.putInt("bass", bassDb);
+  setPrefs.putFloat("wdia", wheelDiaIn); setPrefs.putInt("mag", magnets);
   for (int i = 1; i <= NUM_CLIPVOL; i++) { char k[8]; snprintf(k, sizeof k, "cv%d", i); setPrefs.putInt(k, clipVol[i]); }
   setPrefs.putInt("tlim1", tempLimit[0]); setPrefs.putInt("tlim2", tempLimit[1]);
   setPrefs.putBool("syren2", syren2Fitted);
@@ -388,7 +396,7 @@ void settingsSave() {
 // What the app reads from the CONFIG characteristic
 void configPublish() {
   if (!configChar) return;
-  String j = "{\"fw\":\"2.6\",\"s\":" + String(soundFw) + ",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
+  String j = "{\"fw\":\"2.7\",\"s\":" + String(soundFw) + ",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
              ",\"c\":" + (appCfg.length() ? appCfg : String("0")) + "}";
   configChar->setValue((uint8_t*)j.c_str(), j.length());
 }
@@ -446,13 +454,17 @@ void tempUpdate(unsigned long now) {
   }
 }
 
-float inchesPerPulse() { return PI * WHEEL_DIAMETER_IN / MAGNETS * wheelCal; }
+float nominalInchesPerPulse() { return PI * wheelDiaIn / magnets; }
+float inchesPerPulse() { return nominalInchesPerPulse() * wheelCal; }
+void  wheelSetupChanged() {            // v2.7: new wheel size or magnet count: pulses closer than 60 mph are noise
+  hallDebounceUs = (uint32_t)constrain(nominalInchesPerPulse() / 1056.0f * 1e6f, 200.0f, 5000.0f);
+}
 
 void IRAM_ATTR hallISR() {
   uint32_t t = micros();
   portENTER_CRITICAL_ISR(&hallMux);
   uint32_t dt = t - hallLastUs;
-  if (hallCount == 0 || dt >= HALL_DEBOUNCE_US) {
+  if (hallCount == 0 || dt >= hallDebounceUs) {
     hallPeriodUs = hallCount ? dt : 0;
     hallLastUs = t;
     hallCount++;
@@ -789,6 +801,12 @@ void handleCommand(const char* c) {
     case 'w': { const char* eq = strchr(c, '=');               // v2.5: w<clip>=<0..100>
                 if (eq && n >= 1 && n <= NUM_CLIPVOL) { clipVol[n] = constrain(atoi(eq + 1), 0, 200); sound(SND_CLIPVOL, n, clipVol[n]); settingsChanged(); }
               } break;
+    // v2.7: d<hundredths of an inch> wheel diameter, m<n> magnets per turn. A change resets the wheel calibration,
+    // which was worked out for the old size
+    case 'd': { float dia = constrain(n / 100.0f, 2.0f, 16.0f);
+                if (fabsf(dia - wheelDiaIn) > 0.004f) { wheelDiaIn = dia; wheelCal = 1.0; calSaveReq = true; wheelSetupChanged(); settingsChanged(); } } break;
+    case 'm': { int mg = constrain(n, 1, 32);
+                if (mg != magnets) { magnets = mg; wheelCal = 1.0; calSaveReq = true; wheelSetupChanged(); settingsChanged(); } } break;
     case 'b': bassDb = constrain(n, -12, 12); sound(SND_BASS, (uint8_t)(bassDb + 12)); settingsChanged(); break;   // v2.5
     case 'R': inaResetReq = true; break;
     case 'Z': phoneUnixMs = millis(); phoneUnix = strtoul(c + 1, nullptr, 10); break;
@@ -797,7 +815,7 @@ void handleCommand(const char* c) {
     case 'W': if (calActive) {
                 calActive = false;
                 uint32_t pulses = hallCount - calStartCount;
-                float nominal = PI * WHEEL_DIAMETER_IN / MAGNETS;
+                float nominal = nominalInchesPerPulse();
                 float c2 = (pulses >= 20 && n > 0) ? n / (pulses * nominal) : 0;
                 if (c2 > 0.8 && c2 < 1.25) { wheelCal = c2; calSaveReq = true; calRejected = false; }
                 else calRejected = true;       // too few pulses or a wheel size more than 20% off
@@ -850,6 +868,7 @@ class CmdCB : public BLECharacteristicCallbacks {
 //             red fast blink    low battery, or the phone link dropped while moving
 //             amber             brake on
 //             blue flash        a command arrived (keep-alives don't flash)
+//             purple flash      the hall sensor saw a magnet (v2.7; turns steady purple once pulses come faster than it can flash)
 //   Yellow L LED: short blink once a second while the firmware runs. If it stops, the sketch has hung.
 // The RGB LED is lit by pulling its pins LOW.
 void rgbSet(bool r, bool g, bool b) {
@@ -878,6 +897,10 @@ void updateStatusLeds(unsigned long now) {
   else if (connected)        g = true;
   else                       g = (now / 1000) % 2;         // 1 s on, 1 s off
   if (!estop && !fault && now - cmdFlashAt < 60) { r = false; g = false; b = true; }
+  static uint32_t seenPulses = 0; static unsigned long magFlashAt = 0;   // v2.7: magnet flash
+  uint32_t pulses = hallCount;           // 32-bit read is atomic on the ESP32
+  if (pulses != seenPulses) { seenPulses = pulses; magFlashAt = now; }
+  if (!estop && !fault && magFlashAt && now - magFlashAt < 40) { r = true; g = false; b = true; }   // purple
   rgbSet(r, g, b);
   digitalWrite(LED_BUILTIN, (now % 1000) < 80 ? HIGH : LOW);
 }
@@ -888,7 +911,7 @@ void setup() {
     unsigned long t0 = millis();
     while (!Serial && millis() - t0 < 8000) delay(10);
     delay(300);
-    Serial.printf("\naraTrain firmware v2.6 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
+    Serial.printf("\naraTrain firmware v2.7 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
   }
   cmdQueue = xQueueCreate(16, 24);       // first: applyLights() below already queues a message for the sound board
   sndQueue = xQueueCreate(48, sizeof(SndMsg));   // v2.5: room for the per-sound volumes on connect
@@ -1013,7 +1036,7 @@ void loop() {
   static bool serialWas = false; static unsigned long lastBeat = 0;
   bool serialNow = (bool)Serial;
   if (serialNow && !serialWas) {
-    Serial.printf("\naraTrain firmware v2.6 running. Bluetooth %s as %s. Send \"reset ble\" to clear the name and PIN.\n",
+    Serial.printf("\naraTrain firmware v2.7 running. Bluetooth %s as %s. Send \"reset ble\" to clear the name and PIN.\n",
                   connected ? "connected" : "advertising", bleName.c_str());
     lastBeat = now;
   }
@@ -1138,7 +1161,7 @@ void loop() {
     uint16_t cal = (uint16_t)round(wheelCal * 10000);
     uint8_t o[13] = { 2, (uint8_t)tot, (uint8_t)(tot >> 8), (uint8_t)(tot >> 16), (uint8_t)(tot >> 24),
                       (uint8_t)trip, (uint8_t)(trip >> 8), (uint8_t)(trip >> 16), (uint8_t)(trip >> 24),
-                      (uint8_t)cal, (uint8_t)(cal >> 8), (uint8_t)MAGNETS,
+                      (uint8_t)cal, (uint8_t)(cal >> 8), (uint8_t)magnets,
                       (uint8_t)((calActive ? 1 : 0) | (calRejected ? 2 : 0)) };
     statusChar->setValue(o, sizeof(o));
     statusChar->notify();

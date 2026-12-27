@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.18.0"
+APP_VERSION = "1.19.0"
 SRC = "template.html"
 OUT = "app"
 
@@ -203,7 +203,7 @@ async function attach(){
   retry=0;setMode('ble');setStatus('Connected to '+dev.name+'.');
   send('Z'+Math.floor(Date.now()/1000));
   """ + resend + """.forEach(c=>send(c));
-  send('I'+(build.syren2?1:0));sendFlash();sendAuto();sendLamps();sendBatt();sendSnd();
+  send('I'+(build.syren2?1:0));sendFlash();sendAuto();sendLamps();sendBatt();sendSnd();sendWheel();
 }
 /* after a dropout the throttle is put back to zero, so a reconnect can never set the train off again */
 function onDisconnect(){
@@ -291,6 +291,7 @@ page = f"""<!DOCTYPE html>
         <button class="go" id="buildGo" data-to="p-build"><span class="gt">Board build<small id="buildSum"></small></span><span aria-hidden="true">›</span></button>
         <button class="go" data-to="p-drv"><span class="gt">Driving<small>Speed limit and momentum</small></span><span aria-hidden="true">›</span></button>
         <button class="go" data-to="p-bat"><span class="gt">Battery<small>12 or 24 V, and its amp-hours</small></span><span aria-hidden="true">›</span></button>
+        <button class="go" data-to="p-wheel"><span class="gt">Wheel sensor<small>Wheel diameter and magnets per turn</small></span><span aria-hidden="true">›</span></button>
         <button class="go" data-to="p-btns"><span class="gt">Drive screen buttons<small>The buttons, and Follow direction</small></span><span aria-hidden="true">›</span></button>
         <button class="go" data-to="p-lamps"><span class="gt">Lamp brightness<small>A level for each LED driver</small></span><span aria-hidden="true">›</span></button>
         <button class="go" data-to="p-snd"><span class="gt">Sound<small>Volume</small></span><span aria-hidden="true">›</span></button>
@@ -334,6 +335,18 @@ page = f"""<!DOCTYPE html>
         <p class="hint">Choose Reversed if the top bar says "regen" while the motor is driving or the lamps are on: the shunt or the INA228's sense leads are the other way round. Afterwards, press Reset after charging on the Gauges screen once the battery is full, because the gauge will have counted the wrong way. Needs main board firmware v2.3.</p>
         <p class="hint">Used for the low-battery warning, the charge gauge and the resting-voltage check. Kept on the locomotive (main board firmware v2.2 or later).</p>
         <p class="hint" id="battNote" hidden></p>
+      </div>
+  </div>
+</section>
+<section class="pane" id="p-wheel" data-sub aria-label="Wheel sensor">
+  <div class="wrap side">
+      <button class="back"><span aria-hidden="true">‹</span> Settings</button>
+      <div class="box">
+        <h3>Wheel sensor</h3>
+        <label class="sl"><span id="wheelDiaLbl">Wheel diameter (inches)</span><input id="wheelDia" type="number" min="2" max="16" step="0.01" value="5" inputmode="decimal"></label>
+        <label class="sl">Magnets per turn<input id="wheelMag" type="number" min="1" max="32" step="1" value="8" inputmode="numeric"></label>
+        <p class="hint">The wheel on the axle with the sensor wheel, measured across its tread, and how many magnets that axle carries. Speed and distance come from these. Changing either resets the wheel calibration, so calibrate again on the Gauges screen for the best accuracy. Kept on the locomotive (main board firmware v2.7 or later).</p>
+        <p class="hint" id="wheelNote" hidden></p>
       </div>
   </div>
 </section>
@@ -499,6 +512,11 @@ _snd_new = ("""            <div class="sndrow">
             </div>""")
 assert page.count(_snd_old) == 1, "sound buttons"
 page = page.replace(_snd_old, _snd_new)
+# v1.19: calibration and its demo work from the wheel set in Settings
+for _a, _b in (("more than 20% from a 5-inch wheel", "more than 20% from the wheel size set in Settings"),
+               ("const nominal=Math.PI*5/8,", "const nominal=Math.PI*(window.WHEEL_D||5)/(window.WHEEL_M||8),")):
+    assert page.count(_a) == 1, _a
+    page = page.replace(_a, _b)
 open(os.path.join(OUT, "index.html"), "w").write(page)
 
 manifest = {

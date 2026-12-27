@@ -3,7 +3,7 @@ function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 const store={get(k,d){try{const v=localStorage.getItem('ara-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
              set(k,v){try{localStorage.setItem('ara-'+k,JSON.stringify(v))}catch(e){}if(SYNC_KEYS.includes(k))touchCfg()}};
 /* settings that are also kept on the locomotive (firmware v1.5+), so a new phone picks them up */
-const SYNC_KEYS=['build','buttons','tnames','tlims','tcaps','tshow','tempc','ymax','mom','vol','brightL','dimL','autoleds','battV','battAh','battInv','bass','sndvol'];
+const SYNC_KEYS=['build','buttons','tnames','tlims','tcaps','tshow','tempc','ymax','mom','vol','brightL','dimL','autoleds','battV','battAh','battInv','bass','sndvol','wheelD','wheelM'];
 let cfgCh=null,boardInfo=null,applying=false,pushTimer=null;
 
 /* readouts bar under the title: battery (and probe 1) on the left, speed (and probe 2) on the right */
@@ -153,6 +153,26 @@ function syncSndUi(){$('bass').value=sndBass;$('bassV').textContent=dbTxt(sndBas
   $('bass').addEventListener('input',()=>{sndBass=+$('bass').value;$('bassV').textContent=dbTxt(sndBass)});
   $('bass').addEventListener('change',()=>{store.set('bass',sndBass);if(st.mode==='ble'&&fwAtLeast(2.5))send('b'+sndBass)});
   syncSndUi();}
+
+/* v1.19: the sensed wheel's diameter (kept in inches) and magnets per turn. Main board firmware v2.7: d<1/100 in>, m<n> */
+let wheelD=(()=>{const v=+store.get('wheelD',5);return v>=2&&v<=16?v:5})();
+let wheelM=(()=>{const v=Math.round(+store.get('wheelM',8));return v>=1&&v<=32?v:8})();
+const wheelMm=()=>!!st.km;
+function sendWheel(){if(st.mode!=='ble'||!fwAtLeast(2.7))return;send('d'+Math.round(wheelD*100));send('m'+wheelM)}
+function renderWheelNote(){const n=$('wheelNote'),old=st.mode==='ble'&&!fwAtLeast(2.7);n.hidden=!old;
+  n.textContent=old?'These need main board firmware v2.7; older firmware uses a 5-inch wheel and 8 magnets.':''}
+function syncWheelUi(){window.WHEEL_D=wheelD;window.WHEEL_M=wheelM;
+  const i=$('wheelDia'),mm=wheelMm();
+  $('wheelDiaLbl').textContent='Wheel diameter ('+(mm?'mm':'inches')+')';
+  i.min=mm?50:2;i.max=mm?400:16;i.step=mm?0.5:0.01;
+  if(document.activeElement!==i)i.value=mm?Math.round(wheelD*25.4*2)/2:wheelD;
+  if(document.activeElement!==$('wheelMag'))$('wheelMag').value=wheelM;renderWheelNote()}
+$('wheelDia').addEventListener('change',()=>{const v=parseFloat($('wheelDia').value);if(!(v>0)){syncWheelUi();return}
+  const inch=wheelMm()?v/25.4:v;wheelD=Math.min(16,Math.max(2,Math.round(inch*100)/100));store.set('wheelD',wheelD);syncWheelUi();sendWheel()});
+$('wheelMag').addEventListener('change',()=>{const v=Math.round(+$('wheelMag').value);if(!(v>=1)){syncWheelUi();return}
+  wheelM=Math.min(32,v);store.set('wheelM',wheelM);syncWheelUi();sendWheel()});
+document.addEventListener('click',e=>{if(e.target.closest('[data-to="p-wheel"]'))syncWheelUi()});
+syncWheelUi();
 
 /* v1.11: the battery, 12 or 24 V and its amp-hours, kept on the board (firmware v2.2) */
 let battV=store.get('battV',24)===12?12:24,battAh=Math.round(+store.get('battAh',70))||70,battInv=!!store.get('battInv',false);
@@ -390,7 +410,7 @@ const cfgRev=()=>{try{return +localStorage.getItem('ara-cfgrev')||0}catch(e){ret
 function cfgObj(){
   return {r:cfgRev()||1,b:BUILD_KEYS.map(k=>build[k]?1:0).join(''),bt:btns.map(b=>b.f?[b.n,b.o,b.m,1]:[b.n,b.o,b.m]),
           tn:tNames,tl:tLims,tc:tCaps.map(x=>x?1:0),ts:tShows.map(x=>x?1:0),k:st.km?1:0,c:tempC?1:0,
-          a:[st.af,st.ar],y:+$('ymax').value,m:+$('mom').value,v:+$('vol').value,p:st.brightL,u:st.dimL,bv:battV,ba:battAh,bi:battInv?1:0,bs:sndBass,sv:sndVol.slice(1)};
+          a:[st.af,st.ar],y:+$('ymax').value,m:+$('mom').value,v:+$('vol').value,p:st.brightL,u:st.dimL,bv:battV,ba:battAh,bi:battInv?1:0,bs:sndBass,sv:sndVol.slice(1),wd:wheelD,wm:wheelM};
 }
 async function pushCfg(){
   if(!cfgCh)return;
@@ -423,6 +443,9 @@ function applyCfg(c){
     if(c.ba>=1&&c.ba<=250){battAh=Math.round(c.ba);store.set('battAh',battAh)}
     if(c.bi!=null){battInv=!!c.bi;store.set('battInv',battInv)}
     if(c.bs>=-12&&c.bs<=12){sndBass=Math.round(c.bs);store.set('bass',sndBass)}
+    if(c.wd>=2&&c.wd<=16){wheelD=Math.round(c.wd*100)/100;store.set('wheelD',wheelD)}
+    if(c.wm>=1&&c.wm<=32){wheelM=Math.round(c.wm);store.set('wheelM',wheelM)}
+    syncWheelUi();if(st.mode==='ble')sendWheel();
     if(Array.isArray(c.sv)&&c.sv.length===8){sndVol=[0,...c.sv.map(v=>Math.max(0,Math.min(200,Math.round(+v)||0)))];store.set('sndvol',sndVol)}
     syncSndUi();if(st.mode==='ble')sendSnd();
     syncBattUi();
@@ -484,7 +507,7 @@ function renderFw(){
   }else $('fwMsg').textContent=last?'Main board firmware v'+last+' (last connection).':'Main board firmware: connect to the locomotive to read it.';
 }
 function renderBt(){
-  renderFw();renderLampNote();renderBattNote();renderSndNote();
+  renderFw();renderLampNote();renderBattNote();renderSndNote();renderWheelNote();
   const live=st.mode==='ble'&&!!boardInfo;
   ['btName','btUsePin','btPin','btSave'].forEach(id=>$(id).disabled=!live);
   if(!live){
