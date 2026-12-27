@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.19.0"
+APP_VERSION = "1.21.0"
 SRC = "template.html"
 OUT = "app"
 
@@ -93,10 +93,7 @@ crep('<button id="stop">STOP</button>\n          <button id="brake" aria-pressed
 a = cab.index('<div>\n            <h3>Lights</h3>'); b = cab.index('<div>\n            <h3>Sound</h3>')
 cab = cab[:a] + """<div>
             <h3>Lights and outputs</h3>
-            <div class="grid2" id="outBtns"></div>
-            <div class="grid2" style="margin-top:6px">
-              <button class="tog wide" id="dimBtn" aria-pressed="false">Dim</button>
-            </div>
+            <div class="grid2" id="outBtns"><button class="tog" id="dimBtn" aria-pressed="false">Dim</button></div>
           </div>
           <div id="soundSec">
             <h3>Sound</h3>""" + cab[b + len('<div>\n            <h3>Sound</h3>'):]
@@ -256,9 +253,7 @@ page = f"""<!DOCTYPE html>
 </head>
 <body>
 <header class="appbar">
-  <h1>araTrain</h1>
   <button id="stop2" hidden>STOP</button>
-  <button id="demo" class="on">Demo</button>
   <button id="bt">Connect</button>
 </header>
 <div id="status" role="status">Demo mode: the train is simulated.</div>
@@ -286,6 +281,11 @@ page = f"""<!DOCTYPE html>
 </section>
 <section class="pane" id="p-settings" aria-label="Settings">
   <div class="wrap side">
+      <div class="box" id="locoBox" hidden>
+        <h3>Locomotive</h3>
+        <button class="wide" id="btOff">Disconnect</button>
+        <p class="hint">The app goes back to demo mode once disconnected. The train stops when the link drops.</p>
+      </div>
       <div class="box menu">
         <h3>Settings</h3>
         <button class="go" id="buildGo" data-to="p-build"><span class="gt">Board build<small id="buildSum"></small></span><span aria-hidden="true">›</span></button>
@@ -307,7 +307,7 @@ page = f"""<!DOCTYPE html>
         <h3>App</h3>
         <button class="tog wide" id="wakeT" aria-pressed="true">Keep screen on while connected</button>
         <p class="hint" id="wakeMsg">Stops the phone going to sleep mid-run. Closing or leaving the app still stops the train: the controller needs the app's keep-alive every half second.</p>
-        <button id="installBtn" hidden>Install araTrain on this phone</button>
+        <button id="installBtn">Install araTrain on this phone</button>
         <p class="hint" id="installMsg"></p>
         <p class="hint">araTrain app v{APP_VERSION} · works offline once installed · open source (MIT)</p>
         <p class="hint" id="fwMsg">Main board firmware: connect to the locomotive to read it.</p>
@@ -517,6 +517,10 @@ for _a, _b in (("more than 20% from a 5-inch wheel", "more than 20% from the whe
                ("const nominal=Math.PI*5/8,", "const nominal=Math.PI*(window.WHEEL_D||5)/(window.WHEEL_M||8),")):
     assert page.count(_a) == 1, _a
     page = page.replace(_a, _b)
+for _a, _b in (("$('demo').addEventListener(", "$('demo')&&$('demo').addEventListener("),
+               ("$('demo').classList.toggle('on',m==='demo');", "")):
+    assert page.count(_a) == 1, _a
+    page = page.replace(_a, _b)
 open(os.path.join(OUT, "index.html"), "w").write(page)
 
 manifest = {
@@ -527,7 +531,9 @@ manifest = {
     "icons": [
         {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
         {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-        {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}
+        {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}],
+    # v1.19.1: lets the page ask Chrome whether araTrain is already installed on this phone
+    "related_applications": [{"platform": "webapp", "url": "https://aragawn.github.io/araTrain/manifest.webmanifest"}]}
 open(os.path.join(OUT, "manifest.webmanifest"), "w").write(json.dumps(manifest, indent=2) + "\n")
 
 sw = open("app_src/sw.js").read().replace("@@VERSION@@", APP_VERSION)

@@ -3,12 +3,18 @@ html,body{height:100%}
 body{display:flex;flex-direction:column;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 input,#log{-webkit-user-select:text;user-select:text}
 .appbar{display:flex;align-items:center;gap:6px;background:var(--sky);color:#fff;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px}
-.appbar h1{flex:1;margin:0;font-size:26px}
+.appbar button{flex:1}
+.appbar button[hidden]{display:none}
+/* v1.20: connected on the Drive screen, the bar has nothing to show: keep just the phone's status-bar space */
+.appbar:not(:has(button:not([hidden]))){padding:calc(env(safe-area-inset-top) + 8px) 0 0}
+#scene>#bt{position:absolute;right:8px;bottom:calc((22% - 2px - 30px) / 2);z-index:6;min-height:30px;height:30px;padding:0 16px;border:0;border-radius:8px;background:#fff;color:#15171c;font-weight:600}
+#scene>#bt[hidden]{display:none}
+body[data-mode=lost] #scene>#bt{background:#d6343a;color:#fff}
+body:not([data-mode=ble]) #scene .alerts,body:not([data-mode=ble]) #scene #status{padding-right:110px!important}
 .appbar button{min-height:40px;padding:0 11px;border:0;background:#fff;color:#15171c}
 .appbar button.on{background:#e8eef7;color:#15171c;box-shadow:inset 0 0 0 2px #fff}
 #bt{background:#fff}
 body[data-mode=ble] #bt,body[data-mode=lost] #bt{background:#3a414c;color:#fff}
-#demo.on{background:#f2b632}
 #stop2{background:var(--red);color:#fff;font:700 20px "Barlow Condensed","Roboto Condensed",sans-serif-condensed,Roboto,sans-serif;letter-spacing:.04em;padding:0 18px}
 /* readouts bar under the title; status messages overlay it, so nothing below moves */
 #gbar{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;background:var(--sky);padding:0 12px 8px}
@@ -92,7 +98,8 @@ ul.basic{list-style:none;margin:0 0 6px;padding:0}
 ul.basic li{padding:8px 0 8px 30px;border-top:1px solid var(--line);position:relative}
 ul.basic li::before{content:"✓";position:absolute;left:4px;color:var(--blue);font-weight:700}
 ul.basic small{display:block;color:var(--mute);font-size:13px}
-#dimBtn.wide{grid-column:1/-1}
+#outBtns{grid-template-columns:repeat(8,minmax(0,1fr))}
+#dimBtn{padding:0 4px}
 /* temperature readouts on the Drive scene */
 .tdrv{display:block;margin-top:2px;font:600 15px Barlow,Roboto,system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);white-space:nowrap}
 .tdrv[hidden]{display:none}

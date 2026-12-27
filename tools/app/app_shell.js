@@ -12,6 +12,8 @@ let cfgCh=null,boardInfo=null,applying=false,pushTimer=null;
 /* status messages show in the strip under the rails for a few seconds (and stay while the connection is lost);
    on the other screens they show just above the tabs */
 $('scene').appendChild($('status'));document.body.dataset.screen='p-drive';
+/* v1.20: Connect (Stop while reconnecting) sits at the right of that strip; hidden while connected */
+$('scene').appendChild($('bt'));
 let stTimer=null;
 setStatus=function(t){const e=$('status');e.textContent=t;e.classList.add('show');clearTimeout(stTimer);
   stTimer=setTimeout(()=>e.classList.remove('show'),5000)};
@@ -34,6 +36,7 @@ document.querySelectorAll('.pane[data-sub] .back').forEach(b=>b.addEventListener
 $('p-build').querySelector('.back').id='buildBack';
 addEventListener('popstate',()=>{if(onSub){onSub=false;if(SUBS.some(i=>$(i).classList.contains('on')))showPane('p-settings')}});
 $('stop2').addEventListener('click',()=>$('stop').click());
+$('btOff').addEventListener('click',()=>{if(st.mode==='ble')$('bt').click()});
 $('stop').addEventListener('click',()=>buzz(80));
 
 /* settings are remembered between visits and sent to the train on every connect */
@@ -55,17 +58,32 @@ if(!('wakeLock' in navigator))$('wakeMsg').textContent='This browser can\'t keep
 $('wakeT').addEventListener('click',()=>{wakeOn=!wakeOn;store.set('wake',wakeOn);syncWakeBtn();syncWake()});
 document.addEventListener('visibilitychange',syncWake);
 syncWakeBtn();
-function afterMode(m){syncWake();document.body.dataset.mode=m;if(m==='ble')setTimeout(sendLimits,50);if(m!=='ble'){cfgCh=null;boardInfo=null}renderBt()}
+let prevMode=st.mode;
+function afterMode(m){syncWake();document.body.dataset.mode=m;
+  // v1.20: no Demo button or heading. Disconnected means demo mode, starting fresh; Disconnect lives in Settings
+  if(m==='demo'&&prevMode!=='demo'){st.w=0;st.vb=25.4*(window.BATT_V||24)/24;st.ah=12.5;st.cap=window.BATT_AH||70;st.soc=null;st.rested=false}
+  prevMode=m;$('bt').hidden=m==='ble';$('locoBox').hidden=m!=='ble';
+  if(m==='ble')setTimeout(sendLimits,50);if(m!=='ble'){cfgCh=null;boardInfo=null}renderBt()}
 document.body.dataset.mode=st.mode;
 
-/* install button (Chrome on Android offers this once the app is served over https) */
+/* install button. v1.19.1: always shown in the browser. Chrome only offers its own install prompt when it chooses
+   (not if araTrain is already installed, or for a while after the offer was dismissed), so without one the
+   button explains the menu route instead of staying hidden */
 let installEvt=null;
-const standalone=matchMedia('(display-mode: standalone)').matches;
-if(standalone)$('installMsg').textContent='Installed. Open araTrain from the home screen icon.';
-else $('installMsg').textContent='To install: open this page in Chrome, then use the Install button here or Chrome\'s menu, "Add to Home screen".';
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;$('installBtn').hidden=false});
-$('installBtn').addEventListener('click',async()=>{if(!installEvt)return;installEvt.prompt();await installEvt.userChoice.catch(()=>{});installEvt=null;$('installBtn').hidden=true});
-addEventListener('appinstalled',()=>{$('installBtn').hidden=true;$('installMsg').textContent='Installed. Open araTrain from the home screen icon.'});
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const INSTALLED='Installed. Open araTrain from the home screen icon.';
+const MANUAL=/iPhone|iPad|iPod/.test(navigator.userAgent)
+  ?'On iPhone: tap Safari\'s Share button, then "Add to Home Screen".'
+  :'Chrome hasn\'t offered its install prompt here. Open Chrome\'s menu (⋮) and tap "Install app" or "Add to Home screen". If neither is there, araTrain is probably installed already: look for its icon.';
+if(standalone){$('installBtn').hidden=true;$('installMsg').textContent=INSTALLED}
+else $('installMsg').textContent='Works in Chrome on Android. Installing gives araTrain its own icon and lets it open without signal.';
+if(!standalone&&navigator.getInstalledRelatedApps)navigator.getInstalledRelatedApps().then(a=>{
+  if(a&&a.length&&!installEvt)$('installMsg').textContent='araTrain is already installed on this phone. Open it from its home screen icon.'}).catch(()=>{});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});
+$('installBtn').addEventListener('click',async()=>{
+  if(!installEvt){$('installMsg').textContent=MANUAL;return}
+  installEvt.prompt();await installEvt.userChoice.catch(()=>{});installEvt=null});
+addEventListener('appinstalled',()=>{$('installBtn').hidden=true;$('installMsg').textContent=INSTALLED});
 
 /* works offline: the service worker keeps a copy of the app */
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -241,14 +259,18 @@ function renderDrive(){
   const autoOk=st.af!==st.ar&&!!dirBtn(st.af)&&!!dirBtn(st.ar);
   if(!autoOk&&st.auto){setAuto(false);return}          /* setAuto draws the buttons again */
   $('auto').hidden=!autoOk;$('fwd').classList.toggle('wide',!autoOk);   /* v1.18: the direction button takes the row when Follow direction is hidden */
-  const box=$('outBtns');box.replaceChildren();
+  const box=$('outBtns'),dimB=$('dimBtn');box.replaceChildren();
   /* while following direction, the forward and reverse buttons become one wide button at the top */
   const fb=st.auto?dirBtn(st.af):null,rb=st.auto?dirBtn(st.ar):null;
   const rest=btns.filter(b=>fitted(b.o)&&b!==fb&&b!==rb),list=fb?[fb,...rest]:rest;
   list.forEach((c,k)=>{
     const b=document.createElement('button');b.className='tog';b.dataset.o=c.o;b.dataset.m=c.m;b.dataset.n=c.n||'Button';
-    if(c===fb){b.dataset.pair='1';b.classList.add('wide','follow')}
-    else if(rest.length%2&&c===rest[rest.length-1])b.classList.add('wide');
+    if(c===fb){b.dataset.pair='1';b.classList.add('follow')}
+    const wide=c===fb||(rest.length%2&&c===rest[rest.length-1]);
+    /* v1.21: an 8-column grid. Dim takes the right quarter of the first row, and of the second row too when
+       there is one; buttons beside it are narrower (3 or 6 columns), the rows below use the full width (4 or 8) */
+    const row=fb?(c===fb?0:1+Math.floor(rest.indexOf(c)/2)):Math.floor(rest.indexOf(c)/2);
+    b.style.gridColumn='span '+(row<2?(wide?6:3):(wide?8:4));
     if(c.m==='h'){
       const on=()=>{if(isPair(c.o)){if(!st.lights[st.af]){pairFlash(c.f);pairSet(true)}}else if(!outOn(c.o)){setFlash(c.o,c.f);setOut(c.o,true)}},
         off=()=>{if(isPair(c.o)){if(st.lights[st.af])pairSet(false)}else if(outOn(c.o))setOut(c.o,false)};
@@ -268,7 +290,9 @@ function renderDrive(){
       const turnOn=!outOn(c.o);if(turnOn)setFlash(c.o,c.f);setOut(c.o,turnOn)});
     box.appendChild(b);
   });
-  if(!list.length){const p=document.createElement('p');p.className='hint';p.textContent='No output buttons. Add some in Settings.';box.appendChild(p)}
+  const rows=(fb?1:0)+Math.ceil(rest.length/2);
+  dimB.style.gridColumn=rows?'7 / 9':'1 / -1';dimB.style.gridRow=rows?'1 / span '+Math.min(2,rows):'';box.prepend(dimB);
+  if(!list.length){const p=document.createElement('p');p.className='hint';p.style.gridColumn='1 / -1';p.textContent='No output buttons. Add some in Settings.';box.appendChild(p)}
   $('soundSec').hidden=!build.sound;$('volRow').hidden=!build.sound;
   $('volNote').textContent=build.amp?'':' (line level)';
   syncOutputs();
