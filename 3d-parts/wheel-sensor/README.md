@@ -47,7 +47,7 @@ The 3MF already has these settings.
 | 1 | A3144 Hall sensor module, KY-003 style (about 18.5 × 15 mm board) | In the sensor box |
 | 2 | M3 screws to suit the surface you mount on | Sensor box ears |
 | 2 | ST2.2 × 9.5 countersunk self-tapping screw (ISO 7050), sold as "M2 × 9.5 self-tapping" | Sensor box lid |
-| 1 | 3-core cable, 3 mm outside | Sensor to main board |
+| 1 | 3-pin female header plug (2.54 mm pitch) on a 3-core lead | Plugs onto the module, out through the box wall |
 
 ## Assembly
 
@@ -65,11 +65,11 @@ A small box for the Hall sensor module, about 34 × 20 × 14 mm with the lid, pl
 The box is sized for a KY-003 style board of 18.5 × 15 × 1.6 mm. Boards vary, so measure yours: `sensor_box.part` has the board's length, width and thickness as settings.
 
 1. **Bend the sensor.** Bend the A3144's legs so it stands at the end of the board, with its marked face pointing straight off the board's end.
-2. **Wire it.** Solder the cable to the board. Leave about 7 mm of wire at the cable end, where there's room for it.
+2. **Check the plug.** The box expects the module's 3 pins to point off the board's end, so the plug lies flat. Push the 3-pin plug on.
 3. **Fit it.** Lay the board on the two ledges, with the sensor's marked face against the thin end wall. A dab of hot glue behind the sensor holds it there.
-4. **Close it.** Lay the cable in the slot in the far end wall, and screw the lid down with the two self-tapping screws. The lid's tongue grips the cable, and two pegs hold the board on its ledges. If a part on your board is in a peg's way, trim the peg.
+4. **Close it.** Lay the plug in the slot in the far end wall, so it sticks out of the box, and screw the lid down with the two self-tapping screws. The lid's tongue closes the slot just above the plug without pressing on it, and two pegs hold the board on its ledges. If a part on your board is in a peg's way, trim the peg.
 5. **Mount it.** Screw the base to a flat surface on the axlebox, so the box moves with the axle and the rim can't hit it when the springs move. Line the dot up with the middle of the magnet ring, and set the end wall **2.5–3 mm** from the rim.
-6. **Route the cable** away from the spinning hub, and clip it down.
+6. **Route the lead** away from the spinning hub, and clip it down, so a tug can't pull the plug off.
 
 At 3 mm, the sensor is about 5 mm from the magnets (the box wall plus the rim's 0.8 mm skin). That should still be within an A3144E's switching range with these magnets, but it's near the limit. Check it switches cleanly at every magnet before relying on it: turn the wheel by hand and watch the main board's LED flash purple on each one. If it misses any, close the gap.
 

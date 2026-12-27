@@ -8,8 +8,6 @@ part "Hall sensor box lid" {
 
   use box = part("sensor_box.part")
   param lid_t = 2 mm in 1.5..3 mm "Lid thickness"
-  // why: 0.3 smaller than the cable, so the tongue grips it when the lid is screwed down
-  param squeeze = 0.3 mm in 0..0.8 mm "Cable grip"
 
   let inner_l = box.wire_room + box.board_l + box.sensor_room
   let inner_w = box.board_w + 1 mm
@@ -21,6 +19,7 @@ part "Hall sensor box lid" {
   let boss_a = [box.wall + boss_d / 2 - 0.4 mm, -inner_w / 2 + boss_d / 2 - 0.4 mm]
   let boss_b = [box_l - box.sense_wall - boss_d / 2 + 0.4 mm, inner_w / 2 - boss_d / 2 + 0.4 mm]
   let board_top = box.wall + box.ledge_h + box.board_t
+  let plug_top = board_top + box.pin_z + box.plug_h / 2
 
   sketch lid_plan on xy(box_h) { outline = rect(box_l, box_w, center: [box_l / 2, 0], corner: 2 mm) }
   lid = extrude(lid_plan, lid_t)
@@ -31,9 +30,9 @@ part "Hall sensor box lid" {
   }
   rim = extrude(rim_plan, 1.5 mm, down: true)
 
-  // the tongue fills the top of the cable slot and presses on the cable
-  sketch tongue_plan on xy(box_h) { tongue = rect(box.wall, box.cable_d - 0.2 mm, center: [box.wall / 2, 0]) }
-  tongue = extrude(tongue_plan, 0.5 mm + squeeze, down: true)
+  // the tongue fills the plug slot down to 0.3 above the plug, so the plug isn't squeezed off its pins
+  sketch tongue_plan on xy(box_h) { tongue = rect(box.wall, box.plug_w + 0.4 mm, center: [box.wall / 2, 0]) }
+  tongue = extrude(tongue_plan, box_h - plug_top - 0.3 mm, down: true)
 
   // two pegs hold the module down on its ledges, at the middle of its long edges
   // rough: the pegs land on the board's edge strips; shorten or trim one if a part on your module is in the way

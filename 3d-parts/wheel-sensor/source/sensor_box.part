@@ -17,7 +17,11 @@ part "Hall sensor box" {
   param sensor_room = 4.5 mm in 3..8 mm "Room for the sensor at the far end"
   param inner_h = 10 mm in 7..20 mm "Inside height"
   param ledge_h = 2.5 mm in 1.5..4 mm "Board height above the floor"
-  param cable_d = 3 mm in 2..6 mm "Cable diameter"
+  // why: the user plugs a 3-pin female header plug onto the module, and it sticks out through the end wall
+  // rough: a standard 2.54 mm pitch 3-pin housing; the module's pins are taken to point off its end, level with the board
+  param plug_w = 7.8 mm in 5..12 mm "Plug width"
+  param plug_h = 2.6 mm in 2..5 mm "Plug thickness"
+  param pin_z = 1.3 mm in 0..4 mm "Pins' height above the board"
   param ear = 8 mm in 7..12 mm "Mounting ear length"
 
   let inner_l = wire_room + board_l + sensor_room
@@ -28,6 +32,7 @@ part "Hall sensor box" {
   // the box runs along x from its cable end (x = 0) to the sensor end (x = box_l)
   let board_x0 = wall + wire_room
   let sensor_z = wall + ledge_h + board_t + 1.5 mm
+  let plug_z = wall + ledge_h + board_t + pin_z
   let boss_d = 4.4 mm
   // why: the posts sink 0.4 into the walls, so they join them instead of just touching
   let boss_a = [wall + boss_d / 2 - 0.4 mm, -inner_w / 2 + boss_d / 2 - 0.4 mm]
@@ -57,9 +62,9 @@ part "Hall sensor box" {
   bosses = extrude(boss_plan, inner_h)
   pilots = hole(bosses.end, at: [boss_a, boss_b], d: 1.6 mm, depth: 8 mm)
 
-  // why: the cable drops into an open slot and the lid's tongue squeezes it, so a pull on the cable doesn't reach the solder joints
-  sketch cable_plan on box.side(outline.left) { slot_shape = slot(from: [0, box_h - cable_d / 2 - 0.5 mm], to: [0, box_h + 2 mm], width: cable_d) }
-  cable_slot = cut(cable_plan, depth: wall)
+  // the plug drops into an open slot in the end wall, and the lid's tongue closes the slot down to its top
+  sketch plug_plan on box.side(outline.left) { plug_slot = rect(plug_w + 0.6 mm, box_h - plug_z + plug_h / 2 + 0.5 mm + 1 mm, center: [0, (box_h + plug_z - plug_h / 2 - 0.5 mm + 1 mm) / 2]) }
+  plug_slot = cut(plug_plan, depth: wall)
 
   // a shallow dot on the outside marks where the sensor sits, to line it up with the magnets
   sketch mark_plan on box.side(outline.right) { mark = circle(d: 2.5 mm, center: [0, sensor_z]) }
