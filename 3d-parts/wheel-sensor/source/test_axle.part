@@ -11,8 +11,8 @@ part "Test axle" {
   param length = 27 mm in 20..60 mm "Length (the holder's width, cover included)"
   param key_w = 6 mm in 3..10 mm "Keyway width"
   param key_d = 2.6 mm in 1..5 mm "Keyway depth"
-  // why: the user's nut is 12 mm across the flats; 12.1 makes the printed hole a snug push onto it
-  param nut_af = 12.1 mm in 10..20 mm "Nut hole across the flats"
+  // why: the user's nut is 12 mm across the flats; 12.1 printed loose on it, so it's 11.9 for a tight push
+  param nut_af = 11.9 mm in 10..20 mm "Nut hole across the flats"
 
   // the tube runs along x, from the cover side of the holder (x = -3) to its collar side
   let x0 = -3 mm
