@@ -1,5 +1,5 @@
 /*
-  araTrain Sound Module - firmware v0.18 (optional add-on)
+  araTrain Sound Module - firmware v0.19 (optional add-on)
   --------------------------------------------------------
   A second Arduino Nano ESP32 that listens on I2C (address 0x42) and plays
   mixed, multi-voice sound through an I2S DAC (PCM5102A) into an Adafruit MAX9744
@@ -87,7 +87,7 @@ const bool RGB_SWAP_GREEN_BLUE = false;   // a few early Nano ESP32 boards have 
 
 // ---------------- Settings ----------------
 const uint8_t  I2C_ADDR    = 0x42;
-const uint8_t  FW_VERSION  = 18;   // 0.10-0.12 were withdrawn
+const uint8_t  FW_VERSION  = 19;   // 0.10-0.12 were withdrawn
 const uint8_t  AMP_ADDR    = 0x4B;   // Adafruit MAX9744 default (AD1 / AD2 jumpers open)
 const float    AMP_DIGITAL_GAIN = 0.7f;   // mixer level when the amplifier does the volume (headroom for 8 voices)
 const uint32_t SAMPLE_RATE = 32000;
@@ -147,11 +147,14 @@ volatile uint8_t voicesPlaying = 0;
 float clipGain[MAX_CLIPS + 1];             // all 1 at start-up (setup)
 int   bassSet = 0;                         // dB, -12..+12
 struct Biquad { float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, pre = 1; } bassEq;   // pre: headroom when boosting
-void setBass(int db) {                     // low shelf at 120 Hz (call with voiceLock held)
+// v0.19: low shelf at 250 Hz (was 120 Hz, below what most train speakers reproduce, and below the horn's notes,
+// so the slider seemed to do nothing)
+const float BASS_HZ = 250.0f;
+void setBass(int db) {                     // low shelf at BASS_HZ (call with voiceLock held)
   bassSet = constrain(db, -12, 12);
   Biquad q;
   if (bassSet != 0) {
-    float A = powf(10, bassSet / 40.0f), w = TWO_PI * 120.0f / SAMPLE_RATE, cw = cosf(w);
+    float A = powf(10, bassSet / 40.0f), w = TWO_PI * BASS_HZ / SAMPLE_RATE, cw = cosf(w);
     float al = sinf(w) / 2 * sqrtf(2.0f), sA = 2 * sqrtf(A) * al;
     float a0 = (A + 1) + (A - 1) * cw + sA;
     q.b0 = A * ((A + 1) - (A - 1) * cw + sA) / a0;
