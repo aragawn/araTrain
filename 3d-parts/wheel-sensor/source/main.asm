@@ -31,5 +31,16 @@ assembly "araTrain axle sensor wheel" {
   joint cover_nuts_a_on = fixed(lower.cover_nut_seats_a, cover_nuts_a.top)
   use cover_nuts_b = part("m3_nut.part", copies: 2)
   joint cover_nuts_b_on = fixed(lower.cover_nut_seats_b, cover_nuts_b.top)
+  // The Hall sensor's box, above the magnet ring with a 3 mm gap. Its base is screwed to a flat surface
+  // that faces along the loco (the example place is a guess: any flat surface that puts the dot over the magnets works)
+  use sensor_box = part("sensor_box.part")
+  frame sensor_spot = place(origin: [6 mm, -7.6 mm, 31 mm], z: [0, 1, 0], x: [0, 0, -1])
+  joint box_mounted = fixed(sensor_spot, sensor_box.sense_end, same_way: true)
+  use sensor_lid = part("sensor_lid.part")
+  joint lid_on = fixed(sensor_box.base, sensor_lid.base, same_way: true)
+  use hall_module = part("hall_module.part")
+  joint module_in = fixed(sensor_box.base, hall_module.base, same_way: true)
+  use lid_screws = part("m2_screw.part", copies: 2)
+  joint lid_screwed = fixed(sensor_lid.screw_seats, lid_screws.top, same_way: true)
   check no_collisions(sweep: [])
 }

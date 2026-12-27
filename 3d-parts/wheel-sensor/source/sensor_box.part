@@ -1,0 +1,72 @@
+partdown 3
+part "Hall sensor box" {
+  material "PETG"
+  color "#2f6db5"
+  made by print(walls: 3, infill: 40)
+  or made by print, material "ASA"
+  or made by print(process: "SLS"), material "PA12"
+
+  // rough: sized for a KY-003 style Hall module; measure yours and set these three
+  param board_l = 18.5 mm in 12..30 mm "Module board length"
+  param board_w = 15 mm in 10..22 mm "Module board width"
+  param board_t = 1.6 mm in 1..2 mm "Module board thickness"
+  param wall = 2 mm in 1.6..3 mm "Wall thickness"
+  // why: the wall the sensor looks through is kept thin, so the magnets come as close as they can
+  param sense_wall = 1.2 mm in 0.8..2 mm "Wall in front of the sensor"
+  param wire_room = 7.5 mm in 5..15 mm "Room for the wires at the cable end"
+  param sensor_room = 4.5 mm in 3..8 mm "Room for the sensor at the far end"
+  param inner_h = 10 mm in 7..20 mm "Inside height"
+  param ledge_h = 2.5 mm in 1.5..4 mm "Board height above the floor"
+  param cable_d = 3 mm in 2..6 mm "Cable diameter"
+  param ear = 8 mm in 7..12 mm "Mounting ear length"
+
+  let inner_l = wire_room + board_l + sensor_room
+  let inner_w = board_w + 1 mm
+  let box_l = wall + inner_l + sense_wall
+  let box_w = inner_w + 2 * wall
+  let box_h = wall + inner_h
+  // the box runs along x from its cable end (x = 0) to the sensor end (x = box_l)
+  let board_x0 = wall + wire_room
+  let sensor_z = wall + ledge_h + board_t + 1.5 mm
+  let boss_d = 4.4 mm
+  // why: the posts sink 0.4 into the walls, so they join them instead of just touching
+  let boss_a = [wall + boss_d / 2 - 0.4 mm, -inner_w / 2 + boss_d / 2 - 0.4 mm]
+  let boss_b = [box_l - sense_wall - boss_d / 2 + 0.4 mm, inner_w / 2 - boss_d / 2 + 0.4 mm]
+
+  sketch box_plan on xy { outline = rect(box_l, box_w, center: [box_l / 2, 0], corner: 2 mm) }
+  box = extrude(box_plan, box_h)
+  sketch inside_plan on box.top { inside = rect(inner_l, inner_w, center: [wall + inner_l / 2, 0], corner: 0.6 mm) }
+  hollow = cut(inside_plan, depth: inner_h)
+
+  // why: the user wants the base screwed to a flat surface with two M3 screws; one ear each side, level with the base
+  sketch ear_plan on xy {
+    ears = slot(from: [box_l / 2, -box_w / 2 + 1 mm], to: [box_l / 2, -box_w / 2 - ear + 4.5 mm], width: 9 mm) + slot(from: [box_l / 2, box_w / 2 - 1 mm], to: [box_l / 2, box_w / 2 + ear - 4.5 mm], width: 9 mm)
+  }
+  ears = extrude(ear_plan, 3 mm)
+  mount_holes = hole(ears.end, at: [[box_l / 2, -box_w / 2 - ear + 4.5 mm], [box_l / 2, box_w / 2 + ear - 4.5 mm]], d: 3.4 mm)
+  ear_roots = fillet(edges(ears.end, box.sides, concave), 1.5 mm)
+
+  // the module rests on two ledges along the long walls, clear of the solder joints under it
+  sketch ledge_plan on hollow.floor {
+    ledges = rect(board_l, 1 mm, center: [board_x0 + board_l / 2, -inner_w / 2 + 0.5 mm]) + rect(board_l, 1 mm, center: [board_x0 + board_l / 2, inner_w / 2 - 0.5 mm])
+  }
+  ledges = extrude(ledge_plan, ledge_h)
+
+  // two posts in opposite corners take M2 self-tapping screws through the lid
+  sketch boss_plan on hollow.floor { bosses = circle(d: boss_d, center: boss_a) + circle(d: boss_d, center: boss_b) }
+  bosses = extrude(boss_plan, inner_h)
+  pilots = hole(bosses.end, at: [boss_a, boss_b], d: 1.6 mm, depth: 8 mm)
+
+  // why: the cable drops into an open slot and the lid's tongue squeezes it, so a pull on the cable doesn't reach the solder joints
+  sketch cable_plan on box.side(outline.left) { slot_shape = slot(from: [0, box_h - cable_d / 2 - 0.5 mm], to: [0, box_h + 2 mm], width: cable_d) }
+  cable_slot = cut(cable_plan, depth: wall)
+
+  // a shallow dot on the outside marks where the sensor sits, to line it up with the magnets
+  sketch mark_plan on box.side(outline.right) { mark = circle(d: 2.5 mm, center: [0, sensor_z]) }
+  sensor_mark = cut(mark_plan, depth: 0.4 mm)
+  top_rim = chamfer(edges(box.top, box.sides), 0.4 mm)
+
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame sense_end = place(origin: [box_l, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(box.bottom, at: [0, 0])
+}

@@ -10,10 +10,11 @@ A magnet wheel for the A3144E hall sensor that measures speed. It clamps round a
 
 | File | What it is |
 |---|---|
-| `stl/lower.stl`, `stl/upper.stl` | The two hub halves, laid flat on their split faces |
+| `stl/lower.stl`, `stl/upper.stl` | The two hub halves, standing on the magnet ring's outer face |
 | `stl/cap_2x.stl` | One half of the magnet cover. Print two: the halves are identical |
-| `wheel-sensor-print.3mf` | All four printed parts (both hub halves and two cover halves) on one plate, with their settings, for Bambu Studio, OrcaSlicer or PrusaSlicer |
-| `wheel-sensor-assembly.step` | The whole assembly, with the axle, magnets, screws and nuts, for CAD |
+| `stl/sensor_box.stl`, `stl/sensor_lid.stl` | The box for the Hall sensor module, and its lid |
+| `wheel-sensor-print.3mf` | All the printed parts (both hub halves, two cover halves, the sensor box and its lid) on one plate, with their settings, for Bambu Studio, OrcaSlicer or PrusaSlicer |
+| `wheel-sensor-assembly.step` | The whole assembly, with the axle, magnets, screws, nuts and the sensor box, for CAD |
 | `source/` | The design files (Partdown): `main.asm` and its parts. `hub.part` has the sizes as named settings: axle diameter, ring and collar sizes, magnet size, pocket clearance |
 
 ## Printing
@@ -22,11 +23,13 @@ PETG, or ASA for more heat and sun resistance. **Turn supports off**: nothing ne
 
 - **Hub halves** stand on the magnet ring's outer face, the face where the slots open, as the STLs and the 3MF lay them. The slots then print straight up, and each ends in a 45° roof that builds without support. Don't lay the halves on their split face, because the slots would come out as sideways tunnels.
 - **Cover halves** lie flat.
+- **Sensor box** stands on its base, and the **lid** prints upside down, on its top.
 
 Settings:
 
 - **Hub halves:** 4 walls, 40 % infill.
 - **Cover halves:** 3 walls, 100 % infill, so they stay flat.
+- **Sensor box:** 3 walls, 40 % infill. **Lid:** 3 walls, 100 % infill.
 
 The 3MF already has these settings.
 
@@ -40,6 +43,10 @@ The 3MF already has these settings.
 | 4 | M3 × 25 countersunk screw (ISO 10642) | Cover, through the hub |
 | 4 | M3 nut | Cover, in the hex recesses on the bolt-side face |
 | 1 | Cyanoacrylate or epoxy | To hold the magnets in their slots |
+| 1 | A3144 Hall sensor module, KY-003 style (about 18.5 × 15 mm board) | In the sensor box |
+| 2 | M3 screws to suit the surface you mount on | Sensor box ears |
+| 2 | ST2.2 × 9.5 countersunk self-tapping screw (ISO 7050), sold as "M2 × 9.5 self-tapping" | Sensor box lid |
+| 1 | 3-core cable, 3 mm outside | Sensor to main board |
 
 ## Assembly
 
@@ -50,11 +57,20 @@ The 3MF already has these settings.
 5. **Fit the cover.** Fit the two cover halves over the slots, with their splits lined up with the hub's, and screw them on with the four M3 × 25 screws.
 6. **Check it after use.** Re-check the clamp screws after the first few runs, because PETG slowly gives under clamping and they can loosen.
 
-## Sensor
+## Sensor box
 
-- **Gap:** set the A3144E 3–4 mm from the rim. Through the rim's 0.8 mm skin, the magnets are then about 3.8–4.8 mm from the sensor, which is still well inside its switching range.
-- **Mounting:** fit the sensor on the axlebox, so it moves with the axle. A sensor fixed to the frame can be hit by the rim when the springs move.
-- **Wiring:** clip the sensor lead away from the spinning hub.
+A small box for the Hall sensor module, about 34 × 20 × 14 mm with the lid, plus an ear each side for an M3 screw. Its base screws flat to a surface beside the wheel, and its end wall looks at the magnet ring's rim. That end wall is only 1.2 mm thick, and a small dot on it marks where the sensor sits.
+
+The box is sized for a KY-003 style board of 18.5 × 15 × 1.6 mm. Boards vary, so measure yours: `sensor_box.part` has the board's length, width and thickness as settings.
+
+1. **Bend the sensor.** Bend the A3144's legs so it stands at the end of the board, with its marked face pointing straight off the board's end.
+2. **Wire it.** Solder the cable to the board. Leave about 7 mm of wire at the cable end, where there's room for it.
+3. **Fit it.** Lay the board on the two ledges, with the sensor's marked face against the thin end wall. A dab of hot glue behind the sensor holds it there.
+4. **Close it.** Lay the cable in the slot in the far end wall, and screw the lid down with the two self-tapping screws. The lid's tongue grips the cable, and two pegs hold the board on its ledges. If a part on your board is in a peg's way, trim the peg.
+5. **Mount it.** Screw the base to a flat surface on the axlebox, so the box moves with the axle and the rim can't hit it when the springs move. Line the dot up with the middle of the magnet ring, and set the end wall **2.5–3 mm** from the rim.
+6. **Route the cable** away from the spinning hub, and clip it down.
+
+At 3 mm, the sensor is about 5 mm from the magnets (the box wall plus the rim's 0.8 mm skin). That should still be within an A3144E's switching range with these magnets, but it's near the limit. Check it switches cleanly at every magnet before relying on it: turn the wheel by hand and watch the main board's LED flash purple on each one. If it misses any, close the gap.
 
 Enter your wheel's diameter and the number of magnets in the app under Settings > Wheel sensor (main firmware v2.7; older firmware assumes a 5" wheel and 8 magnets). Then run the wheel calibration on the Gauges screen to fine-tune it.
 

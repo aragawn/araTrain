@@ -1,0 +1,52 @@
+partdown 3
+part "Hall sensor box lid" {
+  material "PETG"
+  color "#2f6db5"
+  made by print(walls: 3, infill: 100)
+  or made by print, material "ASA"
+  or made by laser, material "Acrylic"
+
+  use box = part("sensor_box.part")
+  param lid_t = 2 mm in 1.5..3 mm "Lid thickness"
+  // why: 0.3 smaller than the cable, so the tongue grips it when the lid is screwed down
+  param squeeze = 0.3 mm in 0..0.8 mm "Cable grip"
+
+  let inner_l = box.wire_room + box.board_l + box.sensor_room
+  let inner_w = box.board_w + 1 mm
+  let box_l = box.wall + inner_l + box.sense_wall
+  let box_w = inner_w + 2 * box.wall
+  let box_h = box.wall + box.inner_h
+  let boss_d = 4.4 mm
+  // why: the posts sink 0.4 into the walls, so they join them instead of just touching
+  let boss_a = [box.wall + boss_d / 2 - 0.4 mm, -inner_w / 2 + boss_d / 2 - 0.4 mm]
+  let boss_b = [box_l - box.sense_wall - boss_d / 2 + 0.4 mm, inner_w / 2 - boss_d / 2 + 0.4 mm]
+  let board_top = box.wall + box.ledge_h + box.board_t
+
+  sketch lid_plan on xy(box_h) { outline = rect(box_l, box_w, center: [box_l / 2, 0], corner: 2 mm) }
+  lid = extrude(lid_plan, lid_t)
+
+  // a rim inside the walls keeps the lid in line; it stops short of the screw posts and the cable slot
+  sketch rim_plan on xy(box_h) {
+    rim = rect(inner_l - 0.4 mm, inner_w - 0.4 mm, center: [box.wall + inner_l / 2, 0], corner: 0.4 mm) - rect(inner_l - 3.6 mm, inner_w - 3.6 mm, center: [box.wall + inner_l / 2, 0]) - circle(d: boss_d + 1 mm, center: boss_a) - circle(d: boss_d + 1 mm, center: boss_b)
+  }
+  rim = extrude(rim_plan, 1.5 mm, down: true)
+
+  // the tongue fills the top of the cable slot and presses on the cable
+  sketch tongue_plan on xy(box_h) { tongue = rect(box.wall, box.cable_d - 0.2 mm, center: [box.wall / 2, 0]) }
+  tongue = extrude(tongue_plan, 0.5 mm + squeeze, down: true)
+
+  // two pegs hold the module down on its ledges, at the middle of its long edges
+  // rough: the pegs land on the board's edge strips; shorten or trim one if a part on your module is in the way
+  sketch peg_plan on xy(box_h) {
+    pegs = circle(d: 2 mm, center: [box.wall + box.wire_room + box.board_l / 2, inner_w / 2 - 1.3 mm]) + circle(d: 2 mm, center: [box.wall + box.wire_room + box.board_l / 2, -inner_w / 2 + 1.3 mm])
+  }
+  pegs = extrude(peg_plan, box_h - board_top - 0.1 mm, down: true)
+
+  screw_holes = hole(lid.end, at: [boss_a, boss_b], d: 2.4 mm, countersink_d: 4.6 mm)
+  top_rim = chamfer(edges(lid.end, lid.sides), 0.6 mm)
+
+  frame screw_seats = axis(screw_holes, at: lid.end)
+  // prints upside down, its top on the bed, so the rim, pegs and tongue grow upward
+  frame print_bed = place(lid.end, at: [0, 0])
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

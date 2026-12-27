@@ -1,0 +1,27 @@
+partdown 3
+part "Hall sensor module" {
+  material "FR4" (density: 1850 kg/m3)
+  color "#1d4fa0"
+  bought
+  designation "KY-003 style A3144 Hall sensor module, sensor bent to face off the board's end"
+
+  use box = part("sensor_box.part")
+  let x0 = box.wall + box.wire_room
+  let z0 = box.wall + box.ledge_h
+  // rough: the board's parts are left out; only the board and the sensor are drawn
+  sketch board_plan on xy(z0) { outline = rect(box.board_l, box.board_w, center: [x0 + box.board_l / 2, 0]) }
+  board = extrude(board_plan, box.board_t)
+  // the A3144 stands at the board's end, its marked face against the thin wall
+  sketch sensor_plan on yz(x0 + box.board_l + box.sensor_room - 1.6 mm) { a3144 = rect(4.1 mm, 3 mm, center: [0, z0 + box.board_t + 1.5 mm]) }
+  sensor = extrude(sensor_plan, 1.5 mm)
+  // its three legs, bent over to reach the board
+  sketch legs_plan on xy(z0 + box.board_t) { legs = rect(box.sensor_room - 1.2 mm, 3 mm, center: [x0 + box.board_l + (box.sensor_room - 1.6 mm) / 2 - 0.2 mm, 0]) }
+  legs = extrude(legs_plan, 0.5 mm)
+  color legs.sides "#b9bec6"
+  color legs.end "#b9bec6"
+  color sensor.sides "#26282c"
+  color sensor.start "#26282c"
+  color sensor.end "#26282c"
+
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
