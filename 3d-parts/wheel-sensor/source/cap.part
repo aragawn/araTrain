@@ -18,7 +18,8 @@ part "Magnet cover half" {
   // Countersunk M3 screws through to nuts in the hub, flush, so nothing sticks out of the spinning face
   let ca = cos(70 deg) * hub.cap_screw_r
   let sa = sin(70 deg) * hub.cap_screw_r
-  screws = hole(disc.start, at: [[-thick, ca, sa], [-thick, -ca, sa], [-thick, -ca, -sa], [-thick, ca, -sa]], d: 3.4 mm, countersink_d: 6.6 mm)
+  // why: the user has socket head screws, not countersunk ones: plain holes, with the heads on the cover's face
+  screws = hole(disc.start, at: [[-thick, ca, sa], [-thick, -ca, sa], [-thick, -ca, -sa], [-thick, ca, -sa]], d: 3.4 mm)
 
   // why: split like the hub, so it fits round the axle; each half screws to its own hub half
   sketch gap_plan on xy(hub.gap / 2) { slab = rect(100 mm, 100 mm) }

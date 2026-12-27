@@ -21,7 +21,8 @@ part "Hall sensor box" {
   // rough: a standard 2.54 mm pitch 3-pin housing; the module's pins are taken to point off its end, level with the board
   param plug_w = 7.8 mm in 5..12 mm "Plug width"
   param plug_h = 2.6 mm in 2..5 mm "Plug thickness"
-  param pin_z = 1.3 mm in 0..4 mm "Pins' height above the board"
+  // why: on the printed box the slot sat low by the thickness of the header's black plastic (about 2.5), so the pins are taken as that much higher
+  param pin_z = 3.8 mm in 0..6 mm "Pins' height above the board"
   param ear = 8 mm in 7..12 mm "Mounting ear length"
 
   let inner_l = wire_room + board_l + sensor_room
@@ -57,10 +58,10 @@ part "Hall sensor box" {
   }
   ledges = extrude(ledge_plan, ledge_h)
 
-  // two posts in opposite corners take M2 self-tapping screws through the lid
+  // two posts in opposite corners take the lid's M2.5 screws, which cut their own thread in the 2.1 mm pilots
   sketch boss_plan on hollow.floor { bosses = circle(d: boss_d, center: boss_a) + circle(d: boss_d, center: boss_b) }
   bosses = extrude(boss_plan, inner_h)
-  pilots = hole(bosses.end, at: [boss_a, boss_b], d: 1.6 mm, depth: 8 mm)
+  pilots = hole(bosses.end, at: [boss_a, boss_b], d: 2.1 mm, depth: 8 mm)
 
   // the plug drops into an open slot in the end wall, and the lid's tongue closes the slot down to its top
   sketch plug_plan on box.side(outline.left) { plug_slot = rect(plug_w + 0.6 mm, box_h - plug_z + plug_h / 2 + 0.5 mm + 1 mm, center: [0, (box_h + plug_z - plug_h / 2 - 0.5 mm + 1 mm) / 2]) }

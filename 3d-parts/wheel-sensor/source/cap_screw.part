@@ -1,13 +1,14 @@
 partdown 3
-part "M3 x 25 countersunk screw" {
+part "M3 x 25 socket head cap screw" {
   material "304 stainless"
   color "#9aa0a8"
   bought
-  designation "ISO 10642 M3 x 25"
-  sketch head_plan on xy(-1.7 mm) { outline = circle(d: 3 mm) }
-  sketch head_top on xy { outline = circle(d: 6 mm) }
-  head = loft([head_plan, head_top])
-  sketch shank_plan on xy(-1.7 mm) { outline = circle(d: 3 mm) }
-  shank = extrude(shank_plan, 23.3 mm, down: true)
+  designation "ISO 4762 M3 x 25"
+  // the head sits on the cover's face
+  sketch head_plan on xy { outline = circle(d: 5.5 mm) - ngon(6, across: 2.5 mm) }
+  head = extrude(head_plan, 3 mm)
+  sketch shank_plan on xy { outline = circle(d: 3 mm) }
+  shank = extrude(shank_plan, 25 mm, down: true)
+  rim = chamfer(edges(head.end, head.sides), 0.3 mm)
   frame top = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
 }

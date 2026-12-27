@@ -1,13 +1,15 @@
 partdown 3
-part "M2 x 8 countersunk self-tapping screw" {
+part "M2.5 x 8 socket head cap screw" {
   material "304 stainless"
   color "#9aa0a8"
   bought
-  designation "ISO 7050 ST2.2 x 9.5"
-  sketch head_plan on xy { outline = circle(d: 4.2 mm) }
-  head = extrude(head_plan, 1.2 mm, down: true, draft: 45 deg)
-  // rough: the shank is drawn at the thread's core, the size of the pilot hole it cuts into
-  sketch shank_plan on head.end { outline = circle(d: 1.6 mm) }
-  shank = extrude(shank_plan, 8.3 mm)
+  designation "ISO 4762 M2.5 x 8"
+  // the head sits on top of the lid
+  sketch head_plan on xy { outline = circle(d: 4.5 mm) - ngon(6, across: 2 mm) }
+  head = extrude(head_plan, 2.5 mm)
+  // rough: the shank is drawn at the thread's core, the size of the pilot hole it threads into
+  sketch shank_plan on xy { outline = circle(d: 2.1 mm) }
+  shank = extrude(shank_plan, 8 mm, down: true)
+  rim = chamfer(edges(head.end, head.sides), 0.2 mm)
   frame top = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
 }
