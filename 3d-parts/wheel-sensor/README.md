@@ -2,7 +2,7 @@
 
 A magnet wheel for the A3144E hall sensor that measures speed. It clamps round a 25 mm axle in two halves, so the wheels and bearings stay on. Eight magnets every 45°, as the main firmware expects (`MAGNETS = 8`).
 
-- **Magnet ring:** 56 mm across, with the magnets in closed slots under a 0.8 mm skin.
+- **Magnet ring:** 56 mm across, with the magnets in closed slots under a 0.8 mm skin. A 1.8 mm hole behind each slot, on the bolt side, lets you push a magnet out with a pin.
 - **Clamp collar:** 46 mm across, beside the ring.
 - **Width:** about 27 mm along the axle, including the 3 mm cover.
 

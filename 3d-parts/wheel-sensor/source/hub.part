@@ -56,6 +56,11 @@ part "Sensor wheel half" {
     slots = spin(turn(rect(mag_t + fit, mag_w + fit, center: [slot_in + (mag_t + fit) / 2, 0]), tilt), count: 8)
   }
   magnet_slots = cut(slot_plan, depth: mag_l + fit + 1 mm)
+  // why: the user asked for a small hole behind each magnet, from the bolt side, to push it out with a pin
+  sketch push_plan on yz(ring_w) {
+    push_holes = spin(turn(circle(d: 1.8 mm, center: [slot_in + (mag_t + fit) / 2, 0]), tilt), count: 8)
+  }
+  push_out_holes = cut(push_plan, depth: ring_w - mag_l - fit + 0.5 mm)
   // why: the user chose M3 nuts recessed in the bolt-side face; the cover screws pass right through the hub
   cover_holes = hole(ring.start, at: [[0, ca, sa], [0, -ca, sa], [0, -ca, -sa], [0, ca, -sa]], d: 3.4 mm)
   // Hex traps 5 deep, so each nut sits below the face and can't turn while the screw is done up
