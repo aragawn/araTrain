@@ -1,0 +1,34 @@
+partdown 3
+part "Test axle" {
+  material "PETG"
+  color "#e0e2e5"
+  made by print(walls: 5, infill: 100)
+  or made by print, material "ASA"
+  or made by turn then mill, material "6061-T6"
+
+  // why: the user asked for a tube the size of the holder's bore (25 mm) with a keyway, as long as the holder is wide, driven by a nut
+  param axle_d = 25 mm in 10..40 mm "Diameter"
+  param length = 27 mm in 20..60 mm "Length (the holder's width, cover included)"
+  param key_w = 6 mm in 3..10 mm "Keyway width"
+  param key_d = 2.6 mm in 1..5 mm "Keyway depth"
+  // why: the user's nut is 12 mm across the flats; 12.1 makes the printed hole a snug push onto it
+  param nut_af = 12.1 mm in 10..20 mm "Nut hole across the flats"
+
+  // the tube runs along x, from the cover side of the holder (x = -3) to its collar side
+  let x0 = -3 mm
+  sketch tube_plan on yz(x0) { outline = circle(d: axle_d) }
+  tube = extrude(tube_plan, length)
+  sketch keyway_plan on xy(axle_d / 2) { keyway = rect(length + 2 mm, key_w, center: [x0 + length / 2, 0]) }
+  keyway = cut(keyway_plan, depth: key_d)
+
+  // why: the user wanted the nut's hex right through, so the tube slides along the nut; a flat faces the keyway, leaving the most wall under it
+  sketch socket_plan on yz(x0 + length) { socket = turn(ngon(6, across: nut_af), 90 deg) }
+  nut_socket = cut(socket_plan)
+  ends = chamfer(edges(tube.start, tube.sides) + edges(tube.end, tube.sides), 0.5 mm)
+
+  frame spin_axis = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame nut_seat = place(origin: [x0 + length - 6.5 mm, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+  // prints standing on one end; the hex hole and keyway run straight up, so nothing needs support
+  frame print_bed = place(origin: [x0, 0, 0], z: [-1, 0, 0], x: [0, 1, 0])
+}
