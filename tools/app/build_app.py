@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.16.1"
+APP_VERSION = "1.17.0"
 SRC = "template.html"
 OUT = "app"
 
@@ -368,6 +368,7 @@ page = f"""<!DOCTYPE html>
       <div class="box">
         <h3>Volume of each sound</h3>
         <div id="sndVols"></div>
+        <p class="hint">Over 100 % boosts a quiet sound, such as the engine. If a sound crackles, turn it down.</p>
         <p class="hint" id="sndNote" hidden></p>
       </div>
   </div>

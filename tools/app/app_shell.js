@@ -110,20 +110,33 @@ function renderLampLv(){
   });
   renderLampNote();
 }
+/* v1.17: the sound board's version comes in the board's info (main firmware v2.6). That info is read on
+   connect; when the sound board comes or goes later (status flag 4), read it again. */
+{let sndWas=null;
+  setInterval(async()=>{
+    if(st.mode!=='ble'||!cfgCh||!boardInfo||!fwAtLeast(2.6)){sndWas=null;return}
+    const has=!(st.w&4);
+    if(sndWas!==null&&has!==sndWas){
+      try{const v=await cfgCh.readValue();const j=JSON.parse(new TextDecoder().decode(v));boardInfo.s=j.s;renderFw()}catch(_){}
+    }
+    sndWas=has;
+  },1500);}
+
 /* v1.16: bass and a volume for each sound (main board firmware v2.5 keeps them and passes them to the sound board,
    sound firmware v0.14 applies them). w<clip>=<0..100>, b<-12..12> */
 const SND_LIST=[[1,'Engine'],[6,'Engine start'],[7,'Engine stop'],[2,'Horn'],[3,'Bell'],[5,'Brakes'],[8,'Brake release']];
 let sndBass=Math.max(-12,Math.min(12,Math.round(+store.get('bass',0))||0));
-let sndVol=(()=>{const v=store.get('sndvol',null);return Array.isArray(v)&&v.length===9?v.map(x=>Math.max(0,Math.min(100,+x||0))):[0,100,100,100,100,100,100,100,100]})();
+let sndVol=(()=>{const v=store.get('sndvol',null);return Array.isArray(v)&&v.length===9?v.map(x=>Math.max(0,Math.min(200,+x||0))):[0,100,100,100,100,100,100,100,100]})();
 const dbTxt=v=>(v>0?'+':'')+v+' dB';
 function sendSnd(){if(st.mode!=='ble'||!fwAtLeast(2.5))return;send('b'+sndBass);SND_LIST.forEach(([c])=>send('w'+c+'='+sndVol[c]))}
-function renderSndNote(){const n=$('sndNote'),old=st.mode==='ble'&&!fwAtLeast(2.5);n.hidden=!old;
-  n.textContent=old?'Bass and these volumes need main board firmware v2.5 and sound board firmware v0.14.':''}
+function renderSndNote(){const n=$('sndNote'),ble=st.mode==='ble',old=ble&&!fwAtLeast(2.5),mid=ble&&!old&&!fwAtLeast(2.6);n.hidden=!(old||mid);
+  n.textContent=old?'Bass and these volumes need main board firmware v2.5 and sound board firmware v0.14.':
+    mid?'Over 100 % needs main board firmware v2.6 and sound board firmware v0.18; older firmware stops at 100 %.':''}
 function syncSndUi(){$('bass').value=sndBass;$('bassV').textContent=dbTxt(sndBass);
   SND_LIST.forEach(([c])=>{const r=$('sv'+c);if(r){r.value=sndVol[c];$('svv'+c).textContent=sndVol[c]}});renderSndNote()}
 {const box=$('sndVols');
   SND_LIST.forEach(([c,t])=>{const l=document.createElement('label');l.className='sl';const v=document.createElement('span');v.id='svv'+c;
-    const r=document.createElement('input');r.type='range';r.min=0;r.max=100;r.step=5;r.id='sv'+c;r.setAttribute('aria-label',t+' volume');
+    const r=document.createElement('input');r.type='range';r.min=0;r.max=200;r.step=5;r.id='sv'+c;   // v1.17: up to 200 %r.setAttribute('aria-label',t+' volume');
     r.addEventListener('input',()=>{sndVol[c]=+r.value;v.textContent=r.value});
     r.addEventListener('change',()=>{store.set('sndvol',sndVol);if(st.mode==='ble'&&fwAtLeast(2.5))send('w'+c+'='+sndVol[c])});
     l.append(t+' ',v,'%',r);box.appendChild(l)});
@@ -400,7 +413,7 @@ function applyCfg(c){
     if(c.ba>=1&&c.ba<=250){battAh=Math.round(c.ba);store.set('battAh',battAh)}
     if(c.bi!=null){battInv=!!c.bi;store.set('battInv',battInv)}
     if(c.bs>=-12&&c.bs<=12){sndBass=Math.round(c.bs);store.set('bass',sndBass)}
-    if(Array.isArray(c.sv)&&c.sv.length===8){sndVol=[0,...c.sv.map(v=>Math.max(0,Math.min(100,Math.round(+v)||0)))];store.set('sndvol',sndVol)}
+    if(Array.isArray(c.sv)&&c.sv.length===8){sndVol=[0,...c.sv.map(v=>Math.max(0,Math.min(200,Math.round(+v)||0)))];store.set('sndvol',sndVol)}
     syncSndUi();if(st.mode==='ble')sendSnd();
     syncBattUi();
     try{localStorage.setItem('ara-cfgrev',String(c.r||1))}catch(e){}
@@ -453,7 +466,9 @@ function renderFw(){
   let last=null;try{last=localStorage.getItem('araFw')}catch(_){}
   if(st.mode==='ble'&&boardInfo&&boardInfo.fw){
     try{localStorage.setItem('araFw',boardInfo.fw)}catch(_){}
-    $('fwMsg').textContent='Main board firmware v'+boardInfo.fw+' (connected).';
+    // v1.17: the sound board's firmware too, when the main board (v2.6) reports one
+    const sf=+boardInfo.s||0;
+    $('fwMsg').textContent='Main board firmware v'+boardInfo.fw+' (connected).'+(sf?' Sound board firmware v0.'+sf+'.':'');
   }else if(st.mode==='ble'&&cfgCh===null&&!boardInfo){
     $('fwMsg').textContent='Main board firmware: older than v1.5 (it doesn\'t report its version).';
   }else $('fwMsg').textContent=last?'Main board firmware v'+last+' (last connection).':'Main board firmware: connect to the locomotive to read it.';

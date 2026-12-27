@@ -1,5 +1,5 @@
 /*
-  araTrain Sound Module - firmware v0.17 (optional add-on)
+  araTrain Sound Module - firmware v0.18 (optional add-on)
   --------------------------------------------------------
   A second Arduino Nano ESP32 that listens on I2C (address 0x42) and plays
   mixed, multi-voice sound through an I2S DAC (PCM5102A) into an Adafruit MAX9744
@@ -51,7 +51,7 @@
     08 0 p   aux 2 lamp brightness 0..100 (0 = off), faded over about 0.5 s
     09 c 0   let clip c trail off now (v0.13)
     0A d 0   bass: d = dB + 12, so 0..24 = -12..+12 dB (v0.14)
-    0B c p   volume of clip c, 0..100 % (v0.14)
+    0B c p   volume of clip c, 0..100 % (v0.14); up to 200 % since v0.18, a boost for quiet sounds such as the engine
   Master reads 4 bytes: A5, firmware version, flags (1 ready, 2 SD ok, 4 audio ok, 8 amp found,
   16 aux 2 lamp output), voices playing
 */
@@ -87,7 +87,7 @@ const bool RGB_SWAP_GREEN_BLUE = false;   // a few early Nano ESP32 boards have 
 
 // ---------------- Settings ----------------
 const uint8_t  I2C_ADDR    = 0x42;
-const uint8_t  FW_VERSION  = 17;   // 0.10-0.12 were withdrawn
+const uint8_t  FW_VERSION  = 18;   // 0.10-0.12 were withdrawn
 const uint8_t  AMP_ADDR    = 0x4B;   // Adafruit MAX9744 default (AD1 / AD2 jumpers open)
 const float    AMP_DIGITAL_GAIN = 0.7f;   // mixer level when the amplifier does the volume (headroom for 8 voices)
 const uint32_t SAMPLE_RATE = 32000;
@@ -118,12 +118,12 @@ bool  ampOk = false;                 // a MAX9744 answered on Wire1
 SemaphoreHandle_t ampLock;           // v0.8: Wire1 is used by the command task and the watch task
 int   volumeSet = 16;                // the app's volume 0..30, for the report and when the amp comes and goes
 
-// MAX9744 volume: one byte, 0 (mute) .. 63 (loudest). App volume 0..30 maps to 0, then 18..48 (v0.17, below).
+// MAX9744 volume: one byte, 0 (mute) .. 63 (loudest). App volume 0..30 maps to 0, then 14..42 (v0.18, below).
 // v0.17: the volume slider (1..30) spread over amp levels AMP_MIN_LEVEL..AMP_MAX_LEVEL (of 63). The DAC's line
-// level is far more than the amp needs at its top settings: on 12 V it clipped (crackled) from about level 50
-// up (slider 17-18 on v0.16). The top of the slider stops at 48, a step of margin for several sounds at once.
+// level is far more than the amp needs at its top settings: on 12 V it clipped (crackled) above level 42
+// (slider 24 on v0.17 was the loudest clean setting). v0.18: the top of the slider stops at 42.
 // If yours still crackles at the top, lower AMP_MAX_LEVEL; on a higher supply (up to 14 V) it can go up.
-const int AMP_MIN_LEVEL = 18, AMP_MAX_LEVEL = 48;
+const int AMP_MIN_LEVEL = 14, AMP_MAX_LEVEL = 42;
 uint8_t ampLevel(int v) {
   v = constrain(v, 0, 30);
   return v == 0 ? 0 : AMP_MIN_LEVEL + ((v - 1) * (AMP_MAX_LEVEL - AMP_MIN_LEVEL) + 14) / 29;
@@ -355,7 +355,7 @@ void reportPlay(int id, const char* how) {
 void applyCommand(const Cmd& m) {
   if (m.c == SND_VOLUME) { volumeSet = constrain(m.a, 0, 30); Serial.printf("volume %d/30\n", volumeSet); }
   if (m.c == SND_BASS) Serial.printf("bass %+d dB\n", constrain((int)m.a - 12, -12, 12));
-  if (m.c == SND_CLIPVOL && m.a >= 1 && m.a <= MAX_CLIPS) Serial.printf("%s volume %d%%\n", clipName(m.a).c_str(), constrain(m.b, 0, 100));
+  if (m.c == SND_CLIPVOL && m.a >= 1 && m.a <= MAX_CLIPS) Serial.printf("%s volume %d%%\n", clipName(m.a).c_str(), constrain(m.b, 0, 200));
   // v0.17: a sound is about to start: wake the amplifier first (it was muted while the board was quiet)
   if (ampOk && ampIdleMuted && (m.c == SND_PLAY || (m.c == SND_LOOP && m.b) || (m.c == SND_ENGINE && m.a))) {
     xSemaphoreTake(ampLock, portMAX_DELAY);
@@ -389,7 +389,7 @@ void applyCommand(const Cmd& m) {
       break;
     case SND_VOLUME: volumeGain = powf(constrain(m.a, 0, 30) / 30.0f, 1.5f); break;
     case SND_BASS:   setBass((int)m.a - 12); break;                                       // v0.14
-    case SND_CLIPVOL: if (m.a >= 1 && m.a <= MAX_CLIPS) clipGain[m.a] = powf(constrain(m.b, 0, 100) / 100.0f, 1.5f); break;
+    case SND_CLIPVOL: if (m.a >= 1 && m.a <= MAX_CLIPS) clipGain[m.a] = powf(constrain(m.b, 0, 200) / 100.0f, 1.5f); break;   // v0.18: up to 200 % (x2.8)
     case SND_STOP_ALL:
       for (int i = 0; i < MAX_VOICES; i++) voices[i].active = false;
       engineOn = false;

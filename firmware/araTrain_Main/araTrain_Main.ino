@@ -1,5 +1,5 @@
 /*
-  araTrain Main Controller - firmware v2.5 (7.25" gauge ride-on, SyRen 25)
+  araTrain Main Controller - firmware v2.6 (7.25" gauge ride-on, SyRen 25)
   -------------------------------------------------------------------------
   Arduino Nano ESP32. Handles everything that moves or must be safe:
     - Bluetooth Low Energy link to the phone app
@@ -85,7 +85,7 @@
     G<b>    bell ringing on/off              -> sound module
     V<n>    volume 0..30                     -> sound module
     b<n>    bass -12..+12 dB (v2.5, saved)   -> sound module (sound firmware v0.14)
-    w<c>=<p> volume of one sound, 0..100 % (v2.5, saved) -> sound module (sound firmware v0.14)
+    w<c>=<p> volume of one sound, 0..100 % (v2.5, saved; up to 200 % since v2.6) -> sound module (sound firmware v0.14; v0.18 for over 100 %)
             c: 1 engine, 2 horn, 3 bell, 4 coupler, 5 brakes, 6 engine start, 7 engine stop, 8 brake release
     R       reset the gauge to 100% (after a full charge)
     Z<n>    phone's clock, Unix seconds (sent on connect, used to measure rest time)
@@ -102,7 +102,7 @@
             otherwise they apply at the next power-up.
     K       keep-alive (app sends every 500 ms)
   CONFIG characteristic (v1.5), read / write, up to 512 bytes:
-    read:   {"fw":"2.5","n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
+    read:   {"fw":"2.6","s":<sound firmware, 14 = v0.14, 0 = none (v2.6)>,"n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
     write:  the app's settings JSON (up to 440 bytes). Stored as-is; the board doesn't read it.
   STATUS notifies 17 bytes, little-endian (fits one BLE packet):
     [0] format 1   [1] speed % (int8)   [2] target (int8)   [3] warning bits
@@ -273,7 +273,9 @@ int   bassDb = 0;                              // v2.5: bass boost/cut in dB, -1
 const int NUM_CLIPVOL = 8;                     // v2.5: a volume for each of sounds 1..8, 0..100 %
 int   clipVol[NUM_CLIPVOL + 1] = { 0, 100, 100, 100, 100, 100, 100, 100, 100 };
 int   lastSentSpeed = -1;
-int   lastSentAux2 = -1;                       // aux 2 brightness last sent to the sound board (-1 = resend)
+int   lastSentAux2 = -1;
+volatile uint8_t soundFw = 0;                  // v2.6: the sound board's firmware (14 = v0.14), 0 = no sound board
+volatile bool cfgRepublish = false;            // v2.6: CONFIG needs rewriting (the sound board came or went)                       // aux 2 brightness last sent to the sound board (-1 = resend)
 float vbat = 0;
 volatile bool  inaOk = false;          // battery monitor answering
 volatile float inaV = 0, inaA = 0;     // volts, amps (+ = discharge)
@@ -348,7 +350,7 @@ void settingsLoad() {
   }
   volume       = constrain(setPrefs.getInt("vol", volume), 0, 30);
   bassDb       = constrain(setPrefs.getInt("bass", 0), -12, 12);
-  for (int i = 1; i <= NUM_CLIPVOL; i++) { char k[8]; snprintf(k, sizeof k, "cv%d", i); clipVol[i] = constrain(setPrefs.getInt(k, 100), 0, 100); }
+  for (int i = 1; i <= NUM_CLIPVOL; i++) { char k[8]; snprintf(k, sizeof k, "cv%d", i); clipVol[i] = constrain(setPrefs.getInt(k, 100), 0, 200); }
   tempLimit[0] = constrain(setPrefs.getInt("tlim1", tempLimit[0]), 0, 150);
   tempLimit[1] = constrain(setPrefs.getInt("tlim2", tempLimit[1]), 0, 150);
   syren2Fitted = setPrefs.getBool("syren2", SYREN2_FITTED);
@@ -386,7 +388,7 @@ void settingsSave() {
 // What the app reads from the CONFIG characteristic
 void configPublish() {
   if (!configChar) return;
-  String j = "{\"fw\":\"2.5\",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
+  String j = "{\"fw\":\"2.6\",\"s\":" + String(soundFw) + ",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
              ",\"c\":" + (appCfg.length() ? appCfg : String("0")) + "}";
   configChar->setValue((uint8_t*)j.c_str(), j.length());
 }
@@ -647,13 +649,17 @@ void soundTask(void*) {
     if (millis() - lastProbe > 2000) {     // is the module there?
       lastProbe = millis();
       bool ok = false;
+      uint8_t fw = 0;
       if (Wire.requestFrom((int)SOUND_ADDR, 4) == 4) {
         uint8_t magic = Wire.read();
+        fw = Wire.read();
         while (Wire.available()) Wire.read();
         ok = (magic == 0xA5);
       }
-      if (ok && !soundOk) { soundOk = true; soundResendState(); Serial.println("Sound module found"); }
+      if (ok && !soundOk) { soundOk = true; soundResendState(); Serial.printf("Sound module found (firmware v0.%u)\n", fw); }
       if (!ok && soundOk) { soundOk = false; Serial.println("Sound module lost"); }
+      uint8_t nowFw = ok ? fw : 0;                         // v2.6: tell the app which sound firmware is fitted
+      if (nowFw != soundFw) { soundFw = nowFw; cfgRepublish = true; }
     }
 
     // ----- battery monitor -----
@@ -781,7 +787,7 @@ void handleCommand(const char* c) {
     case 'G': bellOn = (n == 1); sound(SND_LOOP, CLIP_BELL, bellOn); break;
     case 'V': volume = constrain(n, 0, 30); sound(SND_VOLUME, volume); settingsChanged(); break;
     case 'w': { const char* eq = strchr(c, '=');               // v2.5: w<clip>=<0..100>
-                if (eq && n >= 1 && n <= NUM_CLIPVOL) { clipVol[n] = constrain(atoi(eq + 1), 0, 100); sound(SND_CLIPVOL, n, clipVol[n]); settingsChanged(); }
+                if (eq && n >= 1 && n <= NUM_CLIPVOL) { clipVol[n] = constrain(atoi(eq + 1), 0, 200); sound(SND_CLIPVOL, n, clipVol[n]); settingsChanged(); }
               } break;
     case 'b': bassDb = constrain(n, -12, 12); sound(SND_BASS, (uint8_t)(bassDb + 12)); settingsChanged(); break;   // v2.5
     case 'R': inaResetReq = true; break;
@@ -882,7 +888,7 @@ void setup() {
     unsigned long t0 = millis();
     while (!Serial && millis() - t0 < 8000) delay(10);
     delay(300);
-    Serial.printf("\naraTrain firmware v2.5 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
+    Serial.printf("\naraTrain firmware v2.6 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
   }
   cmdQueue = xQueueCreate(16, 24);       // first: applyLights() below already queues a message for the sound board
   sndQueue = xQueueCreate(48, sizeof(SndMsg));   // v2.5: room for the per-sound volumes on connect
@@ -965,6 +971,7 @@ void loop() {
   static bool firstLoop = true;
   if (firstLoop) { firstLoop = false; bootLog("main loop running"); }
   updateStatusLeds(now);
+  if (cfgRepublish) { cfgRepublish = false; configPublish(); }   // v2.6: the sound board came or went
 
   char buf[24];
   while (xQueueReceive(cmdQueue, buf, 0) == pdTRUE) handleCommand(buf);
@@ -1006,7 +1013,7 @@ void loop() {
   static bool serialWas = false; static unsigned long lastBeat = 0;
   bool serialNow = (bool)Serial;
   if (serialNow && !serialWas) {
-    Serial.printf("\naraTrain firmware v2.5 running. Bluetooth %s as %s. Send \"reset ble\" to clear the name and PIN.\n",
+    Serial.printf("\naraTrain firmware v2.6 running. Bluetooth %s as %s. Send \"reset ble\" to clear the name and PIN.\n",
                   connected ? "connected" : "advertising", bleName.c_str());
     lastBeat = now;
   }
