@@ -267,6 +267,13 @@ label.ck2 small{color:var(--mute);font-size:13px}
 .sndrow svg{display:block}
 #hornBtn{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #hornBtn.held{background:var(--blue);color:#fff;border-color:var(--blue)}
+/* v1.18: the direction button: blue forward, amber reverse */
+#dirRow{gap:6px}
+#dirRow .wide{grid-column:1/-1}
+.dirtog{border:0;border-radius:12px;min-height:42px;font-size:15px;font-weight:600;background:var(--blue);color:#fff}
+.dirtog::after{content:" \21C4";font-weight:400;opacity:.85}
+.dirtog.isrev{background:#d9822b;color:#fff}
+#auto .bulb{width:16px;height:16px;flex:none;margin-right:5px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 </style>
 </head>
@@ -324,16 +331,16 @@ label.ck2 small{color:var(--mute);font-size:13px}
       <div class="cab">
         <div class="ctl">
           <div class="sb"><button id="stop">STOP</button><button id="brake" aria-pressed="false">Brake off</button></div>
-          <div class="seg" role="group" aria-label="Direction">
-            <button id="fwd" aria-pressed="true">Forward</button>
-            <button id="rev" aria-pressed="false">Reverse</button>
+          <div class="grid2" id="dirRow">
+            <button id="fwd" class="dirtog" aria-pressed="true" aria-label="Direction: forward. Press for reverse">Forward</button>
+            <button class="tog" id="auto" aria-pressed="true"><svg class="bulb" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2v.5h5v-.5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>Follow direction</button>
+            <button id="rev" aria-pressed="false" hidden>Reverse</button>
           </div>
           <div>
             <h3>Lights and outputs</h3>
             <div class="grid2" id="outBtns"></div>
             <div class="grid2" style="margin-top:6px">
-              <button class="tog" id="dimBtn" aria-pressed="false">Dim</button>
-              <button class="tog" id="auto" aria-pressed="true">Follow direction</button>
+              <button class="tog wide" id="dimBtn" aria-pressed="false">Dim</button>
             </div>
           </div>
           <div id="soundSec">
@@ -429,7 +436,7 @@ label.ck2 small{color:var(--mute);font-size:13px}
         <p class="hint" id="wakeMsg">Stops the phone going to sleep mid-run. Closing or leaving the app still stops the train: the controller needs the app's keep-alive every half second.</p>
         <button id="installBtn" hidden>Install araTrain on this phone</button>
         <p class="hint" id="installMsg"></p>
-        <p class="hint">araTrain app v1.17.0 · works offline once installed · open source (MIT)</p>
+        <p class="hint">araTrain app v1.18.0 · works offline once installed · open source (MIT)</p>
         <p class="hint" id="fwMsg">Main board firmware: connect to the locomotive to read it.</p>
       </div>
   </div>
@@ -924,6 +931,16 @@ function renderLampLv(){
   });
   renderLampNote();
 }
+/* v1.18: one direction button. Each press swaps Forward and Reverse; it is blue going forward, amber in reverse.
+   The base page's own click handler (always forward) is dropped by replacing the button with a copy. */
+{const old=$('fwd'),fb=old.cloneNode(true);old.replaceWith(fb);
+  const baseSetDir=setDir;
+  setDir=function(d){baseSetDir(d);
+    fb.textContent=d<0?'Reverse':'Forward';fb.classList.toggle('isrev',d<0);
+    fb.setAttribute('aria-label','Direction: '+(d<0?'reverse. Press for forward':'forward. Press for reverse'))};
+  fb.addEventListener('click',()=>setDir(st.dir<0?1:-1));
+  setDir(st.dir<0?-1:1);}
+
 /* v1.17: the sound board's version comes in the board's info (main firmware v2.6). That info is read on
    connect; when the sound board comes or goes later (status flag 4), read it again. */
 {let sndWas=null;
@@ -1024,7 +1041,7 @@ function renderDrive(){
   /* Follow direction needs its forward and reverse buttons (on fitted LED drivers); without them it goes off and is hidden */
   const autoOk=st.af!==st.ar&&!!dirBtn(st.af)&&!!dirBtn(st.ar);
   if(!autoOk&&st.auto){setAuto(false);return}          /* setAuto draws the buttons again */
-  $('auto').hidden=!autoOk;$('dimBtn').classList.toggle('wide',!autoOk);
+  $('auto').hidden=!autoOk;$('fwd').classList.toggle('wide',!autoOk);   /* v1.18: the direction button takes the row when Follow direction is hidden */
   const box=$('outBtns');box.replaceChildren();
   /* while following direction, the forward and reverse buttons become one wide button at the top */
   const fb=st.auto?dirBtn(st.af):null,rb=st.auto?dirBtn(st.ar):null;

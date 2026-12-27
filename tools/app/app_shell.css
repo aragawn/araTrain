@@ -166,3 +166,10 @@ label.ck2 small{color:var(--mute);font-size:13px}
 .sndrow svg{display:block}
 #hornBtn{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #hornBtn.held{background:var(--blue);color:#fff;border-color:var(--blue)}
+/* v1.18: the direction button: blue forward, amber reverse */
+#dirRow{gap:6px}
+#dirRow .wide{grid-column:1/-1}
+.dirtog{border:0;border-radius:12px;min-height:42px;font-size:15px;font-weight:600;background:var(--blue);color:#fff}
+.dirtog::after{content:" \21C4";font-weight:400;opacity:.85}
+.dirtog.isrev{background:#d9822b;color:#fff}
+#auto .bulb{width:16px;height:16px;flex:none;margin-right:5px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

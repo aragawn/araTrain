@@ -110,6 +110,16 @@ function renderLampLv(){
   });
   renderLampNote();
 }
+/* v1.18: one direction button. Each press swaps Forward and Reverse; it is blue going forward, amber in reverse.
+   The base page's own click handler (always forward) is dropped by replacing the button with a copy. */
+{const old=$('fwd'),fb=old.cloneNode(true);old.replaceWith(fb);
+  const baseSetDir=setDir;
+  setDir=function(d){baseSetDir(d);
+    fb.textContent=d<0?'Reverse':'Forward';fb.classList.toggle('isrev',d<0);
+    fb.setAttribute('aria-label','Direction: '+(d<0?'reverse. Press for forward':'forward. Press for reverse'))};
+  fb.addEventListener('click',()=>setDir(st.dir<0?1:-1));
+  setDir(st.dir<0?-1:1);}
+
 /* v1.17: the sound board's version comes in the board's info (main firmware v2.6). That info is read on
    connect; when the sound board comes or goes later (status flag 4), read it again. */
 {let sndWas=null;
@@ -210,7 +220,7 @@ function renderDrive(){
   /* Follow direction needs its forward and reverse buttons (on fitted LED drivers); without them it goes off and is hidden */
   const autoOk=st.af!==st.ar&&!!dirBtn(st.af)&&!!dirBtn(st.ar);
   if(!autoOk&&st.auto){setAuto(false);return}          /* setAuto draws the buttons again */
-  $('auto').hidden=!autoOk;$('dimBtn').classList.toggle('wide',!autoOk);
+  $('auto').hidden=!autoOk;$('fwd').classList.toggle('wide',!autoOk);   /* v1.18: the direction button takes the row when Follow direction is hidden */
   const box=$('outBtns');box.replaceChildren();
   /* while following direction, the forward and reverse buttons become one wide button at the top */
   const fb=st.auto?dirBtn(st.af):null,rb=st.auto?dirBtn(st.ar):null;

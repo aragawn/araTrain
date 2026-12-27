@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.17.0"
+APP_VERSION = "1.18.0"
 SRC = "template.html"
 OUT = "app"
 
@@ -78,6 +78,16 @@ cab = t[i_cab:i_side].rstrip()
 def crep(a, b):
     global cab
     assert cab.count(a) == 1, a[:60]; cab = cab.replace(a, b)
+# v1.18: one direction button (press to swap Forward / Reverse) where Forward was, Follow direction where Reverse was.
+# #rev stays (hidden) because the base page's setDir() still sets it.
+crep('''<div class="seg" role="group" aria-label="Direction">
+            <button id="fwd" aria-pressed="true">Forward</button>
+            <button id="rev" aria-pressed="false">Reverse</button>
+          </div>''', '''<div class="grid2" id="dirRow">
+            <button id="fwd" class="dirtog" aria-pressed="true" aria-label="Direction: forward. Press for reverse">Forward</button>
+            <button class="tog" id="auto" aria-pressed="true"><svg class="bulb" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2v.5h5v-.5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>Follow direction</button>
+            <button id="rev" aria-pressed="false" hidden>Reverse</button>
+          </div>''')
 crep('<button id="stop">STOP</button>\n          <button id="brake" aria-pressed="false">Brake off</button>',
      '<div class="sb"><button id="stop">STOP</button><button id="brake" aria-pressed="false">Brake off</button></div>')
 a = cab.index('<div>\n            <h3>Lights</h3>'); b = cab.index('<div>\n            <h3>Sound</h3>')
@@ -85,8 +95,7 @@ cab = cab[:a] + """<div>
             <h3>Lights and outputs</h3>
             <div class="grid2" id="outBtns"></div>
             <div class="grid2" style="margin-top:6px">
-              <button class="tog" id="dimBtn" aria-pressed="false">Dim</button>
-              <button class="tog" id="auto" aria-pressed="true">Follow direction</button>
+              <button class="tog wide" id="dimBtn" aria-pressed="false">Dim</button>
             </div>
           </div>
           <div id="soundSec">
