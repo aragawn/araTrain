@@ -1,0 +1,10 @@
+partdown 3
+part "Axle (25 mm)" {
+  material "1018 steel"
+  color "#6f7479"
+  bought
+  // rough: only the length near the sensor wheel is shown
+  sketch plan on yz(-40 mm) { outline = circle(d: 25 mm) }
+  shaft = extrude(plan, 100 mm)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

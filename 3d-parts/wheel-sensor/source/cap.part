@@ -1,0 +1,32 @@
+partdown 3
+part "Magnet cover half" {
+  material "PETG"
+  color "#2f6db5"
+  // why: 3 walls and 100% infill: the cover is thin, so solid plastic keeps it flat and the screws tight
+  made by print(walls: 3, infill: 100)
+  or made by print, material "ASA"
+  or made by laser, material "Acrylic"
+
+  use hub = part("hub.part")
+  param half: count = 0 in 0..1 "Half (0 lower, 1 upper)"
+  param thick = 3 mm in 2..5 mm "Cover thickness"
+
+  // A disc the size of the magnet ring, over the slots' open ends
+  sketch disc_plan on yz(-thick) { outline = circle(d: hub.wheel_d) - circle(d: hub.axle_d + 0.6 mm) }
+  disc = extrude(disc_plan, thick)
+  rim = chamfer(edges(disc.sides, disc.start), 0.8 mm)
+  // Countersunk M3 screws through to nuts in the hub, flush, so nothing sticks out of the spinning face
+  let ca = cos(70 deg) * hub.cap_screw_r
+  let sa = sin(70 deg) * hub.cap_screw_r
+  screws = hole(disc.start, at: [[-thick, ca, sa], [-thick, -ca, sa], [-thick, -ca, -sa], [-thick, ca, -sa]], d: 3.4 mm, countersink_d: 6.6 mm)
+
+  // why: split like the hub, so it fits round the axle; each half screws to its own hub half
+  sketch gap_plan on xy(hub.gap / 2) { slab = rect(100 mm, 100 mm) }
+  clamp_gap = cut(gap_plan, depth: hub.gap)
+  seam = split(by: xy, half: half)
+
+  frame print_bed = place(origin: [-thick / 2, 20 mm, [-1, 1][half] * hub.gap / 2], z: [0, 0, [1, -1][half]], x: [1, 0, 0])
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame screw_seats_a = spin(place(origin: [-thick, ca, sa], z: [-1, 0, 0], x: [0, 1, 0]), count: 2, about: x)
+  frame screw_seats_b = spin(place(origin: [-thick, -ca, sa], z: [-1, 0, 0], x: [0, 1, 0]), count: 2, about: x)
+}

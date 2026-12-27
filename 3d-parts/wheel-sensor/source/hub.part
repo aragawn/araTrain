@@ -1,0 +1,93 @@
+partdown 3
+part "Sensor wheel half" {
+  material "PETG"
+  color "#2f6db5"
+  // why: 4 walls and 40% infill, so the clamp bosses and magnet pockets have solid plastic round them
+  made by print(walls: 4, infill: 40)
+  or made by print, material "ASA"
+  or made by machine, material "6061-T6"
+
+  param half: count = 0 in 0..1 "Half (0 lower, 1 upper)"
+  param axle_d = 25 mm in 10..40 mm "Axle diameter"
+  param wheel_d = 56 mm in 44..80 mm "Magnet ring diameter"
+  param ring_w = 12 mm in 11..20 mm "Magnet ring width"
+  param collar_d = 46 mm in 40..60 mm "Clamp collar diameter"
+  param collar_w = 12 mm in 10..20 mm "Clamp collar width"
+  param mag_l = 10 mm "Magnet length (along the axle)"
+  param mag_w = 5 mm "Magnet width"
+  param mag_t = 2 mm "Magnet thickness"
+  param fit = 0.2 mm in 0.1..0.4 mm "Pocket clearance for the magnets"
+  param gap = 0.6 mm in 0.2..1.5 mm "Clamping gap at the split"
+  param bolt_y = 18 mm in 16..21 mm "Bolt distance from the axle"
+
+  // why: 8 magnets per turn, as the main board firmware expects (MAGNETS = 8)
+  let mag_count = 8
+  let bx = ring_w + collar_w / 2
+  // why: the user chose closed slots under the rim, loaded from the face away from the bolts, behind a screwed cover
+  param skin = 0.8 mm in 0.6..1.5 mm "Rim skin over the magnets"
+  param cap_screw_r = 17 mm in 16..18 mm "Cover screw circle radius"
+  let slot_out = wheel_d / 2 - skin
+  let slot_in = slot_out - mag_t - fit
+  let floor_r = slot_in + fit / 2
+  // why: the cover screws sit 20 deg either side of top and bottom, clear of the clamp bolts, their seats and the split
+  let ca = cos(70 deg) * cap_screw_r
+  let sa = sin(70 deg) * cap_screw_r
+  let tilt = 22.5 deg
+
+  // Magnet ring: the A3144E faces this rim
+  sketch ring_plan on yz { outline = circle(d: wheel_d) }
+  ring = extrude(ring_plan, ring_w)
+  // Clamp collar beside it, so the bolts never meet a magnet pocket
+  sketch collar_plan on yz(ring_w) { outline = circle(d: collar_d) }
+  collar = extrude(collar_plan, collar_w)
+
+  // Soft rims, so the print has no sharp edges to chip
+  ring_rims = chamfer(edges(ring.sides, ring.start + ring.end), 0.8 mm)
+  collar_rim = chamfer(edges(collar.sides, collar.end), 0.8 mm)
+
+  // Bore for the axle
+  sketch bore_plan on yz { bore = circle(d: axle_d) }
+  bore = cut(bore_plan)
+
+  // why: eight closed slots under a thin rim skin, open on the outer face (away from the bolts), so the magnets
+  // slide in and the cover holds them. Turned 22.5 deg so none is cut in two by the split. Every magnet must
+  // show its south pole outward, as the A3144E switches only on south
+  sketch slot_plan on yz(mag_l + fit) {
+    slots = spin(turn(rect(mag_t + fit, mag_w + fit, center: [slot_in + (mag_t + fit) / 2, 0]), tilt), count: 8)
+  }
+  magnet_slots = cut(slot_plan, depth: mag_l + fit + 1 mm)
+  // why: the user chose M3 nuts recessed in the bolt-side face; the cover screws pass right through the hub
+  cover_holes = hole(ring.start, at: [[0, ca, sa], [0, -ca, sa], [0, -ca, -sa], [0, ca, -sa]], d: 3.4 mm)
+  // Hex traps 5 deep, so each nut sits below the face and can't turn while the screw is done up
+  sketch cover_nut_plan on yz(ring_w + collar_w) {
+    cover_nuts = move(ngon(6, across: 5.7 mm), by: [ca, sa]) + move(ngon(6, across: 5.7 mm), by: [-ca, sa]) + move(ngon(6, across: 5.7 mm), by: [-ca, -sa]) + move(ngon(6, across: 5.7 mm), by: [ca, -sa])
+  }
+  cover_nut_traps = cut(cover_nut_plan, depth: 5 mm)
+
+  // Two M4 clamp bolts across the split
+  sketch bolt_plan on xy { bolts = circle(d: 4.5 mm, center: [bx, bolt_y]) + circle(d: 4.5 mm, center: [bx, -bolt_y]) }
+  bolt_holes = cut(bolt_plan)
+  // Seats for the bolt heads on the upper half
+  sketch head_plan on xy(30 mm) { heads = circle(d: 8 mm, center: [bx, bolt_y]) + circle(d: 8 mm, center: [bx, -bolt_y]) }
+  head_seats = cut(head_plan, depth: 20 mm)
+  // Hex traps hold the nuts in the lower half, so one hand can do the bolts up
+  sketch nut_plan on xy(-10 mm) { nuts = move(ngon(6, across: 7.2 mm), by: [bx, bolt_y]) + move(ngon(6, across: 7.2 mm), by: [bx, -bolt_y]) }
+  nut_traps = cut(nut_plan, depth: 20 mm)
+
+  // why: a gap between the halves, so the bolts pull them tight onto the axle
+  sketch gap_plan on xy(gap / 2) { slab = rect(100 mm, 100 mm, center: [12 mm, 0]) }
+  clamp_gap = cut(gap_plan, depth: gap)
+  seam = split(by: xy, half: half)
+
+  // Each half prints lying on its split face: no supports, and the bore comes out round
+  frame print_bed = place(origin: [6 mm, 20 mm, [-1, 1][half] * gap / 2], z: [0, 0, [1, -1][half]], x: [1, 0, 0])
+  frame cover_nut_seats_a = spin(place(origin: [ring_w + collar_w - 5 mm, ca, sa], z: [1, 0, 0], x: [0, 1, 0]), count: 2, about: x)
+  frame cover_nut_seats_b = spin(place(origin: [ring_w + collar_w - 5 mm, -ca, sa], z: [1, 0, 0], x: [0, 1, 0]), count: 2, about: x)
+  frame spin_axis = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame pocket_floors = spin(place(origin: [mag_l / 2 + fit, floor_r * cos(tilt), floor_r * sin(tilt)], z: [0, cos(tilt), sin(tilt)], x: [1, 0, 0]), count: 8, about: x)
+  frame head_seat_a = place(origin: [bx, bolt_y, 10 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame head_seat_b = place(origin: [bx, -bolt_y, 10 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame nut_seat_a = place(origin: [bx, bolt_y, -10 mm], z: [0, 0, -1], x: [1, 0, 0])
+  frame nut_seat_b = place(origin: [bx, -bolt_y, -10 mm], z: [0, 0, -1], x: [1, 0, 0])
+}

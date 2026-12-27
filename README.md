@@ -60,6 +60,7 @@ half-second keep-alive goes missing. Test every failsafe with the wheels off the
 | `firmware/araTrain_Sound` | Sound board sketch (v0.19) |
 | `hardware/araTrain_Controller` | Main board KiCad project (v2.3), BOM and README |
 | `hardware/araTrain_Sound` | Sound board KiCad project (v1.4), BOM and README |
+| `3d-parts/` | Printable parts: `wheel-sensor/`, the split magnet wheel for the speed sensor (STL, 3MF, STEP and source)
 | `docs/` | The phone app, served by GitHub Pages, plus `guide.html`, the full build guide |
 | `tools/` | Scripts that generate the boards, the wiring diagram, the guide page and the app |
 
