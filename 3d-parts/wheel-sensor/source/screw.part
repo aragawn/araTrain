@@ -1,14 +1,14 @@
 partdown 3
-part "M4 x 25 cap screw" {
+part "M3 x 20 cap screw" {
   material "304 stainless"
   color "#9aa0a8"
   bought
-  designation "ISO 4762 M4 x 25"
-  sketch head_plan on xy { outline = circle(d: 7 mm) }
-  head = extrude(head_plan, 4 mm)
-  sketch key_plan on head.top { key = ngon(6, across: 3 mm) }
-  key = cut(key_plan, depth: 2 mm)
-  sketch shank_plan on xy { outline = circle(d: 4 mm) }
-  shank = extrude(shank_plan, 25 mm, down: true)
+  designation "ISO 4762 M3 x 20"
+  sketch head_plan on xy { outline = circle(d: 5.5 mm) }
+  head = extrude(head_plan, 3 mm)
+  sketch key_plan on head.top { key = ngon(6, across: 2.5 mm) }
+  key = cut(key_plan, depth: 1.5 mm)
+  sketch shank_plan on xy { outline = circle(d: 3 mm) }
+  shank = extrude(shank_plan, 20 mm, down: true)
   frame under_head = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
 }

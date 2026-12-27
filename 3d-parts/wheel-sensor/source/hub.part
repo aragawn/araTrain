@@ -18,13 +18,18 @@ part "Sensor wheel half" {
   param mag_t = 2 mm "Magnet thickness"
   param fit = 0.2 mm in 0.1..0.4 mm "Pocket clearance for the magnets"
   param gap = 0.6 mm in 0.2..1.5 mm "Clamping gap at the split"
-  param bolt_y = 18 mm in 16..21 mm "Bolt distance from the axle"
+  // why: 17 mm keeps the M3 heads and nuts inside the 46 mm collar, so nothing stands proud of the spinning hub
+  param bolt_y = 17 mm in 16..19 mm "Bolt distance from the axle"
 
   // why: 8 magnets per turn, as the main board firmware expects (MAGNETS = 8)
   let mag_count = 8
   let bx = ring_w + collar_w / 2
   // why: the user chose closed slots under the rim, loaded from the face away from the bolts, behind a screwed cover
+  param key_w = 6 mm in 3..10 mm "Axle keyway width"
+  param key_d = 2.6 mm in 1..5 mm "Axle keyway depth"
+  param key_fit = 0.2 mm in 0.1..0.4 mm "Key clearance in the keyway"
   param skin = 0.8 mm in 0.6..1.5 mm "Rim skin over the magnets"
+  param roof = 1 mm in 0.8..1.1 mm "45 deg roof at the end of each magnet slot"
   param cap_screw_r = 17 mm in 16..18 mm "Cover screw circle radius"
   let slot_out = wheel_d / 2 - skin
   let slot_in = slot_out - mag_t - fit
@@ -48,17 +53,27 @@ part "Sensor wheel half" {
   // Bore for the axle
   sketch bore_plan on yz { bore = circle(d: axle_d) }
   bore = cut(bore_plan)
+  // why: the user's axle has a 6 x 2.6 mm keyway; this key sits in it so the wheel can't slip round. It is at the top
+  // of the bore, so it ends up in the upper half. Slightly narrower and shallower than the keyway, so it slides in
+  sketch key_plan on yz { key = rect(key_w - key_fit, key_d - key_fit + 0.5 mm, center: [0, axle_d / 2 - (key_d - key_fit) / 2 + 0.25 mm]) }
+  key = extrude(key_plan, ring_w + collar_w)
 
   // why: eight closed slots under a thin rim skin, open on the outer face (away from the bolts), so the magnets
   // slide in and the cover holds them. Turned 22.5 deg so none is cut in two by the split. Every magnet must
   // show its south pole outward, as the A3144E switches only on south
-  sketch slot_plan on yz(mag_l + fit) {
+  // why: the slots go 1 mm past the magnet, and that end is chamfered 45 deg all round, so printed on the outer face
+  // each slot closes off as a roof that builds up without supports (a flat end bridged and drew support material)
+  sketch slot_plan on yz(mag_l + fit + roof) {
     slots = spin(turn(rect(mag_t + fit, mag_w + fit, center: [slot_in + (mag_t + fit) / 2, 0]), tilt), count: 8)
   }
-  magnet_slots = cut(slot_plan, depth: mag_l + fit + 1 mm)
-  // why: the user asked for a small hole behind each magnet, from the bolt side, to push it out with a pin
+  magnet_slots = cut(slot_plan, depth: mag_l + fit + roof + 1 mm)
+  slot_roofs = chamfer(edges(magnet_slots.walls, magnet_slots.start), roof)
+  // why: the user asked for a small hole behind each magnet, from the bolt side, to push it out; then for a
+  // rectangular one 3 mm across, along the magnet's width, so a small flat screwdriver fits
+  let push_l = 3 mm
+  let push_w = 1.8 mm
   sketch push_plan on yz(ring_w) {
-    push_holes = spin(turn(circle(d: 1.8 mm, center: [slot_in + (mag_t + fit) / 2, 0]), tilt), count: 8)
+    push_holes = spin(turn(rect(push_w, push_l, center: [slot_in + (mag_t + fit) / 2, 0]), tilt), count: 8)
   }
   push_out_holes = cut(push_plan, depth: ring_w - mag_l - fit + 0.5 mm)
   // why: the user chose M3 nuts recessed in the bolt-side face; the cover screws pass right through the hub
@@ -69,14 +84,16 @@ part "Sensor wheel half" {
   }
   cover_nut_traps = cut(cover_nut_plan, depth: 5 mm)
 
-  // Two M4 clamp bolts across the split
-  sketch bolt_plan on xy { bolts = circle(d: 4.5 mm, center: [bx, bolt_y]) + circle(d: 4.5 mm, center: [bx, -bolt_y]) }
+  // why: the user chose M3 clamp screws (were M4). Two of them, across the split
+  sketch bolt_plan on xy { bolts = circle(d: 3.4 mm, center: [bx, bolt_y]) + circle(d: 3.4 mm, center: [bx, -bolt_y]) }
   bolt_holes = cut(bolt_plan)
   // Seats for the bolt heads on the upper half
-  sketch head_plan on xy(30 mm) { heads = circle(d: 8 mm, center: [bx, bolt_y]) + circle(d: 8 mm, center: [bx, -bolt_y]) }
-  head_seats = cut(head_plan, depth: 20 mm)
+  sketch head_plan on xy(30 mm) { heads = circle(d: 6.5 mm, center: [bx, bolt_y]) + circle(d: 6.5 mm, center: [bx, -bolt_y]) }
+  // why: deep enough that the M3 heads sit inside the collar's round surface
+  head_seats = cut(head_plan, depth: 21.5 mm)
+  // why: nut traps start 8 mm below the axle so M3 x 20 screws pass through the nuts and stay inside the collar
   // Hex traps hold the nuts in the lower half, so one hand can do the bolts up
-  sketch nut_plan on xy(-10 mm) { nuts = move(ngon(6, across: 7.2 mm), by: [bx, bolt_y]) + move(ngon(6, across: 7.2 mm), by: [bx, -bolt_y]) }
+  sketch nut_plan on xy(-8 mm) { nuts = move(ngon(6, across: 5.7 mm), by: [bx, bolt_y]) + move(ngon(6, across: 5.7 mm), by: [bx, -bolt_y]) }
   nut_traps = cut(nut_plan, depth: 20 mm)
 
   // why: a gap between the halves, so the bolts pull them tight onto the axle
@@ -91,8 +108,8 @@ part "Sensor wheel half" {
   frame spin_axis = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
   frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
   frame pocket_floors = spin(place(origin: [mag_l / 2 + fit, floor_r * cos(tilt), floor_r * sin(tilt)], z: [0, cos(tilt), sin(tilt)], x: [1, 0, 0]), count: 8, about: x)
-  frame head_seat_a = place(origin: [bx, bolt_y, 10 mm], z: [0, 0, 1], x: [1, 0, 0])
-  frame head_seat_b = place(origin: [bx, -bolt_y, 10 mm], z: [0, 0, 1], x: [1, 0, 0])
-  frame nut_seat_a = place(origin: [bx, bolt_y, -10 mm], z: [0, 0, -1], x: [1, 0, 0])
-  frame nut_seat_b = place(origin: [bx, -bolt_y, -10 mm], z: [0, 0, -1], x: [1, 0, 0])
+  frame head_seat_a = place(origin: [bx, bolt_y, 8.5 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame head_seat_b = place(origin: [bx, -bolt_y, 8.5 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame nut_seat_a = place(origin: [bx, bolt_y, -8 mm], z: [0, 0, -1], x: [1, 0, 0])
+  frame nut_seat_b = place(origin: [bx, -bolt_y, -8 mm], z: [0, 0, -1], x: [1, 0, 0])
 }

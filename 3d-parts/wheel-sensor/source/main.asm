@@ -14,9 +14,9 @@ assembly "araTrain axle sensor wheel" {
   joint screw_a_in = fixed(upper.head_seat_a, screw_a.under_head)
   use screw_b = part("screw.part")
   joint screw_b_in = fixed(upper.head_seat_b, screw_b.under_head)
-  use nut_a = part("nut.part")
+  use nut_a = part("m3_nut.part")
   joint nut_a_on = fixed(lower.nut_seat_a, nut_a.top)
-  use nut_b = part("nut.part")
+  use nut_b = part("m3_nut.part")
   joint nut_b_on = fixed(lower.nut_seat_b, nut_b.top)
   // The cover over the magnet slots, in two halves like the hub
   use cap_lower = part("cap.part", half: 0)
