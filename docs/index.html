@@ -383,13 +383,6 @@ label.ck2 small{color:var(--mute);font-size:13px}
           <button id="gUnits">Show km/h</button>
           <button id="gTripReset">Reset trip</button>
         </div>
-        <details class="cal">
-          <summary>Calibrate wheel size</summary>
-          <p class="hint">Mark a measured distance along the track, at least 100 ft (30 m). Start, push or drive the loco exactly that far, then Finish. The controller works out the true wheel size from the pulses it counted.</p>
-          <label class="sl">Distance to roll <span id="calUnitL">(feet)</span><input id="calDist" type="number" min="10" max="2000" step="1" value="100" inputmode="decimal"></label>
-          <div class="row2"><button id="calStart">Start</button><button id="calFinish" disabled>Finish</button></div>
-          <p class="hint" id="calMsg">Current wheel calibration: 1.0000</p>
-        </details>
       </div>
       <div class="box">
         <h3>Battery</h3>
@@ -444,7 +437,7 @@ label.ck2 small{color:var(--mute);font-size:13px}
         <p class="hint" id="wakeMsg">Stops the phone going to sleep mid-run. Closing or leaving the app still stops the train: the controller needs the app's keep-alive every half second.</p>
         <button id="installBtn">Install araTrain on this phone</button>
         <p class="hint" id="installMsg"></p>
-        <p class="hint">araTrain app v1.21.0 · works offline once installed · open source (MIT)</p>
+        <p class="hint">araTrain app v1.22.0 · works offline once installed · open source (MIT)</p>
         <p class="hint" id="fwMsg">Main board firmware: connect to the locomotive to read it.</p>
       </div>
   </div>
@@ -480,7 +473,7 @@ label.ck2 small{color:var(--mute);font-size:13px}
         <h3>Wheel sensor</h3>
         <label class="sl"><span id="wheelDiaLbl">Wheel diameter (inches)</span><input id="wheelDia" type="number" min="2" max="16" step="0.01" value="5" inputmode="decimal"></label>
         <label class="sl">Magnets per turn<input id="wheelMag" type="number" min="1" max="32" step="1" value="8" inputmode="numeric"></label>
-        <p class="hint">The wheel on the axle with the sensor wheel, measured across its tread, and how many magnets that axle carries. Speed and distance come from these. Changing either resets the wheel calibration, so calibrate again on the Gauges screen for the best accuracy. Kept on the locomotive (main board firmware v2.7 or later).</p>
+        <p class="hint">The wheel on the axle with the sensor wheel, measured across its tread, and how many magnets that axle carries. Speed and distance come from these, so measure the diameter carefully: 1% out on the diameter is 1% out on speed and distance. Kept on the locomotive (main board firmware v2.7 or later).</p>
         <p class="hint" id="wheelNote" hidden></p>
       </div>
   </div>
@@ -707,7 +700,7 @@ function draw(){
   $('gSpd').textContent=spd.toFixed(1);$('gUnit').textContent=u;$('gMotor').textContent=Math.round(Math.abs(s));
   const dk=st.km?1000:1609.344;$('gTrip').textContent=(st.trip/dk).toFixed(2);$('gTot').textContent=(st.odo/dk).toFixed(st.odo/dk<100?1:0);
   $('gTripL').textContent='trip, '+(st.km?'km':'miles');$('gTotL').textContent='total, '+(st.km?'km':'miles');
-  $('gUnits').textContent=st.km?'Show mph':'Show km/h';$('calUnitL').textContent=st.km?'(metres)':'(feet)';
+  $('gUnits').textContent=st.km?'Show mph':'Show km/h';
   const has=v=>v!==null&&v!==undefined&&!Number.isNaN(v);
   $('vb').textContent=has(st.vb)?st.vb.toFixed(1):'--';
   $('bV').textContent=has(st.vb)?st.vb.toFixed(1):'--';
@@ -743,7 +736,7 @@ function frame(now){
     st.amps=.5+Math.abs(st.cur)*.16+accel-(slowing&&st.cur!==0?3:0);
     const pk=st.amps>st.cap/20?Math.pow(st.amps/(st.cap/20),.1):1;
     st.ah=Math.max(0,st.ah+(st.amps>0?st.amps*pk:st.amps*.9)*dt/3600);st.soc=Math.max(0,Math.min(100,100-st.ah/st.cap*100));
-    st.ips=Math.abs(st.cur)*1.76;const dm=st.ips*0.0254*dt;st.trip+=dm;st.odo+=dm;if(st.calOn)st.calPulses+=st.ips*dt/(Math.PI*5/8);
+    st.ips=Math.abs(st.cur)*1.76;const dm=st.ips*0.0254*dt;st.trip+=dm;st.odo+=dm;
     st.vb=(25.4-st.ah*.02-st.amps*.05)*(window.BATT_V||24)/24;st.watts=st.vb*st.amps;
     st.w=(st.stopping&&st.cur!==0?8:0)|(st.vb<23*(window.BATT_V||24)/24?1:0)|(st.soc<=50?32:0);
     updEngine();
@@ -766,7 +759,7 @@ function setMode(m){
 $('demo')&&$('demo').addEventListener('click',()=>{st.w=0;st.vb=25.4*(window.BATT_V||24)/24;st.ah=12.5;st.cap=window.BATT_AH||70;st.soc=null;st.rested=false;userClosed=true;clearTimeout(retryTimer);if(dev&&dev.gatt.connected)dev.gatt.disconnect();setMode('demo');setStatus('Demo mode: the train below is simulated.')});
 /* status packets from the main board */
 function onStatus(e){const d=e.target.value;
-      if(d.byteLength>=13&&d.getUint8(0)===2){st.odo=d.getUint32(1,true);st.trip=d.getUint32(5,true);st.cal=d.getUint16(9,true)/10000;st.mag=d.getUint8(11)||8;const f=d.getUint8(12);const was=st.calOn;st.calOn=!!(f&1);st.calBad=!!(f&2);if(was&&!st.calOn)calDone();return}
+      if(d.byteLength>=13&&d.getUint8(0)===2){st.odo=d.getUint32(1,true);st.trip=d.getUint32(5,true);st.cal=d.getUint16(9,true)/10000;st.mag=d.getUint8(11)||8;const f=d.getUint8(12);return}
       if(d.byteLength>=8&&d.getUint8(0)===3){onTemp(d);return}if(d.byteLength>=6&&d.getUint8(0)===4){onDiag(d);return}if(d.byteLength<13||d.getUint8(0)!==1)return;
       st.cur=d.getInt8(1);const w=d.getUint8(3);st.w=w;
       const cv=d.getUint16(4,true),da=d.getInt16(6,true),wt=d.getInt16(8,true),ah=d.getUint16(10,true);
@@ -818,19 +811,12 @@ $('bt').addEventListener('click',async()=>{
 setInterval(()=>{if(st.mode==='ble')send('K',true)},250);   /* v1.10.1: 4 a second, so one slow radio packet can't trip the 2 s failsafe */
 
 /* ---------- speed panel: units, trip reset, wheel calibration ---------- */
-$('gUnits').addEventListener('click',()=>{st.km=!st.km;try{localStorage.setItem('otc-units',st.km?'km':'mi')}catch(e){};const v=+$('calDist').value||0;$('calDist').value=Math.round(st.km?v*0.3048:v/0.3048);draw()});
+$('gUnits').addEventListener('click',()=>{st.km=!st.km;try{localStorage.setItem('otc-units',st.km?'km':'mi')}catch(e){};draw()});
 let tripTimer=null;
 $('gTripReset').addEventListener('click',()=>{const b=$('gTripReset');
   if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again';tripTimer=setTimeout(()=>{b.classList.remove('arm');b.textContent='Reset trip'},3000);return}
   clearTimeout(tripTimer);b.classList.remove('arm');b.textContent='Reset trip';send('O');st.trip=0;draw()});
-function calMsg(t){$('calMsg').textContent=t}
-function calDone(){$('calStart').disabled=false;$('calFinish').disabled=true;
-  calMsg(st.calBad?'Calibration rejected: too few pulses, or the result was more than 20% from the wheel size set in Settings. Check the distance and try again.':'Saved. Wheel calibration is now '+st.cal.toFixed(4)+'.')}
-$('calStart').addEventListener('click',()=>{st.calOn=true;st.calBad=false;st.calPulses=0;send('Q');$('calStart').disabled=true;$('calFinish').disabled=false;calMsg('Counting. Move the loco the measured distance, then press Finish.')});
-$('calFinish').addEventListener('click',()=>{const v=+$('calDist').value;if(!(v>0)){calMsg('Enter the distance first.');return}
-  const inches=Math.round(st.km?v/0.0254:v*12);send('W'+inches);
-  if(st.mode==='demo'){const nominal=Math.PI*(window.WHEEL_D||5)/(window.WHEEL_M||8),c=st.calPulses>=20?inches/(st.calPulses*nominal):0;st.calOn=false;if(c>0.8&&c<1.25){st.cal=c;st.calBad=false}else st.calBad=true;calDone()}
-  else calMsg('Working it out…')});
+
 
 /* ---------- battery gauge reset: tap twice so it can't happen by accident ---------- */
 let resetTimer=null;
@@ -1141,7 +1127,7 @@ function renderDrive(){
 /* readings that need optional parts: speed and distance (Hall sensor), Battery (INA228) */
 function renderGauges(){
   const h=!build.hall;
-  [$('gSpd').closest('.soc'),$('gTrip').parentElement,$('gTot').parentElement,$('gTripReset'),document.querySelector('details.cal')]
+  [$('gSpd').closest('.soc'),$('gTrip').parentElement,$('gTot').parentElement,$('gTripReset')]
     .forEach(e=>e.style.display=h?'none':'');             /* style, not hidden: these have their own display rules */
   $('gSpd').closest('.box').querySelector('h3').textContent=h?'Motor':'Speed and distance';
   $('bSoc').closest('.box').hidden=!build.ina;

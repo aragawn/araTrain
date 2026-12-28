@@ -15,7 +15,7 @@ Apple's browsers don't support Web Bluetooth.
   seconds, and stay, in amber, while a lost connection is being retried.
 - **Drive** screen (fits the screen, no scrolling): STOP and brake side by side, direction, throttle, your light and output buttons, and sound.
   Notices (no sound module, low battery, e-stop) appear in the strip under the rails, so the screen never jumps.
-- **Gauges** screen: speed, trip and total distance, wheel calibration, battery state of charge, volts, amps
+- **Gauges** screen: speed, trip and total distance, battery state of charge, volts, amps
   and watts.
 - **Settings** screen:
   - **Board build**: its own page, opened from Settings (the phone's back button returns). The basic main board

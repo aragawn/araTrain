@@ -300,7 +300,7 @@ function renderDrive(){
 /* readings that need optional parts: speed and distance (Hall sensor), Battery (INA228) */
 function renderGauges(){
   const h=!build.hall;
-  [$('gSpd').closest('.soc'),$('gTrip').parentElement,$('gTot').parentElement,$('gTripReset'),document.querySelector('details.cal')]
+  [$('gSpd').closest('.soc'),$('gTrip').parentElement,$('gTot').parentElement,$('gTripReset')]
     .forEach(e=>e.style.display=h?'none':'');             /* style, not hidden: these have their own display rules */
   $('gSpd').closest('.box').querySelector('h3').textContent=h?'Motor':'Speed and distance';
   $('bSoc').closest('.box').hidden=!build.ina;

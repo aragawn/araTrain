@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.21.0"
+APP_VERSION = "1.22.0"
 SRC = "template.html"
 OUT = "app"
 
@@ -345,7 +345,7 @@ page = f"""<!DOCTYPE html>
         <h3>Wheel sensor</h3>
         <label class="sl"><span id="wheelDiaLbl">Wheel diameter (inches)</span><input id="wheelDia" type="number" min="2" max="16" step="0.01" value="5" inputmode="decimal"></label>
         <label class="sl">Magnets per turn<input id="wheelMag" type="number" min="1" max="32" step="1" value="8" inputmode="numeric"></label>
-        <p class="hint">The wheel on the axle with the sensor wheel, measured across its tread, and how many magnets that axle carries. Speed and distance come from these. Changing either resets the wheel calibration, so calibrate again on the Gauges screen for the best accuracy. Kept on the locomotive (main board firmware v2.7 or later).</p>
+        <p class="hint">The wheel on the axle with the sensor wheel, measured across its tread, and how many magnets that axle carries. Speed and distance come from these, so measure the diameter carefully: 1% out on the diameter is 1% out on speed and distance. Kept on the locomotive (main board firmware v2.7 or later).</p>
         <p class="hint" id="wheelNote" hidden></p>
       </div>
   </div>
@@ -512,9 +512,17 @@ _snd_new = ("""            <div class="sndrow">
             </div>""")
 assert page.count(_snd_old) == 1, "sound buttons"
 page = page.replace(_snd_old, _snd_new)
-# v1.19: calibration and its demo work from the wheel set in Settings
-for _a, _b in (("more than 20% from a 5-inch wheel", "more than 20% from the wheel size set in Settings"),
-               ("const nominal=Math.PI*5/8,", "const nominal=Math.PI*(window.WHEEL_D||5)/(window.WHEEL_M||8),")):
+# v1.22: no wheel calibration: speed and distance come from the wheel diameter and magnet count in Settings
+_cal = re.search(r'\n\s*<details class="cal">.*?</details>', page, re.S)
+assert _cal, "calibration block"
+page = page[:_cal.start()] + page[_cal.end():]
+_cal = re.search(r"function calMsg\(t\).*?else calMsg\('Working it out…'\)\}\);", page, re.S)
+assert _cal, "calibration code"
+page = page[:_cal.start()] + page[_cal.end():]
+for _a, _b in ((";$('calUnitL').textContent=st.km?'(metres)':'(feet)'", ""),
+               (";const v=+$('calDist').value||0;$('calDist').value=Math.round(st.km?v*0.3048:v/0.3048)", ""),
+               ("if(st.calOn)st.calPulses+=st.ips*dt/(Math.PI*5/8);", ""),
+               ("const was=st.calOn;st.calOn=!!(f&1);st.calBad=!!(f&2);if(was&&!st.calOn)calDone();", "")):
     assert page.count(_a) == 1, _a
     page = page.replace(_a, _b)
 for _a, _b in (("$('demo').addEventListener(", "$('demo')&&$('demo').addEventListener("),
