@@ -31,7 +31,7 @@ PETG, or ASA for more heat resistance. No supports: the boxes print on their bas
 |---|---|---|
 | 8 | M3 × 6 screws | Boards to their posts (they thread into 2.5 mm pilot holes) |
 | 8 | M3 × 8 screws | Lids to their posts |
-| 4 | M3 × 16 socket head screws and M3 nuts | Joining the boxes, through both boxes' end blocks into the nut traps on the controller box (or fitting the end panel, with M3 × 8 screws) |
+| 4 | M3 × 16 socket head screws and M3 nuts | Joining the boxes, through both boxes' end blocks into the nut traps on the controller box (the end panel takes M3 × 12 screws into the same nuts) |
 | 8 | Screws to suit the surface | Through the ears |
 
 ## Assembly
