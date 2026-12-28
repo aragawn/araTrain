@@ -132,11 +132,13 @@ function renderLampLv(){
    The base page's own click handler (always forward) is dropped by replacing the button with a copy. */
 {const old=$('fwd'),fb=old.cloneNode(true);old.replaceWith(fb);
   const baseSetDir=setDir;
-  setDir=function(d){baseSetDir(d);
-    fb.textContent=d<0?'Reverse':'Forward';fb.classList.toggle('isrev',d<0);
+  const look=d=>{fb.textContent=d<0?'Reverse':'Forward';fb.classList.toggle('isrev',d<0);
     fb.setAttribute('aria-label','Direction: '+(d<0?'reverse. Press for forward':'forward. Press for reverse'))};
+  setDir=function(d){baseSetDir(d);look(d)};
   fb.addEventListener('click',()=>setDir(st.dir<0?1:-1));
-  setDir(st.dir<0?-1:1);}
+  /* v1.22.1: only the button's look at start-up. Calling setDir here drew the screen before the temperature
+     code below had loaded, which stopped the rest of the app's setup when a temperature probe was fitted */
+  look(st.dir<0?-1:1);}
 
 /* v1.17: the sound board's version comes in the board's info (main firmware v2.6). That info is read on
    connect; when the sound board comes or goes later (status flag 4), read it again. */

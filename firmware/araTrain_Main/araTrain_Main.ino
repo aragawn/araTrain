@@ -1,5 +1,5 @@
 /*
-  araTrain Main Controller - firmware v2.8 (7.25" gauge ride-on, SyRen 25)
+  araTrain Main Controller - firmware v2.9 (7.25" gauge ride-on, SyRen 25)
   -------------------------------------------------------------------------
   Arduino Nano ESP32. Handles everything that moves or must be safe:
     - Bluetooth Low Energy link to the phone app
@@ -102,7 +102,7 @@
             otherwise they apply at the next power-up.
     K       keep-alive (app sends every 500 ms)
   CONFIG characteristic (v1.5), read / write, up to 512 bytes:
-    read:   {"fw":"2.8","s":<sound firmware, 14 = v0.14, 0 = none (v2.6)>,"n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
+    read:   {"fw":"2.9","s":<sound firmware, 14 = v0.14, 0 = none (v2.6)>,"n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
     write:  the app's settings JSON (up to 440 bytes). Stored as-is; the board doesn't read it.
   STATUS notifies 17 bytes, little-endian (fits one BLE packet):
     [0] format 1   [1] speed % (int8)   [2] target (int8)   [3] warning bits
@@ -205,7 +205,7 @@ const float   CURRENT_LSB    = MAX_AMPS / 524288.0;   // INA228: max current / 2
 // v2.7: wheel diameter and magnets per turn are settings (app: Settings > Wheel sensor), saved in flash
 float   wheelDiaIn = 5.0;              // rolling diameter of the wheel on the sensed axle, inches
 int     magnets    = 8;                // magnets per turn of that axle
-uint32_t hallDebounceUs = 1500;        // ignore pulses closer than this; set from the two above (about 60 mph)
+uint32_t hallDebounceUs = 750;         // ignore pulses closer than this; set from the two above (about 150 mph, at most 1 ms)
 void wheelSetupChanged();
 const uint32_t HALL_TIMEOUT_US  = 1500000;// no pulse for 1.5 s = stopped
 const int     LOW_BATT_MAX   = 30;     // max speed % when battery is low
@@ -392,7 +392,7 @@ void settingsSave() {
 // What the app reads from the CONFIG characteristic
 void configPublish() {
   if (!configChar) return;
-  String j = "{\"fw\":\"2.8\",\"s\":" + String(soundFw) + ",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
+  String j = "{\"fw\":\"2.9\",\"s\":" + String(soundFw) + ",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
              ",\"c\":" + (appCfg.length() ? appCfg : String("0")) + "}";
   configChar->setValue((uint8_t*)j.c_str(), j.length());
 }
@@ -452,8 +452,11 @@ void tempUpdate(unsigned long now) {
 
 float nominalInchesPerPulse() { return PI * wheelDiaIn / magnets; }
 float inchesPerPulse() { return nominalInchesPerPulse(); }   // v2.8: no calibration factor; set the wheel diameter instead
-void  wheelSetupChanged() {            // v2.7: new wheel size or magnet count: pulses closer than 60 mph are noise
-  hallDebounceUs = (uint32_t)constrain(nominalInchesPerPulse() / 1056.0f * 1e6f, 200.0f, 5000.0f);
+void  wheelSetupChanged() {            // v2.7: new wheel size or magnet count sets the shortest gap between pulses
+  // v2.9: was 60 mph with a 5 ms ceiling, which could throw away every pulse while the wheel turned fast (a big
+  // wheel setting, or a drill on the bench) so speed read 0 until it slowed. Now 150 mph, and never over 1 ms:
+  // the Hall switch's output is clean, so this only has to stop a glitch counting twice
+  hallDebounceUs = (uint32_t)constrain(nominalInchesPerPulse() / 2640.0f * 1e6f, 100.0f, 1000.0f);
 }
 
 void IRAM_ATTR hallISR() {
@@ -903,7 +906,7 @@ void setup() {
     unsigned long t0 = millis();
     while (!Serial && millis() - t0 < 8000) delay(10);
     delay(300);
-    Serial.printf("\naraTrain firmware v2.8 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
+    Serial.printf("\naraTrain firmware v2.9 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
   }
   cmdQueue = xQueueCreate(16, 24);       // first: applyLights() below already queues a message for the sound board
   sndQueue = xQueueCreate(48, sizeof(SndMsg));   // v2.5: room for the per-sound volumes on connect
@@ -1028,16 +1031,17 @@ void loop() {
   static bool serialWas = false; static unsigned long lastBeat = 0;
   bool serialNow = (bool)Serial;
   if (serialNow && !serialWas) {
-    Serial.printf("\naraTrain firmware v2.8 running. Bluetooth %s as %s. Send \"reset ble\" to clear the name and PIN.\n",
+    Serial.printf("\naraTrain firmware v2.9 running. Bluetooth %s as %s. Send \"reset ble\" to clear the name and PIN.\n",
                   connected ? "connected" : "advertising", bleName.c_str());
     lastBeat = now;
   }
   serialWas = serialNow;
   if (serialNow && now - lastBeat >= 5000) {
     lastBeat = now;
-    Serial.printf("[%lu s] phone %s, longest gap between commands %lu ms, throttle %d, motor %.0f, e-stop %s%s\n",
+    Serial.printf("[%lu s] phone %s, longest gap between commands %lu ms, throttle %d, motor %.0f, e-stop %s%s, wheel pulses %lu, %.1f mph\n",
                   now / 1000, connected ? "connected" : "not connected", cmdGapMax, targetSpeed, currentSpeed,
-                  digitalRead(PIN_ESTOP) == HIGH ? "OPEN" : "closed", stopping ? ", stopping" : "");
+                  digitalRead(PIN_ESTOP) == HIGH ? "OPEN" : "closed", stopping ? ", stopping" : "",
+                  (unsigned long)hallCount, groundIps * 0.0568182f);
     cmdGapMax = 0;
   }
 
