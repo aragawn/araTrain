@@ -1,6 +1,6 @@
 # Wheel sensor
 
-A magnet wheel for the A3144E hall sensor that measures speed. It clamps round a 25 mm axle in two halves, so the wheels and bearings stay on. A key printed in the upper half's bore sits in the axle's 6 × 2.6 mm keyway, so the wheel can't slip round. Eight magnets every 45°, the main firmware's default (set the count in the app under Settings > Wheel sensor).
+A magnet wheel for the A3144E hall sensor that measures speed. It clamps round a 25 mm axle in two halves, so the wheels and bearings stay on. A key printed in the upper half's bore sits in the axle's 6 × 2.6 mm keyway, so the wheel can't slip round. Eight slots every 45°, each holding two magnets stacked together for a stronger field, the main firmware's default (set the count in the app under Settings > Wheel sensor).
 
 - **Magnet ring:** 56 mm across, with the magnets in closed slots under a 0.8 mm skin. A 3 × 1.8 mm slot behind each magnet, on the bolt side, lets you push it out with a pin or a small flat screwdriver.
 - **Clamp collar:** 46 mm across, beside the ring, with two M3 clamp screws.
@@ -38,7 +38,7 @@ The 3MF already has these settings.
 
 | Qty | Part | Where |
 |---|---|---|
-| 8 | Neodymium block magnet 10 × 5 × 2 mm (N35–N42), magnetised through the 2 mm | In the ring's slots |
+| 16 | Neodymium block magnet 10 × 5 × 2 mm (N35–N42), magnetised through the 2 mm | Two stacked in each of the ring's 8 slots |
 | 2 | M3 × 20 socket cap screw (ISO 4762) | Clamp, through the collar |
 | 2 | M3 nut, nylon-insert preferred | Clamp, in the lower half's hex traps |
 | 4 | M3 × 25 socket head cap screw (ISO 4762) | Cover, through the hub |
@@ -52,7 +52,7 @@ The 3MF already has these settings.
 ## Assembly
 
 1. **Mark the poles.** Mark the south pole of every magnet: the A3144E only switches on south. A compass's north end points at a south pole.
-2. **Fit the magnets.** Slide them into the slots from the outer face, the side away from the clamp bolts, with the south face toward the rim. Glue them in.
+2. **Fit the magnets.** Snap them together in pairs first: a pair that sticks has both magnets the same way round, so their fields add. Slide one pair into each slot from the outer face, the side away from the clamp bolts, with the south face toward the rim. Glue them in.
 3. **Fit the nuts.** Push the four M3 nuts into the hex recesses on the bolt-side face, and the two clamp nuts into the traps in the lower half.
 4. **Clamp it on.** Put the upper half on with its key in the axle's keyway, then the lower half under it. Fit the two M3 × 20 clamp screws. Their heads and nuts sit inside the collar, so nothing stands proud of the spinning hub. Tighten them evenly until the 0.6 mm gap closes and the wheel won't turn on the axle.
 5. **Fit the cover.** Fit the two cover halves over the slots, with their splits lined up with the hub's, and screw them on with the four M3 × 25 socket head screws. Their heads sit on the cover's face.
@@ -71,8 +71,8 @@ The box is sized for a KY-003 style board of 18.5 × 15 × 1.6 mm. Boards vary, 
 5. **Mount it.** Screw the base to a flat surface on the axlebox, so the box moves with the axle and the rim can't hit it when the springs move. Line the dot up with the middle of the magnet ring, and set the end wall **2.5–3 mm** from the rim.
 6. **Route the lead** away from the spinning hub, and clip it down, so a tug can't pull the plug off.
 
-At 3 mm, the sensor is about 5 mm from the magnets (the box wall plus the rim's 0.8 mm skin). That should still be within an A3144E's switching range with these magnets, but it's near the limit. Check it switches cleanly at every magnet before relying on it: turn the wheel by hand and watch the main board's LED flash purple on each one. If it misses any, close the gap.
+At 3 mm, the sensor is about 5 mm from the magnets (the box wall plus the rim's 0.8 mm skin). With two magnets stacked in each slot, that should be comfortably within an A3144E's switching range. Check it switches cleanly at every magnet before relying on it: turn the wheel by hand and watch the main board's LED flash purple on each one. If it misses any, close the gap.
 
-Enter your wheel's diameter and the number of magnets in the app under Settings > Wheel sensor (main firmware v2.7; older firmware assumes a 5" wheel and 8 magnets). Then run the wheel calibration on the Gauges screen to fine-tune it.
+Enter your wheel's diameter and the number of magnets in the app under Settings > Wheel sensor (main firmware v2.7; older firmware assumes a 5" wheel and 8 magnets). Speed and distance come straight from these, so measure the diameter across the tread carefully: 1 % out on the diameter is 1 % out on speed and distance.
 
 Have someone qualified check the design before it's used on a ride-on loco.

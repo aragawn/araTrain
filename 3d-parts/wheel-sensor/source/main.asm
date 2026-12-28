@@ -10,6 +10,9 @@ assembly "araTrain axle sensor wheel" {
   joint on_axle = fixed(lower.base, axle.base, same_way: true)
   use magnets = part("magnet.part", copies: 8)
   joint seated = fixed(lower.pocket_floors, magnets.seat)
+  // two magnets in each slot, stacked the same way round so they add together
+  use top_magnets = part("magnet.part", copies: 8)
+  joint stacked = fixed(lower.pocket_tops, top_magnets.seat)
   use screw_a = part("screw.part")
   joint screw_a_in = fixed(upper.head_seat_a, screw_a.under_head)
   use screw_b = part("screw.part")

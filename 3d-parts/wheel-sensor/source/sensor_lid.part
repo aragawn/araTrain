@@ -39,7 +39,8 @@ part "Hall sensor box lid" {
   sketch peg_plan on xy(box_h) {
     pegs = circle(d: 2 mm, center: [box.wall + box.wire_room + box.board_l / 2, inner_w / 2 - 1.3 mm]) + circle(d: 2 mm, center: [box.wall + box.wire_room + box.board_l / 2, -inner_w / 2 + 1.3 mm])
   }
-  pegs = extrude(peg_plan, box_h - board_top - 0.1 mm, down: true)
+  // why: 1 mm shorter than the board, as the user asked, so they no longer press on it hard
+  pegs = extrude(peg_plan, box_h - board_top - 1.1 mm, down: true)
 
   // why: the user has socket head screws, not countersunk ones: M2.5 x 8 cap screws pass through and their heads sit on the lid
   screw_holes = hole(lid.end, at: [boss_a, boss_b], d: 2.9 mm)
