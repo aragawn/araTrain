@@ -1,0 +1,39 @@
+partdown 3
+part "araTrain main board v2.3" {
+  material "FR4" (density: 1850 kg/m3)
+  color "#1f6e3a"
+  bought
+  designation "araTrain controller board v2.3, 100 x 100 mm, with its parts fitted"
+
+  // rough: the board's outline and holes are exact (from its KiCad file); the parts on it are simple blocks
+  // in their KiCad places, at about their height, to show what the box must clear
+  sketch pcb_plan on xy { outline = rect(100 mm, 100 mm, corner: 4 mm) }
+  pcb = extrude(pcb_plan, 1.6 mm)
+  mount_holes = hole(pcb.end, at: [[-46 mm, -46 mm], [46 mm, -46 mm], [-46 mm, 46 mm], [46 mm, 46 mm]], d: 3.2 mm)
+  // terminal blocks: top edge (24 V in, 24 V out, 12 V in), left edge, bottom edge
+  sketch terminal_plan on pcb.end {
+    terms = rect(11 mm, 9 mm, center: [-38.5 mm, 43 mm]) + rect(11 mm, 9 mm, center: [-6.5 mm, 43 mm]) + rect(11 mm, 9 mm, center: [6.5 mm, 43 mm]) + rect(9 mm, 16 mm, center: [-43.5 mm, 29.4 mm]) + rect(9 mm, 11 mm, center: [-43.5 mm, 15.3 mm]) + rect(9 mm, 16 mm, center: [-43.5 mm, 1.2 mm]) + rect(9 mm, 16 mm, center: [-43.5 mm, -15.4 mm]) + rect(9 mm, 16 mm, center: [-43.5 mm, -32 mm]) + rect(66 mm, 9 mm, center: [7.5 mm, -43.5 mm])
+  }
+  terminals = extrude(terminal_plan, 11 mm)
+  color terminals.sides "#2c8a4a"
+  color terminals.end "#2c8a4a"
+  // Nano ESP32 on its socket, top right, USB-C toward the top edge
+  sketch nano_plan on pcb.end { nano = rect(19 mm, 46 mm, center: [30.4 mm, 23.2 mm]) }
+  nano = extrude(nano_plan, 13 mm)
+  color nano.sides "#1d2a44"
+  color nano.end "#1d2a44"
+  // three LDD-350L LED drivers, fuse holders, relay
+  sketch tall_plan on pcb.end {
+    parts = rect(11 mm, 23.6 mm, center: [-14.8 mm, 2.4 mm]) + rect(11 mm, 23.6 mm, center: [-1.8 mm, 2.4 mm]) + rect(11 mm, 23.6 mm, center: [11.2 mm, 2.4 mm]) + rect(17 mm, 7.7 mm, center: [-20 mm, 43.6 mm]) + rect(17 mm, 7.7 mm, center: [-16 mm, 33.6 mm]) + rect(17 mm, 7.7 mm, center: [2 mm, 33.6 mm]) + rect(17 mm, 7.7 mm, center: [-25 mm, 33.6 mm]) + rect(21 mm, 10.6 mm, center: [36.5 mm, -32.2 mm])
+  }
+  tall = extrude(tall_plan, 12 mm)
+  color tall.sides "#20242a"
+  color tall.end "#20242a"
+  // the right-angle header to the sound board sticks out past the right edge
+  sketch header_plan on pcb.end { header = rect(11.8 mm, 21.4 mm, center: [50.7 mm, 21.1 mm]) }
+  header = extrude(header_plan, 2.5 mm)
+  color header.sides "#20242a"
+  color header.end "#20242a"
+
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

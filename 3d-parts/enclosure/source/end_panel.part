@@ -1,0 +1,32 @@
+partdown 3
+part "Controller box end panel" {
+  material "PETG"
+  color "#2f6db5"
+  made by print(walls: 3, infill: 25)
+  or made by laser, material "Acrylic"
+
+  // why: closes the open end when no second box is joined on, using the same four joining screws. A hood over
+  // the header covers its pins, which stick out 6 mm past the end
+  use box = part("enclosure_base.part")
+  param panel_t = 3 mm in 2..5 mm "Panel thickness"
+  let in_half = box.board / 2 + box.gap
+  let box_h = box.floor_t + box.standoff_h + 1.6 mm + box.clear
+  let jy = in_half + box.wall + 3 mm
+  let jz1 = 9 mm
+  let jz2 = box_h - 7 mm
+  let lid_t = 3 mm
+
+  sketch panel_plan on yz(box.open_x) { outline = rect(2 * (jy + 3 mm), box_h + lid_t, center: [0, (box_h + lid_t) / 2], corner: 1.5 mm) }
+  panel = extrude(panel_plan, panel_t)
+  let pcb_top = box.floor_t + box.standoff_h + 1.6 mm
+  sketch hood_plan on panel.end { hood = rect(26 mm, 9 mm, center: [21.1 mm, pcb_top + 1.5 mm], corner: 1.5 mm) }
+  hood = extrude(hood_plan, 5 mm)
+  sketch space_plan on yz(box.open_x + 7.5 mm) { space = rect(23 mm, 6 mm, center: [21.1 mm, pcb_top + 1.5 mm]) }
+  hood_space = cut(space_plan, depth: 7.5 mm)
+  screw_holes = hole(panel.end, at: [[jy, jz1], [jy, jz2], [-jy, jz1], [-jy, jz2]], d: 3.4 mm)
+  out_edge = chamfer(edges(panel.end, panel.sides), 0.8 mm)
+
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  // prints on its inner face, so the hood grows straight up
+  frame print_bed = place(panel.start, at: [0, 0])
+}

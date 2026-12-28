@@ -1,0 +1,108 @@
+partdown 3
+part "Controller box" {
+  material "PETG"
+  color "#2f6db5"
+  made by print(walls: 3, infill: 25)
+  or made by print, material "ASA"
+  or made by print(process: "SLS"), material "PA12"
+
+  // the araTrain main board v2.3 is 100 x 100 mm, with M3 holes 4 mm in from each corner
+  param board = 100 mm "Board size"
+  param gap = 1 mm in 0.5..3 mm "Gap round the board"
+  param wall = 2.5 mm in 2..4 mm "Wall thickness"
+  param floor_t = 2.5 mm in 2..4 mm "Floor thickness"
+  param standoff_h = 6 mm in 4..12 mm "Board height above the floor"
+  // rough: room for the Nano ESP32 on its socket, the drivers, fuses and terminal blocks
+  param clear = 25 mm in 15..40 mm "Room above the board"
+  // why: the right end is open, so the sound board's box can join on or a panel close it. With the header plugged
+  // into the sound board, the two boards sit about 1.1 mm apart: the boxes meet midway between them
+  param open_x = 50.55 mm in 50.3..60 mm "Open end, from the board's centre"
+
+  let pcb_t = 1.6 mm
+  let half = board / 2
+  let in_half = half + gap
+  let x0 = -in_half - wall
+  let box_h = floor_t + standoff_h + pcb_t + clear
+  let pcb_top = floor_t + standoff_h + pcb_t
+  let hole_at = half - 4 mm
+  let block_x0 = open_x - 8 mm
+
+  sketch shell_plan on xy { outline = rect(open_x - x0, 2 * (in_half + wall), center: [(open_x + x0) / 2, 0], corner: 1 mm) }
+  shell = extrude(shell_plan, box_h)
+  // why: open at the right end: the cut runs past it
+  sketch inside_plan on xy(box_h) { inside = rect(open_x + 5 mm + in_half, 2 * in_half, center: [(open_x + 5 mm - in_half) / 2, 0]) }
+  hollow = cut(inside_plan, depth: box_h - floor_t)
+
+  // the board sits on four posts at its corner holes; M3 screws thread into the 2.5 mm pilots
+  sketch post_plan on xy(floor_t) {
+    posts = circle(d: 7 mm, center: [-hole_at, -hole_at]) + circle(d: 7 mm, center: [hole_at, -hole_at]) + circle(d: 7 mm, center: [-hole_at, hole_at]) + circle(d: 7 mm, center: [hole_at, hole_at])
+  }
+  posts = extrude(post_plan, standoff_h)
+  post_pilots = hole(posts.end, at: [[-hole_at, -hole_at], [hole_at, -hole_at], [-hole_at, hole_at], [hole_at, hole_at]], d: 2.5 mm, depth: 8 mm)
+
+  // why: the user wanted long slots for the wires, one along each row of terminal blocks. They're open at the top, so
+  // the wires drop in from above and the lid's tongues close them down to an 11 mm opening (and no long bridge to print)
+  // top edge: 24 V in, 24 V out and 12 V in
+  sketch top_slot_plan on xz(-in_half) { top_slot = rect(56 mm, box_h - pcb_top + 2 mm, center: [-14.5 mm, (box_h + pcb_top + 2 mm) / 2], corner: 2 mm) }
+  top_slot = cut(top_slot_plan, depth: wall)
+  // left edge: SyRen, SyRen 2, temperatures and wheel sensor
+  sketch left_slot_plan on yz(-in_half) { left_slot = rect(73 mm, box_h - pcb_top + 2 mm, center: [1 mm, (box_h + pcb_top + 2 mm) / 2], corner: 2 mm) }
+  left_slot = cut(left_slot_plan, depth: wall)
+  // bottom edge: e-stop, lamps and relay
+  sketch bottom_slot_plan on xz(in_half + wall) { bottom_slot = rect(66 mm, box_h - pcb_top + 2 mm, center: [8.5 mm, (box_h + pcb_top + 2 mm) / 2], corner: 2 mm) }
+  bottom_slot = cut(bottom_slot_plan, depth: wall)
+  // the Nano ESP32's USB-C socket, for flashing firmware with the lid on
+  sketch usb_plan on xz(-in_half) { usb = rect(13 mm, 9 mm, center: [30.4 mm, pcb_top + 11.7 mm], corner: 2 mm) }
+  usb_hole = cut(usb_plan, depth: wall)
+
+  // why: the user wanted flanges with screw holes to fix the box down: two ears each side, clear of the joining blocks
+  sketch ear_plan on xy {
+    ears = slot(from: [-35 mm, in_half + wall - 1 mm], to: [-35 mm, in_half + wall + 4.5 mm], width: 12 mm) + slot(from: [25 mm, in_half + wall - 1 mm], to: [25 mm, in_half + wall + 4.5 mm], width: 12 mm) + slot(from: [-35 mm, -in_half - wall + 1 mm], to: [-35 mm, -in_half - wall - 4.5 mm], width: 12 mm) + slot(from: [25 mm, -in_half - wall + 1 mm], to: [25 mm, -in_half - wall - 4.5 mm], width: 12 mm)
+  }
+  ears = extrude(ear_plan, 3 mm)
+  ear_holes = hole(ears.end, at: [[-35 mm, in_half + wall + 4.5 mm], [25 mm, in_half + wall + 4.5 mm], [-35 mm, -in_half - wall - 4.5 mm], [25 mm, -in_half - wall - 4.5 mm]], d: 3.4 mm)
+
+  // why: the user wanted screwed tabs to join a second box on the open end: a block each side, with two M3 holes along the box
+  sketch block_plan on xy {
+    blocks = rect(8 mm, 6 mm, center: [open_x - 4 mm, in_half + wall + 3 mm]) + rect(8 mm, 6 mm, center: [open_x - 4 mm, -in_half - wall - 3 mm])
+  }
+  blocks = extrude(block_plan, box_h - 3 mm)
+  let jy = in_half + wall + 3 mm
+  let jz1 = 9 mm
+  let jz2 = box_h - 7 mm
+  sketch join_hole_plan on yz(open_x) {
+    join_holes = circle(d: 3.4 mm, center: [jy, jz1]) + circle(d: 3.4 mm, center: [jy, jz2]) + circle(d: 3.4 mm, center: [-jy, jz1]) + circle(d: 3.4 mm, center: [-jy, jz2])
+  }
+  join_holes = cut(join_hole_plan, depth: 8 mm)
+  // M3 nuts sit in traps on the blocks' inner ends
+  sketch nut_plan on yz(block_x0 + 2.6 mm) {
+    nuts = move(ngon(6, across: 5.7 mm), by: [jy, jz1]) + move(ngon(6, across: 5.7 mm), by: [jy, jz2]) + move(ngon(6, across: 5.7 mm), by: [-jy, jz1]) + move(ngon(6, across: 5.7 mm), by: [-jy, jz2])
+  }
+  nut_traps = cut(nut_plan, depth: 2.6 mm)
+
+  // four posts take the lid's M3 screws. They hang from the walls above the board, each on a 45 deg wedge that
+  // prints without support: against the end wall at the closed end, and against the side walls at the open end
+  let lid_l = -in_half + 3 mm
+  let lid_r = open_x - 4.5 mm
+  let lid_y = in_half - 3 mm
+  sketch end_hang_plan on xy(box_h - 10 mm) { end_hangers = circle(d: 8 mm, center: [lid_r, lid_y]) + circle(d: 8 mm, center: [lid_r, -lid_y]) }
+  end_hangers = extrude(end_hang_plan, 10 mm)
+  let side_wedge = [[in_half, box_h - 10 mm], [lid_y - 4 mm, box_h - 10 mm], [in_half, box_h - 10 mm - (in_half - lid_y + 4 mm)]]
+  sketch side_wedge_plan on yz(lid_r - 4 mm) { side_wedges = polygon(side_wedge) + mirror(polygon(side_wedge), across: y) }
+  end_wedges = extrude(side_wedge_plan, 8 mm)
+  sketch hang_plan on xy(box_h - 10 mm) { hangers = circle(d: 8 mm, center: [lid_l, lid_y]) + circle(d: 8 mm, center: [lid_l, -lid_y]) }
+  hangers = extrude(hang_plan, 10 mm)
+  // a 45 deg wedge under each, against the left wall
+  let wedge_pts = [[-in_half, box_h - 10 mm], [lid_l + 4 mm, box_h - 10 mm], [-in_half, box_h - 10 mm - (lid_l + 4 mm + in_half)]]
+  sketch wedge_plan on xz(-in_half) { wedge = polygon(wedge_pts) }
+  wedge_back = extrude(wedge_plan, 7 mm)
+  sketch wedge_plan2 on xz(in_half - 7 mm) { wedge = polygon(wedge_pts) }
+  wedge_front = extrude(wedge_plan2, 7 mm)
+  lid_pilots = hole(shell.top, at: [[lid_l, lid_y], [lid_l, -lid_y], [lid_r, lid_y], [lid_r, -lid_y]], d: 2.5 mm, depth: 10 mm)
+
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame board_seat = place(origin: [0, 0, floor_t + standoff_h], z: [0, 0, 1], x: [1, 0, 0])
+  frame lid_seat = place(origin: [0, 0, box_h], z: [0, 0, 1], x: [1, 0, 0])
+  frame open_end = place(origin: [open_x, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+  frame print_bed = place(shell.bottom, at: [0, 0])
+}

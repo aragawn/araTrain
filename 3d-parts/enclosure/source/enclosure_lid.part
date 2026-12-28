@@ -1,0 +1,39 @@
+partdown 3
+part "Controller box lid" {
+  material "PETG"
+  color "#2f6db5"
+  made by print(walls: 3, infill: 25)
+  or made by print, material "ASA"
+  or made by laser, material "Acrylic"
+
+  use box = part("enclosure_base.part")
+  param lid_t = 3 mm in 2..5 mm "Lid thickness"
+
+  let in_half = box.board / 2 + box.gap
+  let x0 = -in_half - box.wall
+  let lid_l = -in_half + 3 mm
+  let lid_r = box.open_x - 4 mm
+  let lid_y = in_half - 3 mm
+
+  sketch lid_plan on xy { outline = rect(box.open_x - x0, 2 * (in_half + box.wall), center: [(box.open_x + x0) / 2, 0], corner: 1 mm) }
+  lid = extrude(lid_plan, lid_t)
+  // a rim inside the three walls keeps the lid in line; it stops short of the screw posts
+  sketch rim_plan on xy {
+    rim = rect(box.open_x - 10 mm + in_half - 0.4 mm, 2 * in_half - 0.4 mm, center: [(box.open_x - 10 mm - in_half) / 2, 0]) - rect(box.open_x - 10 mm + in_half - 3.6 mm, 2 * in_half - 3.6 mm, center: [(box.open_x - 10 mm - in_half) / 2 + 1.6 mm, 0]) - circle(d: 9 mm, center: [lid_l, lid_y]) - circle(d: 9 mm, center: [lid_l, -lid_y])
+  }
+  rim = extrude(rim_plan, 1.5 mm, down: true)
+  // tongues close the top of each wire slot, leaving an 11 mm opening above the board
+  let pcb_top = box.floor_t + box.standoff_h + 1.6 mm
+  let box_h = pcb_top + box.clear
+  let t_depth = box_h - pcb_top - 11 mm
+  sketch tongue_plan on xy {
+    tongues = rect(55.4 mm, box.wall - 0.2 mm, center: [-14.5 mm, in_half + box.wall / 2]) + rect(box.wall - 0.2 mm, 72.4 mm, center: [x0 + box.wall / 2, 1 mm]) + rect(65.4 mm, box.wall - 0.2 mm, center: [8.5 mm, -in_half - box.wall / 2])
+  }
+  tongues = extrude(tongue_plan, t_depth, down: true)
+  screw_holes = hole(lid.end, at: [[lid_l, lid_y], [lid_l, -lid_y], [lid_r, lid_y], [lid_r, -lid_y]], d: 3.4 mm)
+  top_edge = chamfer(edges(lid.end, lid.sides), 0.8 mm)
+
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame screw_seats = axis(screw_holes, at: lid.end)
+  frame print_bed = place(lid.end, at: [0, 0])
+}

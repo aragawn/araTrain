@@ -1,0 +1,38 @@
+partdown 3
+part "Sound box lid" {
+  material "PETG"
+  color "#2f6db5"
+  made by print(walls: 3, infill: 25)
+  or made by print, material "ASA"
+  or made by laser, material "Acrylic"
+
+  use box = part("enclosure_base.part")
+  let wall = box.wall
+  let in_half = box.board / 2 + box.gap
+  let open_x = -box.open_x
+  let x1 = in_half + wall
+  let pcb_top = box.floor_t + box.standoff_h + 1.6 mm
+  let box_h = pcb_top + box.clear
+  let lid_l = open_x + 4.5 mm
+  let lid_r = in_half - 3 mm
+  let lid_y = in_half - 3 mm
+  let t_depth = box_h - pcb_top - 11 mm
+
+  sketch lid_plan on xy { outline = rect(x1 - open_x, 2 * (in_half + wall), center: [(x1 + open_x) / 2, 0], corner: 1 mm) }
+  lid = extrude(lid_plan, 3 mm)
+  // a rim inside the walls keeps the lid in line; it stops short of the screw posts
+  sketch rim_plan on xy {
+    rim = rect(in_half - open_x - 10 mm - 0.4 mm, 2 * in_half - 0.4 mm, center: [(in_half + open_x + 10 mm) / 2, 0]) - rect(in_half - open_x - 10 mm - 3.6 mm, 2 * in_half - 3.6 mm, center: [(in_half + open_x + 10 mm) / 2 - 1.6 mm, 0]) - circle(d: 9 mm, center: [lid_r, lid_y]) - circle(d: 9 mm, center: [lid_r, -lid_y])
+  }
+  rim = extrude(rim_plan, 1.5 mm, down: true)
+  // tongues close the top of each wire slot, leaving an 11 mm opening above the board
+  sketch tongue_plan on xy {
+    tongues = rect(33.4 mm, wall - 0.2 mm, center: [-23 mm, in_half + wall / 2]) + rect(wall - 0.2 mm, 21.4 mm, center: [x1 - wall / 2, 31 mm]) + rect(wall - 0.2 mm, 39.4 mm, center: [x1 - wall / 2, -22 mm]) + rect(79.4 mm, wall - 0.2 mm, center: [2 mm, -in_half - wall / 2])
+  }
+  tongues = extrude(tongue_plan, t_depth, down: true)
+  screw_holes = hole(lid.end, at: [[lid_l, lid_y], [lid_l, -lid_y], [lid_r, lid_y], [lid_r, -lid_y]], d: 3.4 mm)
+  top_edge = chamfer(edges(lid.end, lid.sides), 0.8 mm)
+
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(lid.end, at: [0, 0])
+}

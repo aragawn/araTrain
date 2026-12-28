@@ -1,0 +1,88 @@
+partdown 3
+part "Sound box" {
+  material "PETG"
+  color "#2f6db5"
+  made by print(walls: 3, infill: 25)
+  or made by print, material "ASA"
+  or made by print(process: "SLS"), material "PA12"
+
+  // why: the same style as the controller box, mirrored: open at its left end, where it joins the controller box,
+  // with the sound board plugged onto the main board's header. Sizes come from the controller box
+  use box = part("enclosure_base.part")
+  let wall = box.wall
+  let floor_t = box.floor_t
+  let half = box.board / 2
+  let in_half = half + box.gap
+  let open_x = -box.open_x
+  let x1 = in_half + wall
+  let box_h = floor_t + box.standoff_h + 1.6 mm + box.clear
+  let pcb_top = floor_t + box.standoff_h + 1.6 mm
+  let hole_at = half - 4 mm
+
+  sketch shell_plan on xy { outline = rect(x1 - open_x, 2 * (in_half + wall), center: [(x1 + open_x) / 2, 0], corner: 1 mm) }
+  shell = extrude(shell_plan, box_h)
+  sketch inside_plan on xy(box_h) { inside = rect(in_half - open_x + 5 mm, 2 * in_half, center: [(in_half + open_x - 5 mm) / 2, 0]) }
+  hollow = cut(inside_plan, depth: box_h - floor_t)
+
+  // the sound board v1.4 is 100 x 100 mm with the same corner holes as the main board
+  sketch post_plan on xy(floor_t) {
+    posts = circle(d: 7 mm, center: [-hole_at, -hole_at]) + circle(d: 7 mm, center: [hole_at, -hole_at]) + circle(d: 7 mm, center: [-hole_at, hole_at]) + circle(d: 7 mm, center: [hole_at, hole_at])
+  }
+  posts = extrude(post_plan, box.standoff_h)
+  post_pilots = hole(posts.end, at: [[-hole_at, -hole_at], [hole_at, -hole_at], [-hole_at, hole_at], [hole_at, hole_at]], d: 2.5 mm, depth: 8 mm)
+
+  // wire slots, open at the top like the controller box's, closed down to 11 mm by the lid's tongues
+  // top edge: the I2C header and the Nano ESP32's USB-C
+  sketch top_slot_plan on xz(-in_half) { top_slot = rect(34 mm, box_h - pcb_top + 2 mm, center: [-23 mm, (box_h + pcb_top + 2 mm) / 2], corner: 2 mm) }
+  top_slot = cut(top_slot_plan, depth: wall)
+  // right edge: the microSD card, and the amplifier's power and speaker wires
+  sketch right_slot_plan on yz(in_half + wall) {
+    right_slots = rect(22 mm, box_h - pcb_top + 2 mm, center: [31 mm, (box_h + pcb_top + 2 mm) / 2], corner: 2 mm) + rect(40 mm, box_h - pcb_top + 2 mm, center: [-22 mm, (box_h + pcb_top + 2 mm) / 2], corner: 2 mm)
+  }
+  right_slots = cut(right_slot_plan, depth: wall)
+  // bottom edge: the LED 4 terminal and the amplifier
+  sketch bottom_slot_plan on xz(in_half + wall) { bottom_slot = rect(80 mm, box_h - pcb_top + 2 mm, center: [2 mm, (box_h + pcb_top + 2 mm) / 2], corner: 2 mm) }
+  bottom_slot = cut(bottom_slot_plan, depth: wall)
+
+  // two screw ears each side, as on the controller box
+  sketch ear_plan on xy {
+    ears = slot(from: [-20 mm, in_half + wall - 1 mm], to: [-20 mm, in_half + wall + 4.5 mm], width: 12 mm) + slot(from: [30 mm, in_half + wall - 1 mm], to: [30 mm, in_half + wall + 4.5 mm], width: 12 mm) + slot(from: [-20 mm, -in_half - wall + 1 mm], to: [-20 mm, -in_half - wall - 4.5 mm], width: 12 mm) + slot(from: [30 mm, -in_half - wall + 1 mm], to: [30 mm, -in_half - wall - 4.5 mm], width: 12 mm)
+  }
+  ears = extrude(ear_plan, 3 mm)
+  ear_holes = hole(ears.end, at: [[-20 mm, in_half + wall + 4.5 mm], [30 mm, in_half + wall + 4.5 mm], [-20 mm, -in_half - wall - 4.5 mm], [30 mm, -in_half - wall - 4.5 mm]], d: 3.4 mm)
+
+  // the joining blocks meet the controller box's; M3 x 16 screws go through both, into its nut traps
+  let jy = in_half + wall + 3 mm
+  let jz1 = 9 mm
+  let jz2 = box_h - 7 mm
+  sketch block_plan on xy { blocks = rect(8 mm, 6 mm, center: [open_x + 4 mm, jy]) + rect(8 mm, 6 mm, center: [open_x + 4 mm, -jy]) }
+  blocks = extrude(block_plan, box_h - 3 mm)
+  sketch join_hole_plan on yz(open_x + 8 mm) {
+    join_holes = circle(d: 3.4 mm, center: [jy, jz1]) + circle(d: 3.4 mm, center: [jy, jz2]) + circle(d: 3.4 mm, center: [-jy, jz1]) + circle(d: 3.4 mm, center: [-jy, jz2])
+  }
+  join_holes = cut(join_hole_plan, depth: 8 mm)
+
+  // lid posts hang from the walls on 45 deg wedges, as on the controller box
+  let lid_l = open_x + 4.5 mm
+  let lid_r = in_half - 3 mm
+  let lid_y = in_half - 3 mm
+  sketch hang_plan on xy(box_h - 10 mm) {
+    hangers = circle(d: 8 mm, center: [lid_l, lid_y]) + circle(d: 8 mm, center: [lid_l, -lid_y]) + circle(d: 8 mm, center: [lid_r, lid_y]) + circle(d: 8 mm, center: [lid_r, -lid_y])
+  }
+  hangers = extrude(hang_plan, 10 mm)
+  let side_wedge = [[in_half, box_h - 10 mm], [lid_y - 4 mm, box_h - 10 mm], [in_half, box_h - 10 mm - (in_half - lid_y + 4 mm)]]
+  sketch side_wedge_plan on yz(lid_l - 4 mm) { side_wedges = polygon(side_wedge) + mirror(polygon(side_wedge), across: y) }
+  open_wedges = extrude(side_wedge_plan, 8 mm)
+  let end_wedge = [[in_half, box_h - 10 mm], [lid_r - 4 mm, box_h - 10 mm], [in_half, box_h - 10 mm - (in_half - lid_r + 4 mm)]]
+  sketch end_wedge_plan on xz(-in_half) { end_wedge = polygon(end_wedge) }
+  end_wedge_back = extrude(end_wedge_plan, 7 mm)
+  sketch end_wedge_plan2 on xz(in_half - 7 mm) { end_wedge = polygon(end_wedge) }
+  end_wedge_front = extrude(end_wedge_plan2, 7 mm)
+  lid_pilots = hole(shell.top, at: [[lid_l, lid_y], [lid_l, -lid_y], [lid_r, lid_y], [lid_r, -lid_y]], d: 2.5 mm, depth: 10 mm)
+
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame board_seat = place(origin: [0, 0, floor_t + box.standoff_h], z: [0, 0, 1], x: [1, 0, 0])
+  frame lid_seat = place(origin: [0, 0, box_h], z: [0, 0, 1], x: [1, 0, 0])
+  frame open_end = place(origin: [open_x, 0, 0], z: [-1, 0, 0], x: [0, 1, 0])
+  frame print_bed = place(shell.bottom, at: [0, 0])
+}

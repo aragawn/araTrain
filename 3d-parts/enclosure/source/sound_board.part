@@ -1,0 +1,31 @@
+partdown 3
+part "araTrain sound board v1.4" {
+  material "FR4" (density: 1850 kg/m3)
+  color "#1f6e3a"
+  bought
+  designation "araTrain sound board v1.4, 100 x 100 mm, with its modules fitted"
+
+  // rough: the outline and holes are exact (from its KiCad file); the modules are simple blocks in their places
+  sketch pcb_plan on xy { outline = rect(100 mm, 100 mm, corner: 4 mm) }
+  pcb = extrude(pcb_plan, 1.6 mm)
+  mount_holes = hole(pcb.end, at: [[-46 mm, -46 mm], [46 mm, -46 mm], [-46 mm, 46 mm], [46 mm, 46 mm]], d: 3.2 mm)
+  // the socket the main board's header plugs into, on the left edge (drawn behind the pins that enter it)
+  sketch socket_plan on pcb.end { socket = rect(5.4 mm, 21.4 mm, center: [-41.7 mm, 21.1 mm]) }
+  socket = extrude(socket_plan, 8.5 mm)
+  color socket.sides "#20242a"
+  color socket.end "#20242a"
+  // Nano ESP32, amplifier, DAC, microSD reader, LED driver, terminal block
+  sketch mod_plan on pcb.end {
+    mods = rect(19 mm, 46 mm, center: [-15 mm, 23.2 mm]) + rect(54.3 mm, 41.6 mm, center: [14.15 mm, -24.9 mm]) + rect(34 mm, 23 mm, center: [15.9 mm, 9.6 mm]) + rect(32.2 mm, 25.9 mm, center: [25.8 mm, 34.65 mm]) + rect(10.9 mm, 23.6 mm, center: [-30.55 mm, -23.4 mm]) + rect(11 mm, 11 mm, center: [-30.5 mm, -43.3 mm])
+  }
+  mods = extrude(mod_plan, 14 mm)
+  color mods.sides "#1d2a44"
+  color mods.end "#1d2a44"
+  // the 470 uF capacitor, the tallest part
+  sketch cap_plan on pcb.end { cap = circle(d: 10 mm, center: [-30.5 mm, 11.6 mm]) }
+  cap = extrude(cap_plan, 20 mm)
+  color cap.sides "#2a2d33"
+  color cap.end "#9aa0a8"
+
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
