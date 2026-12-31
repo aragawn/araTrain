@@ -361,7 +361,7 @@ note(690, DY - 26, "DCC firmware still to come", "start", cls="n")
 for x in (510, 570):
     wire("i2c", [(x, 926 if x == 570 else 938), (x, 1090)])
 A('<g transform="translate(0,30)">')
-A('<rect class="grp opt" x="8" y="948" width="1244" height="490" rx="14"/>')
+A('<rect class="grp opt" x="8" y="948" width="1244" height="850" rx="14"/>')
 note(22, 970, "Expansion board v2.0 (optional)", cls="h")
 A('<rect class="bx" x="470" y="908" width="230" height="60" rx="8"/>')
 A('<path class="w g" d="M470,939 H700" stroke-dasharray="4 3"/>')
@@ -394,21 +394,22 @@ flag(1110, EY, "J1 · 12V OUT", "v12")
 dot(1010, EY, "v12")
 wire("v12", [(1010, EY), (1010, 1030), (660, 1030), (660, 1080), (640, 1080)])
 
-NX1, NY1, NY2 = 440, 1060, 1380
+NX1, NY1, NY2 = 440, 1060, 1750
 box(440, NY1, 200, NY2 - NY1, "Nano ESP32", "expansion")
 pin(510, NY1, "A4", "t"); pin(570, NY1, "A5", "t")
 pin(640, 1080, "VIN", "r")
 pin(620, NY2, "GND", "b"); wire("g", [(620, NY2), (620, NY2 + 6)]); gnd(620, NY2 + 6)
 
-# LED drivers 3-6 (one drawn): LED V IN (J2, 6-36 V, separate from the 12 V) -> F1-F4 -> U1-U4
-pin(640, 1122, "D3", "r")
-lamp(1122, [(640, 1122)], "LED 3: 2 × 1 W LED", "lampA", "U1", "J6", ("LED V IN · J2 · 6–36 V", "v24f"), "F1",
-     notes=("−Vout never to ground",))
-note(652, 1198, "LED 3–6: D3, D2, D9, D8 → J6–J9, each with its own LDD-350L (U1–U4), fuse (F1–F4),", cls="n")
-note(652, 1212, "2N3904 (Q1–Q4), 4.7 kΩ base (R3–R6) and 100 kΩ pull-down (R8–R11). Firmware still to come", cls="n")
+# LED drivers 3-6: LED V IN (J2, 6-36 V, separate from the 12 V) -> F1-F4 -> U1-U4, dimmed from D3, D2, D9, D8
+for k, (y, p_, j, cls_) in enumerate(((1122, "D3", "J6", "lampA"), (1242, "D2", "J7", "lampA"), (1362, "D9", "J8", "lampA"), (1482, "D8", "J9", "lampA"))):
+    pin(640, y, p_, "r")
+    lamp(y, [(640, y)], f"LED {k + 3}: 2 × 1 W LED", cls_, f"U{k + 1}", j,
+         ("LED V IN · J2 · 6–36 V" if k == 0 else "LED V IN · J2", "v24f"), f"F{k + 1}",
+         notes=("−Vout never to ground",) if k == 3 else ())
+note(652, 1558, "each: 2N3904 (Q1–Q4), 4.7 kΩ base (R3–R6), 100 kΩ pull-down (R8–R11) · firmware still to come", cls="n")
 
 # PCM5102A DAC (M1): I2S from D5 / D6 / D7, 3.3 V from the Nano, XSMT on D4, line out on its own 3.5 mm jack
-DAY = 1244
+DAY = 1610
 box(760, DAY - 14, 170, 128, "PCM5102A", "M1 · I²S DAC")
 for y, p, q in ((DAY, "D5", "BCK"), (DAY + 24, "D6", "LCK"), (DAY + 48, "D7", "DIN"), (DAY + 72, "D4", "XSMT")):
     pin(640, y, p, "r"); pin(760, y, q, "l")
@@ -445,9 +446,9 @@ for i, y in enumerate((1280, 1302, 1324, 1346)):
     wire("sig", [(120, y), (200, y)])
     wire("sig", [(340, y), (440, y)])
     pin(440, y, f"A{i}", "l")
-note(30, 1386, "decoder output on = A0–A3 low (internal pull-ups) · firmware still to come", cls="n")
-note(30, 1400, "+ to the decoder's common positive (blue wire), 1–4 to its function outputs", cls="n")
-note(30, 1414, "J4: I²C header for cable use (GND, 3V3, SDA, SCL)", cls="n")
+note(30, 1386, "decoder output on = A0–A3 low (internal pull-ups)", cls="n")
+note(30, 1400, "+ to the decoder's common positive (blue wire),", cls="n"); note(30, 1414, "1–4 to its function outputs · firmware still to come", cls="n")
+note(30, 1428, "J4: I²C header for cable use (GND, 3V3, SDA, SCL)", cls="n")
 A("</g>")
 
 # ---------- legend ----------
@@ -464,7 +465,7 @@ note(1126, 144, "ground (battery −)")
 
 svg = "\n".join(out)
 figure = f'''<figure class="wd">
-  <div class="scroll"><svg viewBox="0 0 1260 1490" role="img" aria-label="Wiring diagram for main controller v3.0 and expansion board v2.0: battery through fuse, key isolator and contactor to the SyRen 25 and motor; the 24 volt supply from before the contactor goes through a 7.5 A fuse to the main board's 24 V input, which feeds two lamp fuses and, through a 5 A fuse, the board's 24 V output to a 24 to 12 volt converter; the converter feeds the board's 12 V input, which splits into a 1 A fuse for the main board and a 5 A fuse for the expansion board; the main board makes its own 5 V for the level shifter and the RC receiver; the Nano ESP32 drives SyRen 1 and an optional SyRen 2 through a 74AHCT125 on D8 and D12, reads battery volts and amps from an INA228, counts wheel pulses on D6, reads two DS18B20 probes on D9 and A3, dims two LDD-350L lamp drivers on D2 and D3, reads the e-stop on D10, switches a relay on D7, reads an RC receiver on D0 with telemetry out on A1, and sends DCC on A6 and A7 through the level shifter to a DCC output header and an on-board DRV8871 driver that feeds the track terminals; the expansion board takes 12 V and I2C through the edge connector, filters the 12 V, and its Nano drives a PCM5102A DAC with a line-out jack, reads a microSD card, dims four more LED drivers fed from their own LED supply input, and reads four optocoupled DCC decoder function inputs on A0 to A3.">
+  <div class="scroll"><svg viewBox="0 0 1260 1850" role="img" aria-label="Wiring diagram for main controller v3.0 and expansion board v2.0: battery through fuse, key isolator and contactor to the SyRen 25 and motor; the 24 volt supply from before the contactor goes through a 7.5 A fuse to the main board's 24 V input, which feeds two lamp fuses and, through a 5 A fuse, the board's 24 V output to a 24 to 12 volt converter; the converter feeds the board's 12 V input, which splits into a 1 A fuse for the main board and a 5 A fuse for the expansion board; the main board makes its own 5 V for the level shifter and the RC receiver; the Nano ESP32 drives SyRen 1 and an optional SyRen 2 through a 74AHCT125 on D8 and D12, reads battery volts and amps from an INA228, counts wheel pulses on D6, reads two DS18B20 probes on D9 and A3, dims two LDD-350L lamp drivers on D2 and D3, reads the e-stop on D10, switches a relay on D7, reads an RC receiver on D0 with telemetry out on A1, and sends DCC on A6 and A7 through the level shifter to a DCC output header and an on-board DRV8871 driver that feeds the track terminals; the expansion board takes 12 V and I2C through the edge connector, filters the 12 V, and its Nano drives a PCM5102A DAC with a line-out jack, reads a microSD card, dims four more LED drivers fed from their own LED supply input, and reads four optocoupled DCC decoder function inputs on A0 to A3.">
 {svg}
   </svg></div>
   <figcaption>The electronics take their power from before the contactor. Pressing the e-stop opens the contactor, which cuts traction power to the SyRen and motor, and tells the main controller to hold the throttle at zero. Bluetooth, lights and the battery reading keep working. The key isolator turns everything off. Every board, module and converter ground joins the battery negative. On a phone, scroll the diagram sideways.</figcaption>
