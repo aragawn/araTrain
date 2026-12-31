@@ -13,7 +13,7 @@ below shows what each option adds to the boards.
 
 ![The two boards](hardware/boards_side_by_side.png)
 
-![Wiring diagram: battery, SyRen 25, main controller, LED drivers and sound module](docs/wiring_diagram.png)
+![Wiring diagram: battery, SyRen 25, main controller v3.0, LED drivers and expansion board v2.0](docs/wiring_diagram.png)
 
 - **Main board (v3.0).** The minimum build is an Arduino Nano ESP32, a SyRen 25 motor controller and LED driver 1.
   Optional: LED driver 2, a second motor controller, a relay, two DS18B20 temperature probes, a wheel-speed (Hall)
