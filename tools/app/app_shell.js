@@ -3,7 +3,7 @@ function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 const store={get(k,d){try{const v=localStorage.getItem('ara-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
              set(k,v){try{localStorage.setItem('ara-'+k,JSON.stringify(v))}catch(e){}if(SYNC_KEYS.includes(k))touchCfg()}};
 /* settings that are also kept on the locomotive (firmware v1.5+), so a new phone picks them up */
-const SYNC_KEYS=['build','buttons','tnames','tlims','tcaps','tshow','tempc','ymax','mom','vol','brightL','dimL','autoleds','battV','battAh','battInv','bass','sndvol','wheelD','wheelM'];
+const SYNC_KEYS=['build','buttons','tnames','tlims','tcaps','tshow','tempc','ymax','mom','vol','brightL','dimL','autoleds','battV','battAh','battInv','bass','sndvol','wheelD','wheelM','mars'];
 let cfgCh=null,boardInfo=null,applying=false,pushTimer=null;
 
 /* readouts bar under the title: battery (and probe 1) on the left, speed (and probe 2) on the right */
@@ -237,6 +237,13 @@ function setFlash(o,f){const i=+o[1];if(o[0]!=='L'||st.flash[i]===!!f)return;st.
 /* the Follow direction pair: both drivers flash together, the forward driver's L command switches both */
 function pairFlash(f){setFlash('L'+st.af,f);setFlash('L'+st.ar,f)}
 function pairSet(on){setOut('L'+st.af,on)}
+/* Mars light (firmware v3.0+, sound firmware v0.20+ for LED driver 4): set per LED driver under Board build */
+let marsL=(()=>{const v=store.get('mars',null);return Array.isArray(v)&&v.length===4?v.map(x=>!!x):[false,false,false,false]})();
+function sendMars(){if(st.mode!=='ble'||!fwAtLeast(3))return;for(let i=0;i<4;i++)send('e'+i+(marsL[i]?1:0))}
+function syncMarsUi(){document.querySelectorAll('[data-mars]').forEach(cb=>cb.checked=marsL[+cb.dataset.mars]);
+  document.querySelectorAll('label.mars[data-need]').forEach(l=>l.hidden=!build[l.dataset.need]||(l.dataset.need==='ldd4'&&!build.sound))}
+document.querySelectorAll('[data-mars]').forEach(cb=>cb.addEventListener('change',()=>{const i=+cb.dataset.mars;marsL[i]=cb.checked;
+  store.set('mars',marsL);if(st.mode==='ble'&&fwAtLeast(3))send('e'+i+(cb.checked?1:0))}));
 function sendFlash(){for(let i=0;i<4;i++)send('F'+i+(st.flash[i]?1:0))}
 function setOut(o,on){
   const i=+o[1];
@@ -347,7 +354,8 @@ document.querySelectorAll('[data-b]').forEach(cb=>{cb.checked=!!build[cb.dataset
   build[cb.dataset.b]=cb.checked;store.set('build',build);
   if(!cb.checked)OUTS.filter(d=>[].concat(d.need||[]).includes(cb.dataset.b)).forEach(d=>{if(outOn(d.o))setOut(d.o,false)});   /* switch off what's no longer fitted */
   renderDrive();renderRows();renderGauges();lastAlerts=null;draw();renderTemps();if(/^temp/.test(cb.dataset.b))sendLimits();
-  if(cb.dataset.b==='syren2')send('I'+(cb.checked?1:0))})});
+  if(cb.dataset.b==='syren2')send('I'+(cb.checked?1:0));syncMarsUi()})});
+syncMarsUi();
 renderDrive();renderRows();renderGauges();
 
 /* ---------- temperature probes: optional, set up under Settings > Board build ---------- */
@@ -436,7 +444,7 @@ const cfgRev=()=>{try{return +localStorage.getItem('ara-cfgrev')||0}catch(e){ret
 function cfgObj(){
   return {r:cfgRev()||1,b:BUILD_KEYS.map(k=>build[k]?1:0).join(''),bt:btns.map(b=>b.f?[b.n,b.o,b.m,1]:[b.n,b.o,b.m]),
           tn:tNames,tl:tLims,tc:tCaps.map(x=>x?1:0),ts:tShows.map(x=>x?1:0),k:st.km?1:0,c:tempC?1:0,
-          a:[st.af,st.ar],y:+$('ymax').value,m:+$('mom').value,v:+$('vol').value,p:st.brightL,u:st.dimL,bv:battV,ba:battAh,bi:battInv?1:0,bs:sndBass,sv:sndVol.slice(1),wd:wheelD,wm:wheelM};
+          a:[st.af,st.ar],y:+$('ymax').value,m:+$('mom').value,v:+$('vol').value,p:st.brightL,u:st.dimL,bv:battV,ba:battAh,bi:battInv?1:0,bs:sndBass,sv:sndVol.slice(1),wd:wheelD,wm:wheelM,mk:marsL.map(x=>x?1:0)};
 }
 async function pushCfg(){
   if(!cfgCh)return;
@@ -450,7 +458,7 @@ function applyCfg(c){
   applying=true;
   try{
     if(typeof c.b==='string')BUILD_KEYS.forEach((k,i)=>{if(i<c.b.length)build[k]=c.b[i]==='1'});
-    store.set('build',build);document.querySelectorAll('[data-b]').forEach(cb=>cb.checked=!!build[cb.dataset.b]);
+    store.set('build',build);document.querySelectorAll('[data-b]').forEach(cb=>cb.checked=!!build[cb.dataset.b]);syncMarsUi();
     if(Array.isArray(c.bt)){btns=c.bt.filter(a=>Array.isArray(a)&&a.length>=3).map(([n,o,m,f])=>({n:String(n),o:String(o),m:m==='h'||m==='c'?m:'t',f:!!f}));store.set('buttons',btns)}
     if(Array.isArray(c.tn)&&c.tn.length===2){tNames=c.tn.map(String);store.set('tnames',tNames)}
     if(Array.isArray(c.tl)&&c.tl.length===2){tLims=c.tl.map(Number);store.set('tlims',tLims)}
@@ -472,6 +480,8 @@ function applyCfg(c){
     if(c.wd>=2&&c.wd<=16){wheelD=Math.round(c.wd*100)/100;store.set('wheelD',wheelD)}
     if(c.wm>=1&&c.wm<=32){wheelM=Math.round(c.wm);store.set('wheelM',wheelM)}
     syncWheelUi();if(st.mode==='ble')sendWheel();
+    if(Array.isArray(c.mk)&&c.mk.length===4){marsL=c.mk.map(x=>!!x);store.set('mars',marsL)}
+    syncMarsUi();if(st.mode==='ble')sendMars();
     if(Array.isArray(c.sv)&&c.sv.length===8){sndVol=[0,...c.sv.map(v=>Math.max(0,Math.min(200,Math.round(+v)||0)))];store.set('sndvol',sndVol)}
     syncSndUi();if(st.mode==='ble')sendSnd();
     syncBattUi();

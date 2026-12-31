@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.22.1"
+APP_VERSION = "1.23"
 SRC = "template.html"
 OUT = "app"
 
@@ -200,7 +200,7 @@ async function attach(){
   retry=0;setMode('ble');setStatus('Connected to '+dev.name+'.');
   send('Z'+Math.floor(Date.now()/1000));
   """ + resend + """.forEach(c=>send(c));
-  send('I'+(build.syren2?1:0));sendFlash();sendAuto();sendLamps();sendBatt();sendSnd();sendWheel();
+  send('I'+(build.syren2?1:0));sendFlash();sendAuto();sendLamps();sendBatt();sendSnd();sendWheel();sendMars();
 }
 /* after a dropout the throttle is put back to zero, so a reconnect can never set the train off again */
 function onDisconnect(){
@@ -452,9 +452,12 @@ page = f"""<!DOCTYPE html>
           <li>SyRen 1 motor driver <small>SYREN 1 (J4)</small></li>
           <li>LED driver 1 <small>LDD-L driver on J14</small></li>
         </ul>
+        <label class="ck mars"><input type="checkbox" data-mars="0"> Mars light <small>Sweeps while it is on, like a Mars light: a bright flash and a weaker one each second, never fully dark.</small></label>
         <p class="hint">Options: tick what's fitted. Outputs and readings that aren't fitted are hidden from the other screens.</p>
         <label class="ck"><input type="checkbox" data-b="ldd2"> LED driver 2 <small>LDD-L driver on J13. "Follow direction" swaps two buttons on different LED drivers with the direction of travel, so it needs at least two drivers.</small></label>
+        <label class="ck mars" data-need="ldd2"><input type="checkbox" data-mars="1"> Mars light</label>
         <label class="ck"><input type="checkbox" data-b="ldd3"> LED driver 3 <small>LDD-L driver on J12</small></label>
+        <label class="ck mars" data-need="ldd3"><input type="checkbox" data-mars="2"> Mars light</label>
         <label class="ck"><input type="checkbox" data-b="syren2"> SyRen 2 <small>second motor driver, SYREN 2 (J6), set to address 129. The board drives both together; this is for your records.</small></label>
         <label class="ck"><input type="checkbox" data-b="relay"> Relay <small>G5V-2, RELAY (J15)</small></label>
         <label class="ck"><input type="checkbox" data-b="temp1"> Temperature probe 1 <small>DS18B20 on TEMP 1 (J7). Its label and alert are set in Settings.</small></label>
@@ -471,6 +474,7 @@ page = f"""<!DOCTYPE html>
         </ul>
         <p class="hint">Options:</p>
         <label class="ck"><input type="checkbox" data-b="ldd4"> LED driver 4 <small>LDD-L driver on the sound board's J3</small></label>
+        <label class="ck mars" data-need="ldd4"><input type="checkbox" data-mars="3"> Mars light</label>
         <label class="ck"><input type="checkbox" data-b="amp"> Amplifier <small>Adafruit MAX9744, drives speakers directly. Without it, Volume sets the DAC's line level.</small></label>
       </div>
   </div>

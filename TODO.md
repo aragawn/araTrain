@@ -2,12 +2,11 @@
 
 ## Next version
 
-### Main board
-
-1. Move the INA228 header (J8) above J5.
-
 ### Sound board
 
+1. Move J1 (FROM MAIN BOARD) up 10.7 mm, from pin 1 at y = 20 mm to y = 9.3 mm, to match the main board v3.0's J5,
+   which moved up to the top of the right edge (swapped with the INA228 header). Check what J1's new place collides
+   with on the sound board, and the enclosure: the boxes' join and the end panel's hood over J5's pins move with it.
 2. Add a DC-in screw terminal on the left edge, above J2, so the sound board can be powered on its own when it's
    cabled to the main board through J1 instead of plugged into J5. Placed there, the main board covers it when the
    boards are plugged together, so it can't be powered from both at once. Feed it into +12V_RAW (the same net as
@@ -51,8 +50,21 @@
 
 ### Firmware, app and main board
 
-3. Add support for PWM motor controllers, as well as the SyRen (packetized serial).
-   - Give the second motor controller (J6, gate 2 of the 74AHCT125) its own Nano pin instead of sharing D8, so the
-     two motors can be driven separately: needed for PWM controllers, which have no addressing. With SyRens the
-     firmware sends address 129's packets on the new pin (or the same stream on both pins). Free pins today: D12,
-     A1–A3 (D13 is the Nano's LED). The ESP32 can put a second UART's TX on any of them.
+Main board v3.0 is done: J5 and J8 swapped (J5 now at the top of the right edge), SyRen 2 on its own pin (D12), and an RC receiver input (J16 RC RX on D0) and a DCC output (J17
+DCC OUT on A6 / A7, through U4's spare gates).
+Firmware v3.0 sends the SyRen stream on both D8 and D12. The board also makes its own 5 V now (U5),
+so J16, J17 and the level shifter work without a SyRen.
+
+3. Add support for PWM motor controllers, as well as the SyRen (packetized serial). The board side is done in v3.0
+   (SyRen 2 on D12, its own line); the firmware still drives both pins from one serial stream.
+4. Read the RC receiver on J16 (D0, board v3.0): SBUS (100000 baud, 8E2, inverted), iBUS, CRSF/ELRS or SRXL2,
+   chosen in the app. For CRSF/ELRS, send telemetry back to the radio on J16's T pin (A1, board v3.0): battery
+   voltage, current and speed. Map channels to throttle, direction, brake, lights and sounds, with a failsafe stop when the
+   signal is lost, and keep every app feature working alongside it.
+5. DCC output on J17 (A6 / A7, board v3.0) for a DCC sound decoder such as a Blunami: generate the DCC signal (A and
+   B at opposite levels, 58 us half-bits for a 1, 100 us for a 0) from a hardware timer, with packets built between
+   transmissions so none is sent half-changed. Send speed and direction from the throttle, and functions from the
+   app's buttons (horn, bell, lights, sounds), with a setting for the decoder's address and the function mapping.
+   Hold both outputs low until the firmware starts sending. Needs an external H-bridge at track voltage.
+6. Main board v3.0 has no LED 3 (aux 1): the main board drives LED 1 and LED 2, the sound board LED 4. Remove or remap
+   LED 3 in the firmware and app (its D4 output is unconnected on v3.0), or let the app hide it for a v3.0 board.

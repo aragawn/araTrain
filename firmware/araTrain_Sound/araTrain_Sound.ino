@@ -1,5 +1,5 @@
 /*
-  araTrain Sound Module - firmware v0.19 (optional add-on)
+  araTrain Sound Module - firmware v0.20 (optional add-on)
   --------------------------------------------------------
   A second Arduino Nano ESP32 that listens on I2C (address 0x42) and plays
   mixed, multi-voice sound through an I2S DAC (PCM5102A) into an Adafruit MAX9744
@@ -49,6 +49,7 @@
     05 v 0   volume 0..30             06 0 0   stop all
     07 b 0   brake on/off (plays clip 5 if speed > 15, clip 8 on release)
     08 0 p   aux 2 lamp brightness 0..100 (0 = off), faded over about 0.5 s
+    08 1 m   aux 2 lamp is a Mars light (1) / plain (0) (v0.20): it sweeps while lit
     09 c 0   let clip c trail off now (v0.13)
     0A d 0   bass: d = dB + 12, so 0..24 = -12..+12 dB (v0.14)
     0B c p   volume of clip c, 0..100 % (v0.14); up to 200 % since v0.18, a boost for quiet sounds such as the engine
@@ -87,7 +88,7 @@ const bool RGB_SWAP_GREEN_BLUE = false;   // a few early Nano ESP32 boards have 
 
 // ---------------- Settings ----------------
 const uint8_t  I2C_ADDR    = 0x42;
-const uint8_t  FW_VERSION  = 19;   // 0.10-0.12 were withdrawn
+const uint8_t  FW_VERSION  = 20;   // 0.10-0.12 were withdrawn
 const uint8_t  AMP_ADDR    = 0x4B;   // Adafruit MAX9744 default (AD1 / AD2 jumpers open)
 const float    AMP_DIGITAL_GAIN = 0.7f;   // mixer level when the amplifier does the volume (headroom for 8 voices)
 const uint32_t SAMPLE_RATE = 32000;
@@ -167,8 +168,19 @@ void setBass(int db) {                     // low shelf at BASS_HZ (call with vo
   bassEq = q;
 }
 volatile unsigned long lastI2cAt = 0;    // last time the main controller talked to us
+volatile bool aux2Mars = false;          // v0.20: Mars light pattern while lit
 volatile float aux2Target = 0;           // aux 2 lamp brightness the main controller asked for, 0..1
 float aux2Level = 0;                     // current brightness, fades toward the target
+
+// v0.20: Mars light, the same sweep as the main board's (a full flash and a weaker return flash each second,
+// never fully dark)
+float marsShape(uint32_t ms) {
+  float p = (ms % 1000) / 1000.0f * 2.0f * (float)M_PI;
+  float a = cosf(p), b = -a;
+  a = a > 0 ? a * a * a : 0;
+  b = b > 0 ? 0.45f * b * b * b : 0;
+  return 0.12f + 0.88f * (a + b);
+}
 
 // ---------------- Aux 2 lamp (same PWM as the main board's lamps; works on ESP32 core 2.x and 3.x) ----------------
 const uint32_t LAMP_PWM_HZ = 500;        // LDD-L DIM input accepts 100 Hz - 1 kHz
@@ -403,6 +415,7 @@ void applyCommand(const Cmd& m) {
       break;
     case SND_LAMP:
       if (m.a == 0) aux2Target = constrain(m.b, 0, 100) / 100.0f;
+      if (m.a == 1) aux2Mars = (m.b == 1);
       break;
   }
   xSemaphoreGive(voiceLock);
@@ -410,6 +423,7 @@ void applyCommand(const Cmd& m) {
   if (m.c == SND_STOP_ALL) Serial.println("stop all sounds");
   if (m.c == SND_HUSH) Serial.printf("stop %s\n", clipName(m.a).c_str());
   if (m.c == SND_LAMP && m.a == 0) Serial.printf("aux 2 lamp %d%%\n", constrain(m.b, 0, 100));
+  if (m.c == SND_LAMP && m.a == 1) Serial.printf("aux 2 Mars light %s\n", m.b == 1 ? "on" : "off");
   for (int i = 0; i < nrep; i++) reportPlay(rep[i], how[i]);
 }
 
@@ -708,6 +722,7 @@ void setup() {
 void loop() {
   updateStatusLed();                 // all the sound work happens in the tasks
   float t = aux2Target;              // aux 2 lamp: full change in about half a second
-  if (t != aux2Level) { aux2Level += constrain(t - aux2Level, -0.04f, 0.04f); aux2Write(aux2Level); }
+  if (t != aux2Level) aux2Level += constrain(t - aux2Level, -0.04f, 0.04f);
+  aux2Write(aux2Mars ? aux2Level * marsShape(millis()) : aux2Level);
   vTaskDelay(pdMS_TO_TICKS(20));
 }

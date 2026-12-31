@@ -1007,7 +1007,7 @@ ol.steps{padding-left:1.3em;max-width:75ch}ol.steps li{margin:0 0 12px}
 </style>
 <section id="firmware"><div class="wrap">
   <h2>Firmware: one sketch per board</h2>
-  <p>Install <b>Arduino ESP32 Boards</b> in the Boards Manager, choose Arduino Nano ESP32, set <b>Tools › Pin Numbering › By GPIO number (legacy)</b>, and upload each sketch to its own board. The main sketch also needs the <b>OneWire</b> and <b>DallasTemperature</b> libraries (Library Manager), for the optional temperature probes; the sound sketch needs nothing extra. MIT licensed.</p>
+  <p>Install <b>Arduino ESP32 Boards</b> in the Boards Manager, choose Arduino Nano ESP32, set <b>Tools › Pin Numbering › By GPIO number (legacy)</b>, and upload each sketch to its own board. The main sketch also needs the <b>OneWireNg</b> and <b>DallasTemperature</b> libraries (Library Manager), for the optional temperature probes. Use OneWireNg, not Paul Stoffregen's OneWire: on the Nano ESP32 that one can't find a probe on D11, so remove it if it's installed; the sound sketch needs nothing extra. MIT licensed.</p>
   <div class="tabs scroll" role="tablist">
     <button role="tab" aria-selected="true" data-tab="f0">araTrain_Main.ino</button>
     <button role="tab" aria-selected="false" data-tab="f1">araTrain_Sound.ino</button>
@@ -1070,7 +1070,7 @@ ol.steps{padding-left:1.3em;max-width:75ch}ol.steps li{margin:0 0 12px}
   mechanical brakes. Test every failsafe with the wheels off the ground first.
 
   Board:      Arduino Nano ESP32. Tools &gt; Pin Numbering &gt; "By GPIO number (legacy)".
-  Libraries:  OneWire (Paul Stoffregen) and DallasTemperature (Miles Burton), from the
+  Libraries:  OneWireNg (Piotr Stolarz) and DallasTemperature (Miles Burton), from the
               Library Manager. Everything else is in the ESP32 core.
   SyRen DIP:  packetized serial, address 128 (Dimension Engineering DIP wizard).
               Second SyRen (optional): address 129. Both S1 inputs get the same

@@ -1,5 +1,5 @@
 /*
-  araTrain Main Controller - firmware v2.9 (7.25" gauge ride-on, SyRen 25)
+  araTrain Main Controller - firmware v3.0 (7.25" gauge ride-on, SyRen 25)
   -------------------------------------------------------------------------
   Arduino Nano ESP32. Handles everything that moves or must be safe:
     - Bluetooth Low Energy link to the phone app
@@ -27,7 +27,7 @@
     - a general-purpose relay (carrier board K1, 2 A at 30 V DC), switched from
       the app. It keeps its state if the phone disconnects and is off at power-up.
     - two OPTIONAL DS18B20 temperature probes (e.g. motor and battery), each on
-      its own 1-Wire bus (D9 and D11, 4.7k pull-ups on the carrier board). Each
+      its own 1-Wire bus (D9 and A3, 4.7k pull-ups on the carrier board). Each
       has a warning limit set from the app; above it the speed is capped at
       TEMP_HOT_MAX % until it cools by TEMP_HYST degrees. A missing probe is
       simply reported as missing.
@@ -55,8 +55,10 @@
   mechanical brakes. Test every failsafe with the wheels off the ground first.
 
   Board:      Arduino Nano ESP32. Tools > Pin Numbering > "By GPIO number (legacy)".
-  Libraries:  OneWire (Paul Stoffregen) and DallasTemperature (Miles Burton), from the
-              Library Manager. Everything else is in the ESP32 core.
+  Libraries:  OneWireNg (Piotr Stolarz) and DallasTemperature (Miles Burton), from the
+              Library Manager. Not Paul Stoffregen's OneWire: on the Nano ESP32 it can't find
+              a probe on D11 (GPIO38), so remove it if it's installed. OneWireNg stands in for
+              it, so the sketch still includes <OneWire.h>. Everything else is in the ESP32 core.
   SyRen DIP:  packetized serial, address 128 (Dimension Engineering DIP wizard).
               Second SyRen (optional): address 129. Both S1 inputs get the same
               packets; each SyRen only obeys its own address.
@@ -87,6 +89,8 @@
     b<n>    bass -12..+12 dB (v2.5, saved)   -> sound module (sound firmware v0.14)
     d<n>    wheel diameter in hundredths of an inch, 200..1600 (v2.7, saved)
     m<n>    magnets per turn of the sensed axle, 1..32 (v2.7, saved)
+    e<i><b> LED driver i (0-3) is a Mars light (1) / plain (0), saved (v3.0)  e01, e00
+            While on, a Mars light sweeps: a full flash and a weaker one each second, never fully dark.
     w<c>=<p> volume of one sound, 0..100 % (v2.5, saved; up to 200 % since v2.6) -> sound module (sound firmware v0.14; v0.18 for over 100 %)
             c: 1 engine, 2 horn, 3 bell, 4 coupler, 5 brakes, 6 engine start, 7 engine stop, 8 brake release
     R       reset the gauge to 100% (after a full charge)
@@ -102,7 +106,7 @@
             otherwise they apply at the next power-up.
     K       keep-alive (app sends every 500 ms)
   CONFIG characteristic (v1.5), read / write, up to 512 bytes:
-    read:   {"fw":"2.9","s":<sound firmware, 14 = v0.14, 0 = none (v2.6)>,"n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
+    read:   {"fw":"3.0","s":<sound firmware, 14 = v0.14, 0 = none (v2.6)>,"n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
     write:  the app's settings JSON (up to 440 bytes). Stored as-is; the board doesn't read it.
   STATUS notifies 17 bytes, little-endian (fits one BLE packet):
     [0] format 1   [1] speed % (int8)   [2] target (int8)   [3] warning bits
@@ -129,6 +133,8 @@
 #error "Set Tools > Pin Numbering > By GPIO number (legacy), then compile again."
 #endif
 
+#include "esp_rom_gpio.h"   // v3.0: SyRen stream copied to a second pin
+#include "soc/gpio_sig_map.h"
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <BLEUtils.h>
@@ -148,6 +154,10 @@
 
 // ---------------- Pins ----------------
 const int PIN_SYREN_TX = D8;                   // -> 74AHCT125 -> SyRen S1 (10k pull-up on D8)
+const int PIN_DCC_A = A6, PIN_DCC_B = A7;      // v3.0: DCC out (board v3.0 J17, through the 74AHCT125); held low until DCC is supported
+const int PIN_SYREN2_TX = D12;                 // v3.0: carrier board v3.0 gives SyRen 2 its own line (10k pull-up on D12).
+                                               // The same serial stream goes out on both pins (address 129 picks SyRen 2);
+                                               // D12 is unconnected on older boards, where both SyRens share D8
 const int PIN_SYREN_RX_UNUSED = D5;            // nothing is received from the SyRen; D5 is unused on this board. Naming it
                                                // stops newer cores using their default RX pin, which can be one of ours
 const int NUM_LAMPS    = 4;
@@ -162,7 +172,9 @@ const int PIN_HALL     = D6;                   // A3144E output (10k pull-up to 
 const int NUM_RELAYS   = 1;
 const int PIN_RELAY[NUM_RELAYS] = { D7 };      // HIGH = relay on (2N3904 driver on the carrier board)
 const int NUM_TEMPS    = 2;
-const int PIN_TEMP[NUM_TEMPS] = { D9, D11 };    // DS18B20 data (DQ), one probe per bus, 4.7k pull-up to 3.3 V
+const int PIN_TEMP[NUM_TEMPS] = { D9, A3 };     // DS18B20 data (DQ), one probe per bus, 4.7k pull-up to 3.3 V.
+                                                // v3.0: TEMP 2 on A3 (carrier board v3.0). It was D11 = GPIO38, where the
+                                                // OneWire library can't find a probe; on a v2.x board use D11 here, with OneWireNg
 
 // ---------------- Settings ----------------
 // Start-up log: true waits up to 8 s for the Serial Monitor, then prints each start-up step, so a crash shows where it
@@ -263,6 +275,7 @@ bool  syrenReady = false;          // SyRen has had its autobaud byte since it l
 unsigned long syrenInitAt = 2000;  // when to send it (ms); pushed back while traction power is off
 bool  lights[NUM_LAMPS] = { true, false, false, false };
 bool  flashing[NUM_LAMPS] = { false, false, false, false };   // v1.6: flash while on, 1 Hz (0.5 s on, 0.5 s off)
+bool  marsLamp[NUM_LAMPS] = { false, false, false, false };   // v3.0: Mars light pattern while on (saved)
 bool  lampsDimmed = false;
 bool  relayOn[NUM_RELAYS] = { false };
 int   brightPct[NUM_LAMPS] = {100, 100, 100, 100}, dimPct[NUM_LAMPS] = {25, 25, 25, 25};   // v2.0: each LED driver has its own
@@ -347,6 +360,7 @@ void settingsLoad() {
     char k[8];
     snprintf(k, sizeof k, "bright%d", i); brightPct[i] = constrain(setPrefs.getInt(k, b0), 5, 100);
     snprintf(k, sizeof k, "dim%d", i);    dimPct[i]    = constrain(setPrefs.getInt(k, d0), 5, 100);
+    snprintf(k, sizeof k, "mars%d", i);   marsLamp[i]  = setPrefs.getBool(k, false);
   }
   volume       = constrain(setPrefs.getInt("vol", volume), 0, 30);
   bassDb       = constrain(setPrefs.getInt("bass", 0), -12, 12);
@@ -378,6 +392,7 @@ void settingsSave() {
     char k[8];
     snprintf(k, sizeof k, "bright%d", i); setPrefs.putInt(k, brightPct[i]);
     snprintf(k, sizeof k, "dim%d", i);    setPrefs.putInt(k, dimPct[i]);
+    snprintf(k, sizeof k, "mars%d", i);   setPrefs.putBool(k, marsLamp[i]);
   }
   setPrefs.putInt("vol", volume); setPrefs.putInt("bass", bassDb);
   setPrefs.putFloat("wdia", wheelDiaIn); setPrefs.putInt("mag", magnets);
@@ -392,7 +407,7 @@ void settingsSave() {
 // What the app reads from the CONFIG characteristic
 void configPublish() {
   if (!configChar) return;
-  String j = "{\"fw\":\"2.9\",\"s\":" + String(soundFw) + ",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
+  String j = "{\"fw\":\"3.0\",\"s\":" + String(soundFw) + ",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
              ",\"c\":" + (appCfg.length() ? appCfg : String("0")) + "}";
   configChar->setValue((uint8_t*)j.c_str(), j.length());
 }
@@ -518,6 +533,17 @@ void lampWrite(int i, float level) {   // level 0..1 = perceived brightness
 
 void sound(uint8_t c, uint8_t a, uint8_t b);   // defined below, with the sound-module code
 
+// v3.0: Mars light. The real lamp swings its beam in a figure eight, so a watcher sees a bright flash as it
+// sweeps past, then a weaker one on the return, about once a second, and the lamp never goes fully dark.
+const uint32_t MARS_PERIOD_MS = 1000;
+float marsShape(uint32_t ms) {         // 0.12..1 of the lamp's set brightness
+  float p = (ms % MARS_PERIOD_MS) / (float)MARS_PERIOD_MS * 2.0f * (float)M_PI;
+  float a = cosf(p), b = -a;
+  a = a > 0 ? a * a * a : 0;           // main flash
+  b = b > 0 ? 0.45f * b * b * b : 0;   // return flash, under half as bright
+  return 0.12f + 0.88f * (a + b);
+}
+
 void applyLights() {                   // called every 50 ms
   bool on[NUM_LAMPS];
   for (int i = 0; i < NUM_LAMPS; i++) on[i] = lights[i];
@@ -533,7 +559,9 @@ void applyLights() {                   // called every 50 ms
     float t = on[i] ? target[i] : 0;
     float step = flashing[i] ? 1.0f : 0.1f;   // fade: full change in about half a second; a flashing lamp switches at once
     lampLevel[i] += constrain(t - lampLevel[i], -step, step);
-    lampWrite(i, lampLevel[i]);
+    // a Mars light fades in and out as usual and sweeps while it is lit (D5, aux 2 on v2.2 boards, too;
+    // on the sound board the sound Nano makes aux 2's sweep itself, so its level below stays steady)
+    lampWrite(i, marsLamp[i] ? lampLevel[i] * marsShape(millis()) : lampLevel[i]);
   }
   // aux 2 on the sound board: send its target brightness when it changes; the sound Nano fades to it
   int aux2 = on[3] ? (int)round(target[3] * 100) : 0;
@@ -555,6 +583,7 @@ void soundResendState() {
   sound(SND_LOOP, CLIP_BELL, bellOn);
   lastSentSpeed = -1;
   lastSentAux2 = -1;                     // applyLights() sends aux 2's level again
+  sound(SND_LAMP, 1, marsLamp[3]);       // v3.0: aux 2 Mars light (sound firmware v0.20+; older ones ignore it)
 }
 
 // ---------------- INA228 battery monitor (called only from the I2C task) ----------------
@@ -777,6 +806,11 @@ void handleCommand(const char* c) {
     case 'Y': maxSpeed = constrain(n, 10, 100); settingsChanged(); break;
     case 'L': { int i = c[1] - '0'; if (i >= 0 && i < NUM_LAMPS) lights[i] = (c[2] == '1'); } break;
     case 'F': { int i = c[1] - '0'; if (i >= 0 && i < NUM_LAMPS) flashing[i] = (c[2] == '1'); } break;
+    case 'e': { int i = c[1] - '0';                                   // v3.0: Mars light
+                if (i >= 0 && i < NUM_LAMPS && marsLamp[i] != (c[2] == '1')) {
+                  marsLamp[i] = (c[2] == '1'); settingsChanged();
+                  if (i == 3) sound(SND_LAMP, 1, marsLamp[3]);
+                } } break;
     case 'D': lampsDimmed = (n == 1); break;
     case 'P': case 'U': {               // P<pct> / U<pct>: every LED driver; v2.0: P<driver>=<pct> / U<driver>=<pct>: one driver
                 int* lv = c[0] == 'P' ? brightPct : dimPct;
@@ -906,7 +940,7 @@ void setup() {
     unsigned long t0 = millis();
     while (!Serial && millis() - t0 < 8000) delay(10);
     delay(300);
-    Serial.printf("\naraTrain firmware v2.9 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
+    Serial.printf("\naraTrain firmware v3.0 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
   }
   cmdQueue = xQueueCreate(16, 24);       // first: applyLights() below already queues a message for the sound board
   sndQueue = xQueueCreate(48, sizeof(SndMsg));   // v2.5: room for the per-sound volumes on connect
@@ -927,6 +961,10 @@ void setup() {
   // SyRen serial. The autobaud byte is sent from loop() once traction power is on.
   bootLog("SyRen serial");
   Serial1.begin(9600, SERIAL_8N1, PIN_SYREN_RX_UNUSED, PIN_SYREN_TX);
+  pinMode(PIN_DCC_A, OUTPUT); digitalWrite(PIN_DCC_A, LOW);            // v3.0: DCC out idle (both sides low: H-bridge off)
+  pinMode(PIN_DCC_B, OUTPUT); digitalWrite(PIN_DCC_B, LOW);
+  pinMode(PIN_SYREN2_TX, OUTPUT);                                       // v3.0: copy of the SyRen stream on D12
+  esp_rom_gpio_connect_out_signal(PIN_SYREN2_TX, U1TXD_OUT_IDX, false, false);
 
   bootLog("settings from flash");
   settingsLoad();                        // speed limit, momentum, lamps, volume, temp limits from flash
@@ -1031,7 +1069,7 @@ void loop() {
   static bool serialWas = false; static unsigned long lastBeat = 0;
   bool serialNow = (bool)Serial;
   if (serialNow && !serialWas) {
-    Serial.printf("\naraTrain firmware v2.9 running. Bluetooth %s as %s. Send \"reset ble\" to clear the name and PIN.\n",
+    Serial.printf("\naraTrain firmware v3.0 running. Bluetooth %s as %s. Send \"reset ble\" to clear the name and PIN.\n",
                   connected ? "connected" : "advertising", bleName.c_str());
     lastBeat = now;
   }

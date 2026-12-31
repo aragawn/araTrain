@@ -50,6 +50,8 @@ main{flex:1;overflow-y:auto;overscroll-behavior:contain}
 #loco{width:min(300px,44vw)}
 label.ck{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;min-height:44px;padding:6px 0;border-top:1px solid var(--line)}
 label.ck input{width:20px;height:20px;accent-color:var(--blue);transform:translateY(3px)}
+label.ck.mars{padding-left:30px;border-top:0;min-height:36px}
+label.ck.mars[hidden]{display:none}
 label.ck small{flex-basis:100%;padding-left:30px;color:var(--mute);font-size:13px}
 .brow{display:grid;grid-template-columns:minmax(0,1fr) 150px 44px;gap:6px;margin-bottom:10px;padding:8px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
 .brow select[aria-label='Board output']{grid-column:1/-1;grid-row:2}

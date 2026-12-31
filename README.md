@@ -56,9 +56,9 @@ half-second keep-alive goes missing. Test every failsafe with the wheels off the
 
 | Folder | Contents |
 |---|---|
-| `firmware/araTrain_Main` | Main board sketch (v2.9, needs the OneWire and DallasTemperature libraries). Keeps its settings in flash; name and PIN set from the app |
+| `firmware/araTrain_Main` | Main board sketch (v2.9, needs the OneWireNg and DallasTemperature libraries). Keeps its settings in flash; name and PIN set from the app |
 | `firmware/araTrain_Sound` | Sound board sketch (v0.19) |
-| `hardware/araTrain_Controller` | Main board KiCad project (v2.3), BOM and README |
+| `hardware/araTrain_Controller` | Main board KiCad project (v3.0), BOM and README |
 | `hardware/araTrain_Sound` | Sound board KiCad project (v1.4), BOM and README |
 | `3d-parts/` | Printable parts: `wheel-sensor/`, the split magnet wheel for the speed sensor (STL, 3MF, STEP and source)
 | `docs/` | The phone app, served by GitHub Pages, plus `guide.html`, the full build guide |
@@ -96,8 +96,8 @@ Libraries…** before compiling (they're needed even with no probes fitted):
 
 | Library | Author | Notes |
 |---|---|---|
-| **DallasTemperature** | Miles Burton | Reads the DS18B20 probes. When the IDE offers its dependencies, choose **Install All** to get OneWire too |
-| **OneWire** | Paul Stoffregen ([PJRC page](https://www.pjrc.com/teensy/td_libs_OneWire.html)) | The 1-Wire bus driver. Pick this author (there are lookalikes) and the latest version: older releases don't build on the Nano ESP32 |
+| **OneWireNg** | Piotr Stolarz | The 1-Wire bus driver. Install it first. It stands in for the usual OneWire library, which on the Nano ESP32 can't find a probe on D11 (GPIO38), so TEMP 2 never reads |
+| **DallasTemperature** | Miles Burton | Reads the DS18B20 probes. If the IDE offers to install its dependencies, choose **Install without dependencies**, so it doesn't add Paul Stoffregen's OneWire. If that library is already installed, remove it |
 
 Without them, compiling stops with `OneWire.h: No such file or directory`. Everything else the sketches use
 (Bluetooth, Wire, Preferences, SD, I²S) comes with the ESP32 boards package, so the sound board sketch needs no extra

@@ -151,6 +151,8 @@ main{flex:1;overflow-y:auto;overscroll-behavior:contain}
 #loco{width:min(300px,44vw)}
 label.ck{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;min-height:44px;padding:6px 0;border-top:1px solid var(--line)}
 label.ck input{width:20px;height:20px;accent-color:var(--blue);transform:translateY(3px)}
+label.ck.mars{padding-left:30px;border-top:0;min-height:36px}
+label.ck.mars[hidden]{display:none}
 label.ck small{flex-basis:100%;padding-left:30px;color:var(--mute);font-size:13px}
 .brow{display:grid;grid-template-columns:minmax(0,1fr) 150px 44px;gap:6px;margin-bottom:10px;padding:8px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
 .brow select[aria-label='Board output']{grid-column:1/-1;grid-row:2}
@@ -437,7 +439,7 @@ label.ck2 small{color:var(--mute);font-size:13px}
         <p class="hint" id="wakeMsg">Stops the phone going to sleep mid-run. Closing or leaving the app still stops the train: the controller needs the app's keep-alive every half second.</p>
         <button id="installBtn">Install araTrain on this phone</button>
         <p class="hint" id="installMsg"></p>
-        <p class="hint">araTrain app v1.22.1 · works offline once installed · open source (MIT)</p>
+        <p class="hint">araTrain app v1.23 · works offline once installed · open source (MIT)</p>
         <p class="hint" id="fwMsg">Main board firmware: connect to the locomotive to read it.</p>
       </div>
   </div>
@@ -580,9 +582,12 @@ label.ck2 small{color:var(--mute);font-size:13px}
           <li>SyRen 1 motor driver <small>SYREN 1 (J4)</small></li>
           <li>LED driver 1 <small>LDD-L driver on J14</small></li>
         </ul>
+        <label class="ck mars"><input type="checkbox" data-mars="0"> Mars light <small>Sweeps while it is on, like a Mars light: a bright flash and a weaker one each second, never fully dark.</small></label>
         <p class="hint">Options: tick what's fitted. Outputs and readings that aren't fitted are hidden from the other screens.</p>
         <label class="ck"><input type="checkbox" data-b="ldd2"> LED driver 2 <small>LDD-L driver on J13. "Follow direction" swaps two buttons on different LED drivers with the direction of travel, so it needs at least two drivers.</small></label>
+        <label class="ck mars" data-need="ldd2"><input type="checkbox" data-mars="1"> Mars light</label>
         <label class="ck"><input type="checkbox" data-b="ldd3"> LED driver 3 <small>LDD-L driver on J12</small></label>
+        <label class="ck mars" data-need="ldd3"><input type="checkbox" data-mars="2"> Mars light</label>
         <label class="ck"><input type="checkbox" data-b="syren2"> SyRen 2 <small>second motor driver, SYREN 2 (J6), set to address 129. The board drives both together; this is for your records.</small></label>
         <label class="ck"><input type="checkbox" data-b="relay"> Relay <small>G5V-2, RELAY (J15)</small></label>
         <label class="ck"><input type="checkbox" data-b="temp1"> Temperature probe 1 <small>DS18B20 on TEMP 1 (J7). Its label and alert are set in Settings.</small></label>
@@ -599,6 +604,7 @@ label.ck2 small{color:var(--mute);font-size:13px}
         </ul>
         <p class="hint">Options:</p>
         <label class="ck"><input type="checkbox" data-b="ldd4"> LED driver 4 <small>LDD-L driver on the sound board's J3</small></label>
+        <label class="ck mars" data-need="ldd4"><input type="checkbox" data-mars="3"> Mars light</label>
         <label class="ck"><input type="checkbox" data-b="amp"> Amplifier <small>Adafruit MAX9744, drives speakers directly. Without it, Volume sets the DAC's line level.</small></label>
       </div>
   </div>
@@ -782,7 +788,7 @@ async function attach(){
   retry=0;setMode('ble');setStatus('Connected to '+dev.name+'.');
   send('Z'+Math.floor(Date.now()/1000));
   ['Y'+st.ymax,'M'+st.mom,'V'+st.vol,'B'+(st.brake?1:0),'A'+(st.auto?1:0),...st.lights.map((v,i)=>'L'+i+(v?1:0)),'D'+(st.dim?1:0),'E'+(st.eng?1:0),'G'+(st.bell?1:0),tCmd()].forEach(c=>send(c));
-  send('I'+(build.syren2?1:0));sendFlash();sendAuto();sendLamps();sendBatt();sendSnd();sendWheel();
+  send('I'+(build.syren2?1:0));sendFlash();sendAuto();sendLamps();sendBatt();sendSnd();sendWheel();sendMars();
 }
 /* after a dropout the throttle is put back to zero, so a reconnect can never set the train off again */
 function onDisconnect(){
@@ -830,7 +836,7 @@ function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 const store={get(k,d){try{const v=localStorage.getItem('ara-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
              set(k,v){try{localStorage.setItem('ara-'+k,JSON.stringify(v))}catch(e){}if(SYNC_KEYS.includes(k))touchCfg()}};
 /* settings that are also kept on the locomotive (firmware v1.5+), so a new phone picks them up */
-const SYNC_KEYS=['build','buttons','tnames','tlims','tcaps','tshow','tempc','ymax','mom','vol','brightL','dimL','autoleds','battV','battAh','battInv','bass','sndvol','wheelD','wheelM'];
+const SYNC_KEYS=['build','buttons','tnames','tlims','tcaps','tshow','tempc','ymax','mom','vol','brightL','dimL','autoleds','battV','battAh','battInv','bass','sndvol','wheelD','wheelM','mars'];
 let cfgCh=null,boardInfo=null,applying=false,pushTimer=null;
 
 /* readouts bar under the title: battery (and probe 1) on the left, speed (and probe 2) on the right */
@@ -1064,6 +1070,13 @@ function setFlash(o,f){const i=+o[1];if(o[0]!=='L'||st.flash[i]===!!f)return;st.
 /* the Follow direction pair: both drivers flash together, the forward driver's L command switches both */
 function pairFlash(f){setFlash('L'+st.af,f);setFlash('L'+st.ar,f)}
 function pairSet(on){setOut('L'+st.af,on)}
+/* Mars light (firmware v3.0+, sound firmware v0.20+ for LED driver 4): set per LED driver under Board build */
+let marsL=(()=>{const v=store.get('mars',null);return Array.isArray(v)&&v.length===4?v.map(x=>!!x):[false,false,false,false]})();
+function sendMars(){if(st.mode!=='ble'||!fwAtLeast(3))return;for(let i=0;i<4;i++)send('e'+i+(marsL[i]?1:0))}
+function syncMarsUi(){document.querySelectorAll('[data-mars]').forEach(cb=>cb.checked=marsL[+cb.dataset.mars]);
+  document.querySelectorAll('label.mars[data-need]').forEach(l=>l.hidden=!build[l.dataset.need]||(l.dataset.need==='ldd4'&&!build.sound))}
+document.querySelectorAll('[data-mars]').forEach(cb=>cb.addEventListener('change',()=>{const i=+cb.dataset.mars;marsL[i]=cb.checked;
+  store.set('mars',marsL);if(st.mode==='ble'&&fwAtLeast(3))send('e'+i+(cb.checked?1:0))}));
 function sendFlash(){for(let i=0;i<4;i++)send('F'+i+(st.flash[i]?1:0))}
 function setOut(o,on){
   const i=+o[1];
@@ -1174,7 +1187,8 @@ document.querySelectorAll('[data-b]').forEach(cb=>{cb.checked=!!build[cb.dataset
   build[cb.dataset.b]=cb.checked;store.set('build',build);
   if(!cb.checked)OUTS.filter(d=>[].concat(d.need||[]).includes(cb.dataset.b)).forEach(d=>{if(outOn(d.o))setOut(d.o,false)});   /* switch off what's no longer fitted */
   renderDrive();renderRows();renderGauges();lastAlerts=null;draw();renderTemps();if(/^temp/.test(cb.dataset.b))sendLimits();
-  if(cb.dataset.b==='syren2')send('I'+(cb.checked?1:0))})});
+  if(cb.dataset.b==='syren2')send('I'+(cb.checked?1:0));syncMarsUi()})});
+syncMarsUi();
 renderDrive();renderRows();renderGauges();
 
 /* ---------- temperature probes: optional, set up under Settings > Board build ---------- */
@@ -1263,7 +1277,7 @@ const cfgRev=()=>{try{return +localStorage.getItem('ara-cfgrev')||0}catch(e){ret
 function cfgObj(){
   return {r:cfgRev()||1,b:BUILD_KEYS.map(k=>build[k]?1:0).join(''),bt:btns.map(b=>b.f?[b.n,b.o,b.m,1]:[b.n,b.o,b.m]),
           tn:tNames,tl:tLims,tc:tCaps.map(x=>x?1:0),ts:tShows.map(x=>x?1:0),k:st.km?1:0,c:tempC?1:0,
-          a:[st.af,st.ar],y:+$('ymax').value,m:+$('mom').value,v:+$('vol').value,p:st.brightL,u:st.dimL,bv:battV,ba:battAh,bi:battInv?1:0,bs:sndBass,sv:sndVol.slice(1),wd:wheelD,wm:wheelM};
+          a:[st.af,st.ar],y:+$('ymax').value,m:+$('mom').value,v:+$('vol').value,p:st.brightL,u:st.dimL,bv:battV,ba:battAh,bi:battInv?1:0,bs:sndBass,sv:sndVol.slice(1),wd:wheelD,wm:wheelM,mk:marsL.map(x=>x?1:0)};
 }
 async function pushCfg(){
   if(!cfgCh)return;
@@ -1277,7 +1291,7 @@ function applyCfg(c){
   applying=true;
   try{
     if(typeof c.b==='string')BUILD_KEYS.forEach((k,i)=>{if(i<c.b.length)build[k]=c.b[i]==='1'});
-    store.set('build',build);document.querySelectorAll('[data-b]').forEach(cb=>cb.checked=!!build[cb.dataset.b]);
+    store.set('build',build);document.querySelectorAll('[data-b]').forEach(cb=>cb.checked=!!build[cb.dataset.b]);syncMarsUi();
     if(Array.isArray(c.bt)){btns=c.bt.filter(a=>Array.isArray(a)&&a.length>=3).map(([n,o,m,f])=>({n:String(n),o:String(o),m:m==='h'||m==='c'?m:'t',f:!!f}));store.set('buttons',btns)}
     if(Array.isArray(c.tn)&&c.tn.length===2){tNames=c.tn.map(String);store.set('tnames',tNames)}
     if(Array.isArray(c.tl)&&c.tl.length===2){tLims=c.tl.map(Number);store.set('tlims',tLims)}
@@ -1299,6 +1313,8 @@ function applyCfg(c){
     if(c.wd>=2&&c.wd<=16){wheelD=Math.round(c.wd*100)/100;store.set('wheelD',wheelD)}
     if(c.wm>=1&&c.wm<=32){wheelM=Math.round(c.wm);store.set('wheelM',wheelM)}
     syncWheelUi();if(st.mode==='ble')sendWheel();
+    if(Array.isArray(c.mk)&&c.mk.length===4){marsL=c.mk.map(x=>!!x);store.set('mars',marsL)}
+    syncMarsUi();if(st.mode==='ble')sendMars();
     if(Array.isArray(c.sv)&&c.sv.length===8){sndVol=[0,...c.sv.map(v=>Math.max(0,Math.min(200,Math.round(+v)||0)))];store.set('sndvol',sndVol)}
     syncSndUi();if(st.mode==='ble')sendSnd();
     syncBattUi();
