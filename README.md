@@ -2,11 +2,11 @@
 
 An open-source Bluetooth controller for a **7.25" gauge battery-electric ride-on locomotive**,
 driven from an Android phone. It handles the motor through one or two SyRen 25 controllers, up to four LED
-drivers, a relay for an accessory, battery and temperature monitoring, speed and distance from a wheel sensor,
-and layered engine, horn and bell sounds.
+drivers on the main board and four more on the expansion board, a relay for an accessory, battery and temperature
+monitoring, speed and distance from a wheel sensor, and layered engine, horn and bell sounds.
 
 We've tried to keep it modular. The main board's minimum build is just the Nano ESP32, a SyRen 25 and one LED
-driver, and every other circuit is an option you can fit or leave off, including the separate sound board. The
+driver, and every other circuit is an option you can fit or leave off, including the separate expansion board. The
 phone app follows the same idea: tell it what you've fitted on its Board build page, and it shows only those
 controls, readings and alerts, with Drive screen buttons you name for your own loco. The build-options picture
 below shows what each option adds to the boards.
@@ -15,19 +15,26 @@ below shows what each option adds to the boards.
 
 ![Wiring diagram: battery, SyRen 25, main controller, LED drivers and sound module](docs/wiring_diagram.png)
 
-- **Main board.** The minimum build is an Arduino Nano ESP32, a SyRen 25 motor controller and LED driver 1.
-  Optional: LED drivers 2 and 3, a second SyRen 25 for a second motor, a relay, two DS18B20 temperature probes, a
-  wheel-speed (Hall) sensor, an INA228 battery voltage and current monitor, and the connector for the sound board.
-- **Sound board (optional).** The minimum build is a second Nano ESP32 with microSD and a PCM5102A DAC, playing
-  layered engine, horn and bell sounds to a line output. Optional: a MAX9744 20 W amplifier to drive speakers
-  directly, and LED driver 4.
-- **LED drivers 1 to 4** drive whatever LEDs you like: you name what each one does when you set up the Drive
+- **Main board (v3.0).** The minimum build is an Arduino Nano ESP32, a SyRen 25 motor controller and LED driver 1.
+  Optional: LED driver 2, a second motor controller, a relay, two DS18B20 temperature probes, a wheel-speed (Hall)
+  sensor, an INA228 battery voltage and current monitor, an RC receiver input (SBUS, iBUS, CRSF/ELRS, SRXL2), a
+  second I²C header, a DCC output for a sound decoder such as a Blunami, with an on-board DRV8871 driver for its track
+  inputs, and the connector for the expansion board. It makes its own 5 V, so it no longer needs a SyRen's 5 V
+  terminal. Wires connect through pluggable screw terminals (5.0 mm), so the board unplugs without unscrewing anything.
+- **Expansion board (v2.0, optional).** Replaces the sound board. The minimum build is a second Nano ESP32 with microSD and a PCM5102A DAC,
+  playing layered engine, horn and bell sounds to a line output (the DAC's own 3.5 mm jack). Optional: LED drivers 3
+  to 6, four optocoupled inputs for a DCC decoder's function outputs, and a 12 V output. It plugs straight into the
+  main board's right edge, or runs on a cable.
+- **LED drivers 1 to 6** drive whatever LEDs you like: you name what each one does when you set up the Drive
   screen buttons in the app. Mean Well LDD-350L (350 mA) as standard. The rest of the LDD-L range (300L to 1000L) has the same
   pinout and fits as a drop-in replacement, so each channel can be matched to its LEDs, for example an LDD-700L for
-  700 mA LEDs. Each channel has a 500 mA fuse on its input. On the 24 V channels that covers a string of two LEDs
-  at any LDD-L current. On the sound board's 12 V LED driver 4, an LDD-1000L with two LEDs can draw more than
-  500 mA, so fit a 1 A fuse there.
+  700 mA LEDs. Each channel has a 500 mA fuse on its input. LED drivers 1 and 2 run from 24 V, where that covers a
+  string of two LEDs at any LDD-L current. LED drivers 3 to 6 run from the expansion board's LED V IN terminal.
 - **Phone app:** an installable Android web app over Bluetooth, with a configurable Drive screen.
+
+**Firmware still to come for the v3.0 / v2.0 boards:** the RC receiver input, generating the DCC signal, the
+expansion board's LED drivers 3 to 6 and its decoder inputs. The hardware for each is on the boards; until the
+firmware supports it, leave it unfitted or unconnected. See [TODO.md](TODO.md).
 
 ![Build options: each optional circuit numbered and coloured; unshaded parts are the minimum build](hardware/boards_build_options.png)
 
@@ -56,10 +63,10 @@ half-second keep-alive goes missing. Test every failsafe with the wheels off the
 
 | Folder | Contents |
 |---|---|
-| `firmware/araTrain_Main` | Main board sketch (v2.9, needs the OneWireNg and DallasTemperature libraries). Keeps its settings in flash; name and PIN set from the app |
-| `firmware/araTrain_Sound` | Sound board sketch (v0.19) |
+| `firmware/araTrain_Main` | Main board sketch (v3.0, needs the OneWireNg and DallasTemperature libraries). Keeps its settings in flash; name and PIN set from the app |
+| `firmware/araTrain_Sound` | Expansion board sketch (sound firmware v0.20; also runs the older sound board) |
 | `hardware/araTrain_Controller` | Main board KiCad project (v3.0), BOM and README |
-| `hardware/araTrain_Sound` | Sound board KiCad project (v1.4), BOM and README |
+| `hardware/araTrain_Sound` | The older sound board KiCad project (v1.4), BOM and README. The expansion board (v2.0) that replaces it is pictured above; its files will follow |
 | `3d-parts/` | Printable parts: `wheel-sensor/`, the split magnet wheel for the speed sensor (STL, 3MF, STEP and source)
 | `docs/` | The phone app, served by GitHub Pages, plus `guide.html`, the full build guide |
 | `tools/` | Scripts that generate the boards, the wiring diagram, the guide page and the app |
@@ -67,7 +74,7 @@ half-second keep-alive goes missing. Test every failsafe with the wheels off the
 ## Get started
 
 1. Read the build guide: `docs/guide.html` (or online at [aragawn.github.io/araTrain/guide.html](https://aragawn.github.io/araTrain/guide.html)).
-2. Build and bench-test the main board, then the power side, then the sound board.
+2. Build and bench-test the main board, then the power side, then the expansion board.
 3. Install the phone app: see `docs/README.md`.
 
 ### Firmware
@@ -100,14 +107,21 @@ Libraries…** before compiling (they're needed even with no probes fitted):
 | **DallasTemperature** | Miles Burton | Reads the DS18B20 probes. If the IDE offers to install its dependencies, choose **Install without dependencies**, so it doesn't add Paul Stoffregen's OneWire. If that library is already installed, remove it |
 
 Without them, compiling stops with `OneWire.h: No such file or directory`. Everything else the sketches use
-(Bluetooth, Wire, Preferences, SD, I²S) comes with the ESP32 boards package, so the sound board sketch needs no extra
+(Bluetooth, Wire, Preferences, SD, I²S) comes with the ESP32 boards package, so the expansion board sketch needs no extra
 libraries. Leave **Tools › Erase All Flash Before Sketch Upload** off: the main board keeps its settings, battery
 gauge and distance counts in flash, and they survive normal uploads.
 
 ### Boards
 
-Open the KiCad projects in KiCad 10. Both boards are routed and pass DRC, and each board's `gerbers/` folder holds
-its fabrication files (2-layer, 1.6 mm, 100 × 100 mm). Each board's README covers net classes, fusing and assembly notes.
+Open the KiCad projects in KiCad 10. Both boards are 2-layer, 1.6 mm, 100 × 100 mm. Each board's README covers net
+classes, fusing and assembly notes, and its `BOM.csv` lists every part.
+
+The main board v3.0 files here are placed but not yet routed, and its `gerbers/` folder still holds v2.3's, so
+don't order v3.0 from them yet. The sound board v1.4 is routed, passes DRC and has its Gerbers in `gerbers/`.
+
+The main board is generated by `tools/gen_board.py`. If you change and regenerate it, it comes out unrouted, with a
+0.6 mm keep-out inside the board edge so Freerouting (or any router that reads KiCad's DSN export) stays 0.5 mm off
+the edge. Parts are numbered left to right, top to bottom.
 
 ### Phone app
 
