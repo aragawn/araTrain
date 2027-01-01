@@ -1,5 +1,5 @@
 /*
-  araTrain Main Controller - firmware v3.0 (7.25" gauge ride-on, SyRen 25)
+  araTrain Main Controller - firmware v3.1 (7.25" gauge ride-on, SyRen 25)
   -------------------------------------------------------------------------
   Arduino Nano ESP32. Handles everything that moves or must be safe:
     - Bluetooth Low Energy link to the phone app
@@ -47,6 +47,10 @@
       (enter the PIN once) before it can connect. To clear a forgotten name or PIN,
       open the Serial Monitor at 115200 baud and send:  reset ble
       v1.9: the pairing is bonded (stored on the board), so a phone pairs once, not after every power-up.
+    - v3.1: OPTIONAL Wi-Fi access point with a WiThrottle server, so a WiThrottle handset (WiTcontroller, Engine Driver)
+      can drive the loco with no command station or router. Switched on, named and given a password in the app
+      (Settings > Bluetooth and wireless). See "Wi-Fi access point and WiThrottle server" below. To switch Wi-Fi off and
+      clear its name and password over USB, send:  reset wifi
     - OPTIONAL sound module on I2C (address 0x42). If it is missing, unplugged
       or hangs, driving is unaffected: all I2C traffic runs in its own task.
 
@@ -104,9 +108,15 @@
     C<pin>  Bluetooth PIN, 6 digits; C alone removes the PIN, saved       (v1.5)
             N and C restart the board to apply them, but only while it is stopped;
             otherwise they apply at the next power-up.
+    W<b>    Wi-Fi access point and WiThrottle server on (1) / off (0), saved (v3.1)
+    Q<name> Wi-Fi network name, 1..32 characters (no " or \); Q alone = use the Bluetooth name, saved (v3.1)
+    q<pass> Wi-Fi password (WPA2), 8..63 characters (no " or \), saved (v3.1). Send Q and q with a write WITH response:
+            they can be longer than one BLE packet. The network restarts to use a new name or password.
     K       keep-alive (app sends every 500 ms)
   CONFIG characteristic (v1.5), read / write, up to 512 bytes:
-    read:   {"fw":"3.0","s":<sound firmware, 14 = v0.14, 0 = none (v2.6)>,"n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>}
+    read:   {"fw":"3.1","s":<sound firmware, 14 = v0.14, 0 = none (v2.6)>,"n":"<name>","p":<1 if a PIN is set>,"c":<app settings JSON, or 0>,
+             "w":<Wi-Fi on>,"ws":"<Wi-Fi network name>","wk":<1 if a Wi-Fi password is set>,"wu":<1 if the network is up>,"wt":<1 if a handset is connected>}
+            (v3.1; the Wi-Fi fields are left out if they would push the reply past 512 bytes. The password is never sent back.)
     write:  the app's settings JSON (up to 440 bytes). Stored as-is; the board doesn't read it.
   STATUS notifies 17 bytes, little-endian (fits one BLE packet):
     [0] format 1   [1] speed % (int8)   [2] target (int8)   [3] warning bits
@@ -143,6 +153,8 @@
 #include <esp_gap_ble_api.h>
 #include <Wire.h>
 #include <Preferences.h>
+#include <WiFi.h>          // v3.1: Wi-Fi access point for WiThrottle handsets
+#include <ESPmDNS.h>
 #include <OneWire.h>
 #include <DallasTemperature.h>
 #if __has_include("esp_arduino_version.h")
@@ -381,6 +393,9 @@ void settingsLoad() {
   pinSet       = p != 0;
   blePin       = pinSet ? p - 1 : 0;
   appCfg       = setPrefs.getString("cfg", "");
+  wifiOn       = setPrefs.getBool("wifi", false);        // v3.1
+  wifiSsid     = setPrefs.getString("ssid", "");
+  wifiPass     = setPrefs.getString("wpa", "");
   if (bleName.length() == 0) bleName = DEVICE_NAME;
 }
 
@@ -405,10 +420,16 @@ void settingsSave() {
 }
 
 // What the app reads from the CONFIG characteristic
+String wifiName();
+extern bool wifiOn, wifiUp, wtConnected;
+extern String wifiPass;
 void configPublish() {
   if (!configChar) return;
-  String j = "{\"fw\":\"3.0\",\"s\":" + String(soundFw) + ",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
-             ",\"c\":" + (appCfg.length() ? appCfg : String("0")) + "}";
+  String w = ",\"w\":" + String(wifiOn ? 1 : 0) + ",\"ws\":\"" + wifiName() + "\",\"wk\":" + String(wifiPass.length() >= 8 ? 1 : 0) +
+             ",\"wu\":" + String(wifiUp ? 1 : 0) + ",\"wt\":" + String(wtConnected ? 1 : 0);   // v3.1: Wi-Fi (never the password)
+  String j = "{\"fw\":\"3.1\",\"s\":" + String(soundFw) + ",\"n\":\"" + bleName + "\",\"p\":" + String(pinSet ? 1 : 0) +
+             ",\"c\":" + (appCfg.length() ? appCfg : String("0"));
+  j += (j.length() + w.length() < 511 ? w : String("")) + "}";
   configChar->setValue((uint8_t*)j.c_str(), j.length());
 }
 
@@ -782,13 +803,201 @@ void soundTask(void*) {
 
 // ---------------- Commands ----------------
 unsigned long cmdGapMax = 0;            // v2.0: longest wait between phone commands since the last serial heartbeat
+// ---------------- v3.1: Wi-Fi access point and WiThrottle server ----------------
+// With Wi-Fi on (Settings > Bluetooth and wireless in the app), the board starts its own Wi-Fi network (WPA2, 192.168.4.1)
+// and a WiThrottle server on port 12090, advertised over mDNS as "_withrottle._tcp". A WiThrottle handset (WiTcontroller,
+// Engine Driver, ...) joins the network and finds the server by itself. One handset at a time; it drives this loco at
+// whatever address it asks for. Speed, direction and functions go through the same ramp, limits and e-stop as the app.
+// Whichever controller sent the last throttle command drives; each has its own failsafe:
+//   phone:    Bluetooth disconnect or no keep-alive for KEEPALIVE_TIMEOUT
+//   handset:  TCP disconnect, or nothing received for WT_TIMEOUT (it is told to send a heartbeat every WT_HEARTBEAT_S)
+// Functions: F0 headlights, F1 bell, F2 horn (held), F3 engine sound, F4 dim lamps, F5 rear lamp, F6 aux 1, F7 aux 2,
+//            F8 relay, F9 coupler sound
+const uint16_t WT_PORT = 12090;
+const int      WT_HEARTBEAT_S = 4;
+const unsigned long WT_TIMEOUT = 5000;
+const int      WT_NUM_FN = 10;
+const char*    WT_FN_LABEL[WT_NUM_FN] = { "Headlights", "Bell", "Horn", "Engine sound", "Dim lamps", "Rear lamp",
+                                          "Aux 1", "Aux 2", "Relay", "Coupler" };
+bool     wifiOn = false, wifiUp = false;
+String   wifiSsid, wifiPass;               // empty SSID = use the Bluetooth name; the password needs 8..63 characters
+uint8_t  ctlSrc = 0;                       // who drives: 0 the phone app, 1 the WiThrottle handset
+WiFiServer wtServer(WT_PORT);
+WiFiClient wtClient;
+bool     wtConnected = false, wtHave = false, wtHorn = false;
+String   wtLine, wtKey = "S3";             // the address the handset acquired, as it wrote it ("S3", "L1234")
+char     wtThr = 'T';                      // the handset's throttle letter (T, S, 0-5)
+int      wtSpeed = 0, wtDir = 1;           // 0..126, 1 forward / 0 reverse
+unsigned long wtLastMsg = 0;
+
+bool wifiTextOk(const String& s, size_t lo, size_t hi) {
+  if (s.length() < lo || s.length() > hi) return false;
+  for (size_t i = 0; i < s.length(); i++) { char ch = s[i]; if (ch < 0x20 || ch > 0x7E || ch == '"' || ch == '\\') return false; }
+  return true;
+}
+String wifiName() { return wifiSsid.length() ? wifiSsid : bleName; }
+
+void wtSend(const String& s) { if (wtConnected) { wtClient.print(s); wtClient.print('\n'); } }
+String wtPre() { return String("M") + wtThr + "A" + wtKey + "<;>"; }
+bool wtFn(int f) {                          // current state of function f
+  switch (f) {
+    case 0: return lights[autoFront];
+    case 1: return bellOn;
+    case 2: return wtHorn;
+    case 3: return engineOn;
+    case 4: return lampsDimmed;
+    case 5: return lights[autoRear];
+    case 6: return lights[2];
+    case 7: return lights[3];
+    case 8: return relayOn[0];
+    default: return false;
+  }
+}
+void wtSendFn(int f) { wtSend(wtPre() + "F" + (wtFn(f) ? "1" : "0") + String(f)); }
+void wtHornOff() { if (wtHorn) { wtHorn = false; if (holdClip == 2) holdStop(); } }
+
+void wtSetFn(int f, bool on) {               // switch function f on or off
+  switch (f) {
+    case 0: lights[autoFront] = on; break;
+    case 1: bellOn = on; sound(SND_LOOP, CLIP_BELL, bellOn); break;
+    case 2: if (on) { wtHorn = true; if (holdClip != 2) { holdStop(); holdClip = 2; sound(SND_LOOP, 2, 1); } holdUntil = millis() + HOLD_TIMEOUT; }
+            else wtHornOff();
+            break;
+    case 3: engineOn = on; sound(SND_ENGINE, engineOn); break;
+    case 4: lampsDimmed = on; break;
+    case 5: lights[autoRear] = on; break;
+    case 6: lights[2] = on; break;
+    case 7: lights[3] = on; break;
+    case 8: relayOn[0] = on; digitalWrite(PIN_RELAY[0], on ? HIGH : LOW); break;
+    case 9: if (on) sound(SND_PLAY, 4); break;
+  }
+}
+
+void wtStop(bool fault) {                    // the handset drove, and it's gone or asked to stop
+  if (ctlSrc != 1) return;
+  if (fault && (targetSpeed != 0 || fabs(currentSpeed) > 0.5)) linkFault = true;
+  targetSpeed = 0; stopping = true; wtSpeed = 0;
+}
+
+void wtDrive() {                             // speed and direction from the handset -> the throttle
+  ctlSrc = 1; linkFault = false; cmdFlashAt = millis();
+  int pct = (wtSpeed * 100 + 63) / 126;
+  targetSpeed = constrain(wtDir ? pct : -pct, -100, 100);
+  lastDir = wtDir ? 1 : -1;
+  stopping = false;
+}
+
+void wtAcquired() {                          // tell the handset the loco is its, with labels and current states
+  wtSend(String("M") + wtThr + "+" + wtKey + "<;>");
+  String lab = String("M") + wtThr + "L" + wtKey + "<;>";
+  for (int f = 0; f < WT_NUM_FN; f++) lab += String("]\\[") + WT_FN_LABEL[f];
+  wtSend(lab);
+  for (int f = 0; f < WT_NUM_FN; f++) wtSendFn(f);
+  wtSend(wtPre() + "V" + String(wtSpeed));
+  wtSend(wtPre() + "R" + String(wtDir));
+  wtSend(wtPre() + "s1");                    // 128 speed steps
+}
+
+void wtHandle(String ln) {
+  wtLastMsg = millis();
+  if (ln == "Q") { wtStop(false); wtClient.stop(); return; }
+  if (ln[0] == '*') return;                  // heartbeat, or heartbeat on / off
+  if (ln[0] == 'N') { wtSend("*" + String(WT_HEARTBEAT_S)); return; }   // the handset's name: repeat the heartbeat period
+  if (ln.startsWith("PPA")) { if (ln[3] == '0') wtStop(false); wtSend("PPA1"); return; }
+  if (ln[0] != 'M' || ln.length() < 3) return;
+  char thr = ln[1], act = ln[2];
+  int sep = ln.indexOf("<;>");
+  String key = sep > 3 ? ln.substring(3, sep) : String("*");
+  String cmd = sep >= 0 ? ln.substring(sep + 3) : String("");
+  if (act == '+') {                          // acquire: this board is whatever loco the handset asked for
+    wtThr = thr; wtKey = key; wtHave = true; wtAcquired(); return;
+  }
+  if (!wtHave || thr != wtThr) return;
+  if (act == '-') { wtStop(false); wtHornOff(); wtHave = false; wtSend(String("M") + wtThr + "-" + wtKey + "<;>"); return; }
+  if (act != 'A' || cmd.length() == 0) return;
+  switch (cmd[0]) {
+    case 'V': { int v = cmd.substring(1).toInt();
+                if (v < 0) wtStop(false);                              // V-1: emergency stop
+                else { wtSpeed = constrain(v, 0, 126); wtDrive(); } } break;
+    case 'R': wtDir = cmd[1] == '0' ? 0 : 1; if (ctlSrc == 1 || wtSpeed) wtDrive(); wtSend(wtPre() + "R" + String(wtDir)); break;
+    case 'X': wtStop(false); wtSend(wtPre() + "V0"); break;              // emergency stop: controlled stop, as the app's STOP
+    case 'I': wtSpeed = 0; wtDrive(); break;                           // idle
+    case 'F': case 'f': {                    // F1n pressed / F0n released; f1n / f0n sets it
+                int fn = cmd.substring(2).toInt(); bool down = cmd[1] == '1';
+                if (fn < 0 || fn >= WT_NUM_FN) break;
+                if (cmd[0] == 'f') wtSetFn(fn, down);
+                else if (fn == 2) wtSetFn(2, down);                    // the horn sounds while held
+                else if (down) wtSetFn(fn, !wtFn(fn));                 // the others latch: each press toggles
+                wtSendFn(fn);
+              } break;
+    case 'q': if (cmd[1] == 'V') wtSend(wtPre() + "V" + String(wtSpeed)); else if (cmd[1] == 'R') wtSend(wtPre() + "R" + String(wtDir)); break;
+  }
+}
+
+void wtDisconnect() {
+  wtStop(true); wtHornOff();
+  wtConnected = false; wtHave = false; wtLine = "";
+  wtClient.stop();
+  Serial.println("WiThrottle handset disconnected");
+}
+
+void wifiApply() {                           // start, stop or restart the access point to match the settings
+  if (wtConnected) wtDisconnect();
+  if (wifiUp) { MDNS.end(); wtServer.end(); WiFi.softAPdisconnect(true); WiFi.mode(WIFI_OFF); wifiUp = false; }
+  if (!wifiOn) { Serial.println("Wi-Fi off"); return; }
+  if (wifiPass.length() < 8) { Serial.println("Wi-Fi not started: set a password of 8 to 63 characters in the app"); return; }
+  WiFi.mode(WIFI_AP);
+  String ss = wifiName();
+  if (!WiFi.softAP(ss.c_str(), wifiPass.c_str())) { Serial.println("Wi-Fi access point failed to start"); WiFi.mode(WIFI_OFF); return; }
+  wtServer.begin(); wtServer.setNoDelay(true);
+  if (MDNS.begin("aratrain")) { MDNS.addService("withrottle", "tcp", WT_PORT); }
+  wifiUp = true;
+  Serial.printf("Wi-Fi network %s up at %s, WiThrottle on port %u\n", ss.c_str(), WiFi.softAPIP().toString().c_str(), WT_PORT);
+}
+
+void wtLoop(unsigned long now) {
+  if (!wifiUp) return;
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  WiFiClient in = wtServer.accept();
+#else
+  WiFiClient in = wtServer.available();
+#endif
+  if (in) {
+    if (wtConnected && wtClient.connected()) { in.print("HMaraTrain: another throttle is already connected\n"); in.stop(); }
+    else {
+      wtClient = in; wtClient.setNoDelay(true); wtConnected = true; wtHave = false; wtLine = ""; wtLastMsg = now;
+      wtSend("VN2.0");
+      wtSend("RL1]\\[" + bleName + "}|{3}|{S");
+      wtSend("PPA1");
+      wtSend("*" + String(WT_HEARTBEAT_S));
+      Serial.println("WiThrottle handset connected");
+    }
+  }
+  if (!wtConnected) return;
+  if (!wtClient.connected()) { wtDisconnect(); return; }
+  while (wtClient.available()) {
+    char ch = wtClient.read();
+    if (ch == '\n' || ch == '\r') { if (wtLine.length()) wtHandle(wtLine); wtLine = ""; if (!wtConnected) return; }
+    else if (wtLine.length() < 120) wtLine += ch;
+  }
+  if (wtHorn) holdUntil = now + HOLD_TIMEOUT;            // the horn keeps sounding while the handset holds F2
+  // nothing at all from the handset (not even a heartbeat) while it drives: stop. It stays connected, and drives again
+  // with its next speed command
+  if (ctlSrc == 1 && targetSpeed != 0 && (long)(now - wtLastMsg) > (long)WT_TIMEOUT) {
+    Serial.printf("No WiThrottle heartbeat for %lu ms - stopping\n", now - wtLastMsg);
+    diagCause = 2; diagPending = true;
+    wtStop(true); wtSend(wtPre() + "V0");
+  }
+}
+
 void handleCommand(const char* c) {
   { unsigned long t = millis(); if (connected && lastCmd && t - lastCmd > cmdGapMax) cmdGapMax = t - lastCmd; lastCmd = t; }
   linkFault = false;
   if (c[0] != 'K') cmdFlashAt = lastCmd;
   int n = atoi(c + 1);
   switch (c[0]) {
-    case 'T': targetSpeed = constrain(n, -100, 100);
+    case 'T': ctlSrc = 0;                              // v3.1: the phone drives
+              targetSpeed = constrain(n, -100, 100);
               if (n != 0) lastDir = n > 0 ? 1 : -1;
               else if (c[1] == '-') lastDir = -1;      // v1.8: T-0 / T+0 = stopped, direction set (Follow direction lamps swap)
               else if (c[1] == '+') lastDir = 1;
@@ -800,7 +1009,7 @@ void handleCommand(const char* c) {
                 if (bv != battVolts) { battVolts = bv; lowBatt = false; lowSince = 0; battChangeReq = true; settingsChanged(); } } break;
     case 'h': battAh = constrain((float)n, 1.0f, 250.0f); settingsChanged(); break;   // v2.2: battery amp-hours
     case 'r': inaInvert = (n == 1); settingsChanged(); break;                       // v2.3: reverse the current reading
-    case 'X': targetSpeed = 0; stopping = true; Serial.println("STOP (X) from the app"); break;
+    case 'X': targetSpeed = 0; stopping = true; Serial.println("STOP (X) from the app"); break;   // stops whoever drives
     case 'B': braking = (n == 1); sound(SND_BRAKE, braking); break;
     case 'M': momentum = constrain(n, 0, 10); settingsChanged(); break;
     case 'Y': maxSpeed = constrain(n, 10, 100); settingsChanged(); break;
@@ -860,6 +1069,11 @@ void handleCommand(const char* c) {
                 if (ok) { uint32_t p = pn.length() ? (uint32_t)pn.toInt() + 1 : 0;
                           if (p != setPrefs.getUInt("pin", 0)) { setPrefs.putUInt("pin", p); pinSet = p != 0; blePin = pinSet ? p - 1 : 0;
                                                                   clearBonds(); configPublish(); requestRestart(); } } } break;
+    case 'W': if (wifiOn != (n == 1)) { wifiOn = (n == 1); setPrefs.putBool("wifi", wifiOn); wifiApply(); configPublish(); } break;   // v3.1
+    case 'Q': { String ss = String(c + 1); ss.trim();                                  // v3.1: Wi-Fi network name (blank = Bluetooth name)
+                if ((ss.length() == 0 || wifiTextOk(ss, 1, 32)) && ss != wifiSsid) { wifiSsid = ss; setPrefs.putString("ssid", ss); if (wifiOn) wifiApply(); configPublish(); } } break;
+    case 'q': { String pw = String(c + 1);                                              // v3.1: Wi-Fi password, 8..63 characters
+                if (wifiTextOk(pw, 8, 63) && pw != wifiPass) { wifiPass = pw; setPrefs.putString("wpa", pw); if (wifiOn) wifiApply(); configPublish(); } } break;
     case 'K': break;
   }
 }
@@ -883,7 +1097,7 @@ class ServerCB : public BLEServerCallbacks {
 class CmdCB : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic* ch) override {
     String v = String(ch->getValue().c_str());   // core 2.x and 3.x
-    char buf[24] = { 0 };
+    char buf[72] = { 0 };   // v3.1: room for a Wi-Fi password (q + 63 characters)
     v.toCharArray(buf, sizeof(buf));
     xQueueSend(cmdQueue, buf, 0);
   }
@@ -940,9 +1154,9 @@ void setup() {
     unsigned long t0 = millis();
     while (!Serial && millis() - t0 < 8000) delay(10);
     delay(300);
-    Serial.printf("\naraTrain firmware v3.0 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
+    Serial.printf("\naraTrain firmware v3.1 start-up log. Last reset: %s\n", resetName(esp_reset_reason()));
   }
-  cmdQueue = xQueueCreate(16, 24);       // first: applyLights() below already queues a message for the sound board
+  cmdQueue = xQueueCreate(16, 72);       // first: applyLights() below already queues a message for the sound board
   sndQueue = xQueueCreate(48, sizeof(SndMsg));   // v2.5: room for the per-sound volumes on connect
   bootLog("lamp PWM");
   lampPwmSetup();                        // first thing: lamps dark (they are ON while DIM is open)
@@ -1018,6 +1232,9 @@ void setup() {
   BLEDevice::startAdvertising();
   Serial.printf("Advertising as %s%s\n", bleName.c_str(), pinSet ? " (PIN set)" : "");
   Serial.println("To clear the Bluetooth name and PIN, send: reset ble");
+  bootLog("Wi-Fi");
+  wifiApply();                           // v3.1: only if Wi-Fi is switched on in the app
+  configPublish();
   bootLog("setup done");
 }
 
@@ -1029,8 +1246,10 @@ void loop() {
   updateStatusLeds(now);
   if (cfgRepublish) { cfgRepublish = false; configPublish(); }   // v2.6: the sound board came or went
 
-  char buf[24];
+  char buf[72];
   while (xQueueReceive(cmdQueue, buf, 0) == pdTRUE) handleCommand(buf);
+  wtLoop(millis());                      // v3.1: WiThrottle handset
+  { static bool wtWas = false; if (wtConnected != wtWas) { wtWas = wtConnected; configPublish(); } }
   // v2.1: read the clock again. handleCommand() stamps lastCmd with millis(); if that ticked past "now", now - lastCmd
   // came out as -1, which unsigned is 4294967295 ms: a false "no keep-alive" that stopped the train at random.
   now = millis();
@@ -1060,6 +1279,12 @@ void loop() {
           Serial.printf("Bluetooth name and PIN cleared: back to %s with no PIN. Restarting.\n", DEVICE_NAME);
           delay(100); ESP.restart();
         }
+        if (line.equalsIgnoreCase("reset wifi")) {                  // v3.1
+          wifiOn = false; wifiSsid = ""; wifiPass = "";
+          setPrefs.remove("wifi"); setPrefs.remove("ssid"); setPrefs.remove("wpa");
+          wifiApply(); configPublish();
+          Serial.println("Wi-Fi switched off, network name and password cleared.");
+        }
         line = "";
       } else if (line.length() < 32) line += ch;
     }
@@ -1069,7 +1294,7 @@ void loop() {
   static bool serialWas = false; static unsigned long lastBeat = 0;
   bool serialNow = (bool)Serial;
   if (serialNow && !serialWas) {
-    Serial.printf("\naraTrain firmware v3.0 running. Bluetooth %s as %s. Send \"reset ble\" to clear the name and PIN.\n",
+    Serial.printf("\naraTrain firmware v3.1 running. Bluetooth %s as %s. Send \"reset ble\" to clear the name and PIN.\n",
                   connected ? "connected" : "advertising", bleName.c_str());
     lastBeat = now;
   }
@@ -1089,15 +1314,18 @@ void loop() {
   // Failsafes -> controlled stop
   if (justDisconnected) {
     justDisconnected = false;
-    if (targetSpeed != 0 || fabs(currentSpeed) > 0.5) linkFault = true;
-    targetSpeed = 0; stopping = true; braking = false;
+    if (ctlSrc == 0) {                 // v3.1: only if the phone was driving (a WiThrottle handset may be)
+      if (targetSpeed != 0 || fabs(currentSpeed) > 0.5) linkFault = true;
+      targetSpeed = 0; stopping = true;
+    }
+    braking = false;
     bellOn = false; sound(SND_LOOP, CLIP_BELL, 0);
     holdStop();
     delay(100);
     BLEDevice::startAdvertising();
-    Serial.println("Phone disconnected - stopping");
+    Serial.println(ctlSrc == 0 ? "Phone disconnected - stopping" : "Phone disconnected (the WiThrottle handset is driving)");
   }
-  if (targetSpeed != 0 && (long)(now - lastCmd) > (long)KEEPALIVE_TIMEOUT) {
+  if (ctlSrc == 0 && targetSpeed != 0 && (long)(now - lastCmd) > (long)KEEPALIVE_TIMEOUT) {
     targetSpeed = 0; stopping = true; linkFault = true;
     diagCause = 2; diagPending = true;
     Serial.printf("No keep-alive for %lu ms - stopping\n", now - lastCmd);

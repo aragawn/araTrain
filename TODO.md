@@ -66,5 +66,10 @@ so J16, J17 and the level shifter work without a SyRen.
    transmissions so none is sent half-changed. Send speed and direction from the throttle, and functions from the
    app's buttons (horn, bell, lights, sounds), with a setting for the decoder's address and the function mapping.
    Hold both outputs low until the firmware starts sending. Needs an external H-bridge at track voltage.
+7. WiThrottle over Wi-Fi (firmware v3.1, app v1.24): written but not yet compiled or tested on a board. Check that
+   it builds with the Arduino ESP32 core 3.x (and 2.x), that Bluetooth and Wi-Fi run together without upsetting the
+   keep-alive, and with a WiTcontroller: it finds the server by mDNS, acquires the loco, and speed, direction, the
+   functions (F0-F9) and its emergency stop work. Then test each failsafe with the wheels off the ground: switch
+   the handset off while moving, walk out of range, and take control back from the phone.
 6. Main board v3.0 has no LED 3 (aux 1): the main board drives LED 1 and LED 2, the sound board LED 4. Remove or remap
    LED 3 in the firmware and app (its D4 output is unconnected on v3.0), or let the app hide it for a v3.0 board.

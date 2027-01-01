@@ -133,6 +133,9 @@ label.ck2 small{color:var(--mute);font-size:13px}
 /* Settings > Bluetooth */
 #btBox input[type=text]{display:block;width:100%;min-height:44px;margin-top:4px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;font-size:16px}
 #btBox input:disabled,#btSave:disabled{opacity:.5}
+#wfBox input[type=text],#wfBox input[type=password]{display:block;width:100%;min-height:44px;margin-top:4px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;font-size:16px}
+#wfBox input:disabled,#wfBox button:disabled{opacity:.5}
+#wfOn,#wfSave{width:100%}
 #btPinRow[hidden]{display:none}
 #btSave{width:100%;margin-top:6px}
 .brow .bflash{grid-column:1/-1;grid-row:3;min-height:36px;display:flex;align-items:center;gap:8px}
@@ -182,3 +185,7 @@ label.ck2 small{color:var(--mute);font-size:13px}
 .dirtog::after{content:" \21C4";font-weight:400;opacity:.85}
 .dirtog.isrev{background:#d9822b;color:#fff}
 #auto .bulb{width:16px;height:16px;flex:none;margin-right:5px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+.wfAddr{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:14px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.wfAddr dt{color:var(--mute)}
+.wfAddr dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;user-select:all}

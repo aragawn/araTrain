@@ -31,6 +31,9 @@ below shows what each option adds to the boards.
   700 mA LEDs. Each channel has a 500 mA fuse on its input. LED drivers 1 and 2 run from 24 V, where that covers a
   string of two LEDs at any LDD-L current. LED drivers 3 to 6 run from the expansion board's LED V IN terminal.
 - **Phone app:** an installable Android web app over Bluetooth, with a configurable Drive screen.
+- **WiThrottle handsets over Wi-Fi (main firmware v3.1, optional):** switched on in the app, the main board makes its
+  own Wi-Fi network and runs a WiThrottle server, so a WiTcontroller handset or the Engine Driver app can drive the
+  loco directly, with no command station or router. Set up under Settings > Bluetooth and wireless.
 
 **Firmware still to come for the v3.0 / v2.0 boards:** the RC receiver input, generating the DCC signal, the
 expansion board's LED drivers 3 to 6 and its decoder inputs. The hardware for each is on the boards; until the
@@ -49,7 +52,7 @@ locomotive, so you can try it first.
 The Drive screen has STOP, the brake, direction and the throttle, the battery, speed and temperature readouts
 across the top, and your own buttons for the LED drivers and the relay, named for whatever they do on your loco.
 Gauges shows the battery, trip and temperatures in detail, and Settings holds the board build, button set-up,
-units, Bluetooth name and PIN. Full details are in [docs/README.md](docs/README.md).
+units, Bluetooth name and PIN, and Wi-Fi. Full details are in [docs/README.md](docs/README.md).
 
 The two 100 × 100 mm boards slot together edge to edge into one 200 × 100 mm assembly.
 
@@ -63,7 +66,7 @@ half-second keep-alive goes missing. Test every failsafe with the wheels off the
 
 | Folder | Contents |
 |---|---|
-| `firmware/araTrain_Main` | Main board sketch (v3.0, needs the OneWireNg and DallasTemperature libraries). Keeps its settings in flash; name and PIN set from the app |
+| `firmware/araTrain_Main` | Main board sketch (v3.1, needs the OneWireNg and DallasTemperature libraries). Keeps its settings in flash; name and PIN set from the app |
 | `firmware/araTrain_Sound` | Expansion board sketch (sound firmware v0.20; also runs the older sound board) |
 | `hardware/araTrain_Controller` | Main board KiCad project (v3.0), BOM and README |
 | `hardware/araTrain_Sound` | The older sound board KiCad project (v1.4), BOM and README. The expansion board (v2.0) that replaces it is pictured above; its files will follow |

@@ -543,6 +543,7 @@ function renderFw(){
   }else $('fwMsg').textContent=last?'Main board firmware v'+last+' (last connection).':'Main board firmware: connect to the locomotive to read it.';
 }
 function renderBt(){
+  if(typeof renderWifi==='function')renderWifi();
   renderFw();renderLampNote();renderBattNote();renderSndNote();renderWheelNote();
   const live=st.mode==='ble'&&!!boardInfo;
   ['btName','btUsePin','btPin','btSave'].forEach(id=>$(id).disabled=!live);
@@ -572,6 +573,55 @@ $('btSave').addEventListener('click',()=>{
   setStatus('Saved. The locomotive restarts in a moment'+(cmds.some(c=>c[0]==='C')?'; if the phone asks, enter the new PIN.':'.'));
 });
 renderBt();
+
+/* ---------- Settings > Bluetooth and wireless: Wi-Fi access point for WiThrottle handsets (firmware v3.1) ---------- */
+var wfWant=null;                                   // the on/off the user picked but hasn't saved yet
+function sendLong(s){                              // a write WITH response: the BLE stack splits and rejoins long commands
+  log(s[0]==='q'?'q********':s);
+  if(st.mode!=='ble'||!cmdCh)return Promise.resolve();
+  const data=new TextEncoder().encode(s);
+  queue=queue.then(()=>(cmdCh.writeValueWithResponse?cmdCh.writeValueWithResponse(data):cmdCh.writeValue(data))).catch(e=>log('! '+e.message));
+  return queue;
+}
+function renderWifi(){
+  const live=st.mode==='ble'&&!!boardInfo&&fwAtLeast(3.1);
+  ['wfOn','wfSsid','wfPass','wfShow','wfSave'].forEach(id=>$(id).disabled=!live);
+  if(!live){
+    wfWant=null;$('wfOn').textContent='Wi-Fi off';$('wfOn').setAttribute('aria-pressed','false');
+    $('wfMsg').textContent=st.mode==='ble'&&boardInfo?'Wi-Fi needs main board firmware v3.1 or later.':'Connect to the locomotive to set up Wi-Fi.';
+    return;
+  }
+  const on=wfWant==null?!!boardInfo.w:wfWant;
+  $('wfOn').textContent=on?'Wi-Fi on':'Wi-Fi off';$('wfOn').setAttribute('aria-pressed',on?'true':'false');
+  if(document.activeElement!==$('wfSsid'))$('wfSsid').value=boardInfo.ws===boardInfo.n?'':(boardInfo.ws||'');
+  $('wfPass').placeholder=boardInfo.wk?'unchanged':'8 to 63 characters';
+  $('wfMsg').textContent=!boardInfo.w?'Wi-Fi is off.':!boardInfo.wk?'Wi-Fi is on, but no password is set yet, so the network isn\'t running.':
+    'Network '+(boardInfo.ws||boardInfo.n)+(boardInfo.wu?' is running':' isn\'t running')+(boardInfo.wt?'; a handset is connected.':'.');
+}
+async function refreshBoardInfo(){
+  if(!cfgCh||!boardInfo)return;
+  try{const v=await cfgCh.readValue();const j=JSON.parse(new TextDecoder().decode(v));['w','ws','wk','wu','wt','n','p','s'].forEach(k=>{if(k in j)boardInfo[k]=j[k]});renderWifi()}catch(_){}
+}
+$('wfOn').addEventListener('click',()=>{wfWant=!(wfWant==null?!!boardInfo&&!!boardInfo.w:wfWant);renderWifi()});
+$('wfShow').addEventListener('change',()=>{$('wfPass').type=$('wfShow').checked?'text':'password'});
+$('wfSave').addEventListener('click',()=>{
+  if(!boardInfo||st.mode!=='ble'||!fwAtLeast(3.1))return;
+  const on=wfWant==null?!!boardInfo.w:wfWant,ssid=$('wfSsid').value.trim(),pw=$('wfPass').value;
+  if(ssid&&!/^[\x20-\x7e]{1,32}$/.test(ssid)||/["\\]/.test(ssid)){setStatus('Network name: up to 32 letters, digits, spaces or symbols, without " or \\.');return}
+  if(pw&&(!/^[\x20-\x7e]{8,63}$/.test(pw)||/["\\]/.test(pw))){setStatus('Password: 8 to 63 characters, without " or \\.');return}
+  if(on&&!pw&&!boardInfo.wk){setStatus('Enter a password of 8 to 63 characters to switch Wi-Fi on.');return}
+  const cur=boardInfo.ws===boardInfo.n?'':(boardInfo.ws||''),cmds=[];
+  if(ssid!==cur)cmds.push(()=>sendLong('Q'+ssid));
+  if(pw)cmds.push(()=>sendLong('q'+pw));
+  if(on!==!!boardInfo.w)cmds.push(()=>send('W'+(on?1:0)));
+  if(!cmds.length){setStatus('Nothing changed.');return}
+  cmds.forEach(f=>f());
+  $('wfPass').value='';wfWant=null;
+  setStatus(on?'Saved. The locomotive\'s Wi-Fi network starts in a moment.':'Saved.');
+  setTimeout(refreshBoardInfo,1500);
+});
+setInterval(()=>{if(st.mode==='ble'&&boardInfo&&boardInfo.w&&fwAtLeast(3.1)&&!document.hidden&&$('p-bt').classList.contains('on'))refreshBoardInfo()},5000);
+renderWifi();
 
 /* ---------- Settings > Follow direction: a forward button and a reverse button ---------- */
 function renderAutoSel(){

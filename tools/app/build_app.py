@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.23"
+APP_VERSION = "1.24"
 SRC = "template.html"
 OUT = "app"
 
@@ -296,7 +296,7 @@ page = f"""<!DOCTYPE html>
         <button class="go" data-to="p-lamps"><span class="gt">Lamp brightness<small>A level for each LED driver</small></span><span aria-hidden="true">›</span></button>
         <button class="go" data-to="p-snd"><span class="gt">Sound<small>Volume</small></span><span aria-hidden="true">›</span></button>
         <button class="go" data-to="p-temps"><span class="gt">Temperature probes<small>Labels, alerts and the speed cap</small></span><span aria-hidden="true">›</span></button>
-        <button class="go" data-to="p-bt"><span class="gt">Bluetooth<small>Name and PIN</small></span><span aria-hidden="true">›</span></button>
+        <button class="go" data-to="p-bt"><span class="gt">Bluetooth and wireless<small>Name, PIN and Wi-Fi</small></span><span aria-hidden="true">›</span></button>
         <button class="go" data-to="p-units"><span class="gt">Units<small>mph or km/h, °F or °C</small></span><span aria-hidden="true">›</span></button>
       </div>
       <div class="box">
@@ -418,7 +418,7 @@ page = f"""<!DOCTYPE html>
       </div>
   </div>
 </section>
-<section class="pane" id="p-bt" data-sub aria-label="Bluetooth">
+<section class="pane" id="p-bt" data-sub aria-label="Bluetooth and wireless">
   <div class="wrap side">
       <button class="back"><span aria-hidden="true">‹</span> Settings</button>
       <div class="box" id="btBox">
@@ -429,6 +429,17 @@ page = f"""<!DOCTYPE html>
         <label class="sl" id="btPinRow">PIN, 6 digits<input type="text" id="btPin" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="unchanged"></label>
         <button class="tog wide" id="btSave">Save to the locomotive</button>
         <p class="hint">The locomotive restarts to use a new name or PIN (only while it's stopped) and the app reconnects. After changing the PIN, remove the locomotive in the phone's own Bluetooth settings (Forget or Unpair) so the phone asks for the new one. Forgotten the PIN? Plug the main board into a computer by USB, open the Arduino Serial Monitor at 115200 baud and send <b>reset ble</b>.</p>
+      </div>
+      <div class="box" id="wfBox">
+        <h3>Wi-Fi</h3>
+        <p class="hint" style="margin-top:0" id="wfMsg">Connect to the locomotive to set up Wi-Fi.</p>
+        <button class="tog wide" id="wfOn" aria-pressed="false">Wi-Fi off</button>
+        <label class="sl">Network name (SSID)<input type="text" id="wfSsid" maxlength="32" autocomplete="off" spellcheck="false" placeholder="the Bluetooth name"></label>
+        <label class="sl">Password (WPA2), 8 to 63 characters<input type="password" id="wfPass" maxlength="63" autocomplete="new-password" spellcheck="false" placeholder="unchanged"></label>
+        <label class="ck2"><input type="checkbox" id="wfShow"> Show the password</label>
+        <button class="tog wide" id="wfSave">Save to the locomotive</button>
+        <dl class="wfAddr"><dt>Handset address</dt><dd>192.168.4.1</dd><dt>Port</dt><dd>12090</dd></dl>
+        <p class="hint">With Wi-Fi on, the locomotive makes its own Wi-Fi network, and a WiThrottle handset (such as a WiTcontroller) or the Engine Driver app can drive it: join the network, and the handset finds the locomotive by itself; if it doesn't, enter the address and port above. No command station or router is needed. Whichever controller, this app or the handset, moved the throttle last is driving; each stops the train if it loses its link. Handset functions: F0 headlights, F1 bell, F2 horn, F3 engine sound, F4 dim, F5 rear lamp, F6 aux 1, F7 aux 2, F8 relay, F9 coupler. Forgotten the password? Send <b>reset wifi</b> over USB, as for the Bluetooth PIN.</p>
       </div>
   </div>
 </section>
