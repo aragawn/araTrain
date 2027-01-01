@@ -363,6 +363,10 @@ char  cfgIncoming[441];                // fixed buffer: no memory allocation ins
 size_t cfgIncomingLen = 0;
 portMUX_TYPE cfgMux = portMUX_INITIALIZER_UNLOCKED;
 
+// v3.1 Wi-Fi settings and state (declared here, before settingsLoad() and configPublish() use them)
+bool     wifiOn = false, wifiUp = false, wtConnected = false;
+String   wifiSsid, wifiPass;               // empty SSID = use the Bluetooth name; the password needs 8..63 characters
+
 void settingsLoad() {
   setPrefs.begin("settings", false);
   maxSpeed     = constrain(setPrefs.getInt("ymax", maxSpeed), 10, 100);
@@ -421,8 +425,6 @@ void settingsSave() {
 
 // What the app reads from the CONFIG characteristic
 String wifiName();
-extern bool wifiOn, wifiUp, wtConnected;
-extern String wifiPass;
 void configPublish() {
   if (!configChar) return;
   String w = ",\"w\":" + String(wifiOn ? 1 : 0) + ",\"ws\":\"" + wifiName() + "\",\"wk\":" + String(wifiPass.length() >= 8 ? 1 : 0) +
@@ -819,12 +821,10 @@ const unsigned long WT_TIMEOUT = 5000;
 const int      WT_NUM_FN = 10;
 const char*    WT_FN_LABEL[WT_NUM_FN] = { "Headlights", "Bell", "Horn", "Engine sound", "Dim lamps", "Rear lamp",
                                           "Aux 1", "Aux 2", "Relay", "Coupler" };
-bool     wifiOn = false, wifiUp = false;
-String   wifiSsid, wifiPass;               // empty SSID = use the Bluetooth name; the password needs 8..63 characters
 uint8_t  ctlSrc = 0;                       // who drives: 0 the phone app, 1 the WiThrottle handset
 WiFiServer wtServer(WT_PORT);
 WiFiClient wtClient;
-bool     wtConnected = false, wtHave = false, wtHorn = false;
+bool     wtHave = false, wtHorn = false;
 String   wtLine, wtKey = "S3";             // the address the handset acquired, as it wrote it ("S3", "L1234")
 char     wtThr = 'T';                      // the handset's throttle letter (T, S, 0-5)
 int      wtSpeed = 0, wtDir = 1;           // 0..126, 1 forward / 0 reverse
