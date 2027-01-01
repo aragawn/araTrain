@@ -54,22 +54,33 @@ def silk_regions(path, size):
     return lab, sizes
 
 GREY = (160, 160, 160)
-MAIN = [("Minimum build", GREY, "A1 Nano, U4 + R5 + C1 + J4 SyRen 1, J3 + F3 + C2 12 V in, J1 24 V in, F1 + J2 24 V out, J11 e-stop, LED driver 1 (U3, F7, Q3, R12, R16, J14)",
-         "A1 U4 R5 C1 J4 J3 F3 C2 J1 J2 F1 J11 U3 F7 Q3 R12 R16 J14"),
-        ("LED driver 2", (255, 99, 71), "U2, F6, Q2, R11, R15, J13", "U2 F6 Q2 R11 R15 J13"),
-        ("LED driver 3", (255, 120, 0), "U1, F5, Q1, R10, R14, J12", "U1 F5 Q1 R10 R14 J12"),
-        ("SyRen 2", (186, 85, 211), "J6 (uses U4's second gate)", "J6"),
-        ("Relay", (30, 144, 255), "K1, Q4, R18, R19, D1, J15", "K1 Q4 R18 R19 D1 J15"),
-        ("Temperature probe 1", (0, 206, 209), "J7, R1, R2, R3", "J7 R1 R2 R3"),
-        ("Temperature probe 2", (64, 224, 128), "J9, R4, R6, R9", "J9 R4 R6 R9"),
-        ("Wheel-speed sensor", (255, 255, 0), "J10, F2, R17, C3", "J10 F2 R17 C3"),
-        ("INA228 battery monitor", (255, 105, 180), "J8, R8 (plus the I²C pull-ups)", "J8 R8"),
-        ("I²C pull-ups", (240, 128, 128), "R7, R13: fit for the INA228 or the sound board", "R7 R13"),
-        ("Sound board connector", (200, 200, 200), "J5, F4 (plus the I²C pull-ups)", "J5 F4")]
-SOUND = [("Minimum build", GREY, "A1 Nano, J2 socket, M1 microSD, M2 DAC, C1 + L1 + C2 + C3 12 V filter", "A1 J2 M1 M2 C1 L1 C2 C3"),
-         ("LED driver 4", (255, 69, 0), "U1, F1, Q1, R1, R2, J3", "U1 F1 Q1 R1 R2 J3"),
-         ("Amplifier", (50, 205, 50), "M3 MAX9744, R3, R4", "M3 R3 R4"),
-         ("I²C cable header", (138, 43, 226), "J1: only when cabling instead of plugging into the main board", "J1")]
+MAIN = [("Minimum build", GREY, "A1 Nano, J1 24 V in, F1 + J2 24 V out, J3 + F3 12 V in, U1 + C2 + C3 5 V, U4 + R9 + J14 SyRen 1 (motor 1), J12 e-stop",
+         "A1 J1 F1 J2 J3 F3 U1 C2 C3 U4 R9 J14 J12"),
+        ("LED driver 1", (199, 21, 133), "F5, U2, Q1, R12, R15, J16", "F5 U2 Q1 R12 R15 J16"),
+        ("LED driver 2", (255, 99, 71), "F6, U3, Q2, R13, R16, J17", "F6 U3 Q2 R13 R16 J17"),
+        ("SyRen 2 (motor 2)", (186, 85, 211), "J15, R10 (uses U4's second gate)", "J15 R10"),
+        ("Relay", (30, 144, 255), "K1, Q3, R18, R19, D1, J10", "K1 Q3 R18 R19 D1 J10"),
+        ("Temperature probe 1", (0, 206, 209), "J6, R2, R3, R4", "J6 R2 R3 R4"),
+        ("Temperature probe 2", (64, 224, 128), "J8, R5, R6, R7", "J8 R5 R6 R7"),
+        ("Wheel-speed sensor", (255, 255, 0), "J4, F2, R1, C1", "J4 F2 R1 C1"),
+        ("INA228 battery monitor", (255, 105, 180), "J7, R14 (plus the I²C pull-ups)", "J7 R14"),
+        ("I²C pull-ups", (240, 128, 128), "R8, R11: fit for the INA228, the I²C header or the expansion board", "R8 R11"),
+        ("I²C header", (255, 165, 0), "J9 (plus the I²C pull-ups)", "J9"),
+        ("Expansion board connector", (200, 200, 200), "J5, F4 (plus the I²C pull-ups)", "J5 F4"),
+        ("RC receiver", (154, 205, 50), "J11, R17, D2, R20 (firmware to come)", "J11 R17 D2 R20"),
+        ("DCC output", (135, 206, 250), "J13 (uses U4's third and fourth gates; firmware to come)", "J13"),
+        ("DCC track driver", (210, 180, 140), "U5 DRV8871, F7, J18 (needs option 13)", "U5 F7 J18")]
+SOUND = [("Minimum build", GREY, "A1 Nano, J3 socket, C1 + L1 + C4 + C8 12 V filter",
+          "A1 J3 C1 L1 C4 C8"),
+         ("Sound: DAC and microSD", (64, 160, 255), "M1 DAC + R1 + C2 + C3, M2 microSD + C5 + C6 + C7", "M1 R1 C2 C3 M2 C5 C6 C7"),
+         ("LED V IN terminal", (244, 164, 96), "J2: the supply for LED drivers 3 to 6", "J2"),
+         ("LED driver 3", (255, 120, 0), "F1, U1, Q1, R3, R8, J6", "F1 U1 Q1 R3 R8 J6"),
+         ("LED driver 4", (255, 69, 0), "F2, U2, Q2, R4, R9, J7", "F2 U2 Q2 R4 R9 J7"),
+         ("LED driver 5", (255, 215, 0), "F3, U3, Q3, R5, R10, J8", "F3 U3 Q3 R5 R10 J8"),
+         ("LED driver 6", (220, 20, 60), "F4, U4, Q4, R6, R11, J9", "F4 U4 Q4 R6 R11 J9"),
+         ("12 V OUT terminal", (0, 150, 136), "J1", "J1"),
+         ("I²C cable header", (138, 43, 226), "J4: only when cabling instead of plugging into the main board", "J4"),
+         ("Decoder function inputs", (50, 205, 50), "U5 PC847, R2, R7, R12, R13, J5 (firmware to come)", "U5 R2 R7 R12 R13 J5")]
 
 def overlay(base_png, pcb, groups, num0):
     base = Image.open(base_png).convert('RGBA'); lay = Image.new('RGBA', base.size, (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
@@ -102,6 +113,9 @@ def overlay(base_png, pcb, groups, num0):
             cx = min(max(X((x1 + x2) / 2), X(50) + 26), X(150) - 26)   # keep the badge on the board, clear of its edge
             cy = min(max(Y((y1 + y2) / 2), Y(40) + 26), Y(140) - 26)
             badges.append((num0 + gi - 1, col, (cx, cy)))
+    import numpy as np
+    onboard = Image.fromarray((np.array(base.convert('L')) < 245).astype('uint8') * 255)   # keep the shading on the board
+    clipped = Image.new('RGBA', base.size, (0, 0, 0, 0)); clipped.paste(lay, (0, 0), onboard); lay = clipped
     out = Image.alpha_composite(base, lay); d = ImageDraw.Draw(out)
     F = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 22)
     for n, col, (cx, cy) in badges:
@@ -109,16 +123,19 @@ def overlay(base_png, pcb, groups, num0):
         d.text((cx, cy), str(n), fill=(0, 0, 0, 255), font=F, anchor='mm')
     return out
 
-a = overlay('/home/claude/pcb/silk_preview.png', '/home/claude/aratrain/hardware/araTrain_Controller/araTrain_Controller.kicad_pcb', MAIN, 1)
-b = overlay('/home/claude/pcb/silk_preview_sound.png', '/home/claude/aratrain/hardware/araTrain_Sound/araTrain_Sound.kicad_pcb', SOUND, len(MAIN))
+SBS = Image.open('/home/claude/aratrain/hardware/boards_side_by_side.png').convert('RGB')
+HW = SBS.width // 2
+SBS.crop((0, 60, HW, SBS.height)).save('/tmp/sbs_main.png'); SBS.crop((HW, 60, SBS.width, SBS.height)).save('/tmp/sbs_exp.png')
+a = overlay('/tmp/sbs_main.png', '/home/claude/aratrain/hardware/araTrain_Controller/araTrain_Controller.kicad_pcb', MAIN, 1)
+b = overlay('/tmp/sbs_exp.png', '/home/claude/pcb/araTrain_Expansion/araTrain_Expansion.kicad_pcb', SOUND, len(MAIN))
 
-W = a.width + b.width; LEG = 520
+W = a.width + b.width; LEG = 700
 im = Image.new('RGB', (W, a.height + 70 + LEG), 'white'); im.paste(a, (0, 70)); im.paste(b, (a.width, 70)); d = ImageDraw.Draw(im)
 FT = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 30)
 FB = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 21)
 FN = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 19)
-d.text((a.width / 2, 35), "Main controller v2.3", fill='black', font=FT, anchor='mm')
-d.text((a.width + b.width / 2, 35), "Sound board v1.4 (optional)", fill='black', font=FT, anchor='mm')
+d.text((a.width / 2, 35), "Main controller v3.0", fill='black', font=FT, anchor='mm')
+d.text((a.width + b.width / 2, 35), "Expansion board v2.0 (optional)", fill='black', font=FT, anchor='mm')
 
 def legend(x0, y0, groups, num0, title):
     d.text((x0, y0), title, fill='black', font=FB); y = y0 + 40
@@ -144,7 +161,7 @@ def legend(x0, y0, groups, num0, title):
 
 ytop = a.height + 70 + 25
 legend(30, ytop, MAIN, 1, "Main board: unshaded parts are the minimum build, each number an option")
-yb = legend(a.width + 30, ytop, SOUND, len(MAIN), "Sound board: unshaded parts are its minimum build")
-d.text((a.width + 30, yb + 20), "The sound board needs options 9 (I²C pull-ups) and 10 (connector) on the main board.", fill=(70, 70, 70), font=FN)
+yb = legend(a.width + 30, ytop, SOUND, len(MAIN), "Expansion board: unshaded parts are its minimum build")
+d.text((a.width + 30, yb + 20), "The expansion board needs options 9 (I²C pull-ups) and 11 (connector) on the main board.", fill=(70, 70, 70), font=FN)
 d.text((a.width + 30, yb + 46), "Mounting holes H1–H4 are on every build.", fill=(70, 70, 70), font=FN)
-im.save('/home/claude/overlay/boards_build_options.png'); print(im.size)
+im.save('/home/claude/aratrain/hardware/boards_build_options.png'); print(im.size)

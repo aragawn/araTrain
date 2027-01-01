@@ -73,3 +73,9 @@ so J16, J17 and the level shifter work without a SyRen.
    the handset off while moving, walk out of range, and take control back from the phone.
 6. Main board v3.0 has no LED 3 (aux 1): the main board drives LED 1 and LED 2, the sound board LED 4. Remove or remap
    LED 3 in the firmware and app (its D4 output is unconnected on v3.0), or let the app hide it for a v3.0 board.
+8. Filter the 12 V supply to the DCC driver (U5, DRV8871) on the main board, so its switching noise stays off the
+   board's +12V rail (the Nano, the 5 V regulator, the relay) and the rail's noise stays off the track. Between F7 and
+   U5's VM (net +12V_DCC), add an LC filter like the expansion board's input: a series inductor or ferrite rated
+   above F7's 2 A (for example 1 uH, 3 A or more), then a bulk electrolytic (for example 470 uF 25 V) and a 100 nF
+   ceramic right at U5's VM and GND pins. Check the space around F7 and U5, and add the parts to the BOM and to
+   option 14 in the build-options picture. As with any board edit, all tracks and vias are taken off for rerouting.

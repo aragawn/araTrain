@@ -5,8 +5,8 @@ driven from an Android phone. It handles the motor through one or two SyRen 25 c
 drivers on the main board and four more on the expansion board, a relay for an accessory, battery and temperature
 monitoring, speed and distance from a wheel sensor, and layered engine, horn and bell sounds.
 
-We've tried to keep it modular. The main board's minimum build is just the Nano ESP32, a SyRen 25 and one LED
-driver, and every other circuit is an option you can fit or leave off, including the separate expansion board. The
+We've tried to keep it modular. The main board's minimum build is just the Nano ESP32 and a SyRen 25, and every
+other circuit is an option you can fit or leave off, including the separate expansion board. The
 phone app follows the same idea: tell it what you've fitted on its Board build page, and it shows only those
 controls, readings and alerts, with Drive screen buttons you name for your own loco. The build-options picture
 below shows what each option adds to the boards.
@@ -15,15 +15,15 @@ below shows what each option adds to the boards.
 
 ![Wiring diagram: battery, SyRen 25, main controller v3.0, LED drivers and expansion board v2.0](docs/wiring_diagram.png)
 
-- **Main board (v3.0).** The minimum build is an Arduino Nano ESP32, a SyRen 25 motor controller and LED driver 1.
-  Optional: LED driver 2, a second motor controller, a relay, two DS18B20 temperature probes, a wheel-speed (Hall)
+- **Main board (v3.0).** The minimum build is an Arduino Nano ESP32 and a SyRen 25 motor controller.
+  Optional: LED drivers 1 and 2, a second motor controller, a relay, two DS18B20 temperature probes, a wheel-speed (Hall)
   sensor, an INA228 battery voltage and current monitor, an RC receiver input (SBUS, iBUS, CRSF/ELRS, SRXL2), a
   second I²C header, a DCC output for a sound decoder such as a Blunami, with an on-board DRV8871 driver for its track
   inputs, and the connector for the expansion board. It makes its own 5 V, so it no longer needs a SyRen's 5 V
   terminal. Wires connect through pluggable screw terminals (5.0 mm), so the board unplugs without unscrewing anything.
-- **Expansion board (v2.0, optional).** Replaces the sound board. The minimum build is a second Nano ESP32 with microSD and a PCM5102A DAC,
-  playing layered engine, horn and bell sounds to a line output (the DAC's own 3.5 mm jack). Optional: LED drivers 3
-  to 6, four optocoupled inputs for a DCC decoder's function outputs, and a 12 V output. It plugs straight into the
+- **Expansion board (v2.0, optional).** Replaces the sound board. The minimum build is a second Nano ESP32. Optional: sound (a
+  microSD card and a PCM5102A DAC, playing layered engine, horn and bell sounds to a line output, the DAC's own 3.5 mm
+  jack), LED drivers 3 to 6, four optocoupled inputs for a DCC decoder's function outputs, and a 12 V output. It plugs straight into the
   main board's right edge, or runs on a cable.
 - **LED drivers 1 to 6** drive whatever LEDs you like: you name what each one does when you set up the Drive
   screen buttons in the app. Mean Well LDD-350L (350 mA) as standard. The rest of the LDD-L range (300L to 1000L) has the same
