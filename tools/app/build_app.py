@@ -3,7 +3,7 @@
 # Run from /home/claude:  python3 app_src/build_app.py
 import re, os, json, shutil, subprocess
 
-APP_VERSION = "1.24"
+APP_VERSION = "1.25"
 SRC = "template.html"
 OUT = "app"
 
@@ -439,7 +439,7 @@ page = f"""<!DOCTYPE html>
         <label class="ck2"><input type="checkbox" id="wfShow"> Show the password</label>
         <button class="tog wide" id="wfSave">Save to the locomotive</button>
         <dl class="wfAddr"><dt>Handset address</dt><dd>192.168.4.1</dd><dt>Port</dt><dd>12090</dd></dl>
-        <p class="hint">With Wi-Fi on, the locomotive makes its own Wi-Fi network, and a WiThrottle handset (such as a WiTcontroller) or the Engine Driver app can drive it: join the network, and the handset finds the locomotive by itself; if it doesn't, enter the address and port above. No command station or router is needed. Whichever controller, this app or the handset, moved the throttle last is driving; each stops the train if it loses its link. Handset functions: F0 headlights, F1 bell, F2 horn, F3 engine sound, F4 dim, F5 rear lamp, F6 aux 1, F7 aux 2, F8 relay, F9 coupler. Forgotten the password? Send <b>reset wifi</b> over USB, as for the Bluetooth PIN.</p>
+        <p class="hint">With Wi-Fi on, the locomotive makes its own Wi-Fi network, and a WiThrottle handset (such as a WiTcontroller) or the Engine Driver app can drive it: join the network, and the handset finds the locomotive by itself; if it doesn't, enter the address and port above. No command station or router is needed. Whichever controller, this app or the handset, moved the throttle last is driving; each stops the train if it loses its link. Handset functions: F0 headlights, F1 bell, F2 horn, F3 engine sound, F4 dim, F5 rear lamp, F6 aux 1, F7 aux 2, F8 relay, F9 coupler, F10 follow direction (the headlight switch lights the lamp for the direction of travel). Forgotten the password? Send <b>reset wifi</b> over USB, as for the Bluetooth PIN.</p>
       </div>
   </div>
 </section>

@@ -814,13 +814,14 @@ unsigned long cmdGapMax = 0;            // v2.0: longest wait between phone comm
 //   phone:    Bluetooth disconnect or no keep-alive for KEEPALIVE_TIMEOUT
 //   handset:  TCP disconnect, or nothing received for WT_TIMEOUT (it is told to send a heartbeat every WT_HEARTBEAT_S)
 // Functions: F0 headlights, F1 bell, F2 horn (held), F3 engine sound, F4 dim lamps, F5 rear lamp, F6 aux 1, F7 aux 2,
-//            F8 relay, F9 coupler sound
+//            F8 relay, F9 coupler sound, F10 follow direction (the headlight switch lights the front or rear lamp
+//            for the direction of travel, as the app's Follow direction setting)
 const uint16_t WT_PORT = 12090;
 const int      WT_HEARTBEAT_S = 4;
 const unsigned long WT_TIMEOUT = 5000;
-const int      WT_NUM_FN = 10;
+const int      WT_NUM_FN = 11;
 const char*    WT_FN_LABEL[WT_NUM_FN] = { "Headlights", "Bell", "Horn", "Engine sound", "Dim lamps", "Rear lamp",
-                                          "Aux 1", "Aux 2", "Relay", "Coupler" };
+                                          "Aux 1", "Aux 2", "Relay", "Coupler", "Follow direction" };
 uint8_t  ctlSrc = 0;                       // who drives: 0 the phone app, 1 the WiThrottle handset
 WiFiServer wtServer(WT_PORT);
 WiFiClient wtClient;
@@ -850,6 +851,7 @@ bool wtFn(int f) {                          // current state of function f
     case 6: return lights[2];
     case 7: return lights[3];
     case 8: return relayOn[0];
+    case 10: return autoHeadlights;
     default: return false;
   }
 }
@@ -870,6 +872,7 @@ void wtSetFn(int f, bool on) {               // switch function f on or off
     case 7: lights[3] = on; break;
     case 8: relayOn[0] = on; digitalWrite(PIN_RELAY[0], on ? HIGH : LOW); break;
     case 9: if (on) sound(SND_PLAY, 4); break;
+    case 10: autoHeadlights = on; break;      // not saved: the app sends its own setting when it connects
   }
 }
 
